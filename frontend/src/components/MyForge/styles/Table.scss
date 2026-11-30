@@ -255,32 +255,6 @@
     box-sizing: border-box;
 }
 
-.checkbox-labels {
-    display: flex;
-    align-items: center;
-    gap: 0.4rem;
-    padding: 0.12rem 0;
-}
-.checkbox-labels .Checkbox {
-    width: 1.1rem;
-    height: 1.1rem;
-    margin: 0;
-    cursor: pointer;
-}
-
-.checkbox-row {
-    display: flex;
-    align-items: center;
-    gap: 2rem;
-    flex-wrap: wrap;
-}
-
-.checkbox-labels .Label {
-    width: auto;
-    margin-bottom: 0;
-    cursor: pointer;
-    white-space: nowrap;
-}
 .Button.SaveBtn {
     padding: 0.4rem 0.75rem;
     border-radius: 0.5rem;
@@ -594,10 +568,25 @@ table.is-loading tbody {
 
 // Holds open the space above and below the rendered slice of rows, so the
 // scrollbar matches the whole list rather than what is rendered
-.table-spacer td {
-    padding: 0;
-    border: none;
-    background: none;
+// A spacer stands in for every row above or below the window, so its height has
+// to be exactly the one the virtualiser set inline -- anything added here is
+// height nothing accounted for, and it pushes the last rows out of reach. On
+// narrow screens Admin.scss turns each tr into a padded, bordered card and gives
+// each td a data-label line, all from selectors nested a class deeper than
+// anything this file can write, hence !important: a spacer is a measurement, and
+// no ancestor rule may add to it.
+.table-container tr.table-spacer,
+.table-container tr.table-spacer td {
+    padding: 0 !important;
+    margin: 0 !important;
+    border: none !important;
+    background: none !important;
+    font-size: 0 !important;
+    line-height: 0 !important;
+}
+
+.table-container tr.table-spacer td::before {
+    content: none !important;
 }
 
 .table-message__action {

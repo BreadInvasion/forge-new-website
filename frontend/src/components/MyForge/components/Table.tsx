@@ -26,7 +26,7 @@ export interface ColumnDef<T> {
     searchable?: boolean;
 }
 
-export type SortDirection = 'asc' | 'desc';
+type SortDirection = 'asc' | 'desc';
 
 interface TableProps<T> {
     columns?: (keyof T)[];
@@ -55,8 +55,6 @@ interface TableProps<T> {
     searchLabel?: string;
     // Plural noun for the row counter, e.g. "users" in "1-25 of 312 users"
     itemNoun?: string;
-    // Which column the table sorts by before the user picks one
-    defaultSort?: { key: string; direction?: SortDirection };
     // Gives rows a stable key instead of their position, so React reuses the DOM
     // across sorts and searches
     rowKey?: (row: T) => string;
@@ -201,8 +199,6 @@ export function useFullList<T>(type: string, options: FullListOptions<T> = {}) {
     const [loading, setLoading] = useState(true);
     const [loadingMore, setLoadingMore] = useState(false);
     const [error, setError] = useState('');
-    // Set when the chunk cap cut the list short
-    const [truncated, setTruncated] = useState(false);
     const requestId = useRef(0);
     const optionsRef = useRef({ params, transform, chunkSize });
     optionsRef.current = { params, transform, chunkSize };
@@ -213,7 +209,6 @@ export function useFullList<T>(type: string, options: FullListOptions<T> = {}) {
         setLoading(true);
         setLoadingMore(false);
         setError('');
-        setTruncated(false);
         const all: T[] = [];
         try {
             for (let chunk = 0; chunk < MAX_CHUNKS; chunk++) {
@@ -229,7 +224,9 @@ export function useFullList<T>(type: string, options: FullListOptions<T> = {}) {
                 if (rows.length < limit) return;
                 // Another chunk is on its way; the table keeps the rows it has
                 setLoadingMore(true);
-                if (chunk === MAX_CHUNKS - 1) setTruncated(true);
+                if (chunk === MAX_CHUNKS - 1) {
+                    console.warn(`${type}: stopped at the ${MAX_CHUNKS * limit}-row cap; the list shown is incomplete.`);
+                }
             }
         } catch (err: any) {
             if (id !== requestId.current) return;
@@ -246,10 +243,16 @@ export function useFullList<T>(type: string, options: FullListOptions<T> = {}) {
     }, [type]);
 
     useEffect(() => {
-        if (enabled) void load();
+        if (enabled) {
+            void load();
+        } else {
+            // Without this the table sits on "Loading..." for ever, since
+            // loading starts true and nothing ever clears it.
+            setLoading(false);
+        }
     }, [load, enabled]);
 
-    return { data, setData, loading, loadingMore, error, truncated, refresh: load };
+    return { data, loading, loadingMore, error, refresh: load };
 }
 
 function toTitle(snakeStr: string): string {
@@ -261,11 +264,9 @@ function toTitle(snakeStr: string): string {
         .join(' ');
 }
 
-interface TableHeadProps<T> {
+interface TableHeadProps {
     heading: string;
     type?: string;
-    updateExisting?: boolean;
-    activeItem?: T;
     aemenu?: ReactNode;
 }
 
@@ -279,7 +280,7 @@ export function DeleteItem(type: string, obj: any, onSuccess: () => void) {
         }).catch(e => alert("Failed to delete " + type + ": " + e.response?.data?.detail));
 }
 
-export function TableHead<T>(props: TableHeadProps<T>) {
+export function TableHead(props: TableHeadProps) {
     const { heading, type, aemenu } = props;
     return(
         <div className="table-head">
@@ -329,7 +330,7 @@ function compareValues(a: CellValue, b: CellValue): number {
     // Blanks always sit at the bottom, whichever way the column is sorted
     if (aBlank || bBlank) return aBlank && bBlank ? 0 : aBlank ? 1 : -1;
     if (typeof a === 'number' && typeof b === 'number') return a - b;
-    if (typeof a === 'boolean' || typeof b === 'boolean') return Number(a) - Number(b);
+    if (typeof a === 'boolean' && typeof b === 'boolean') return Number(a) - Number(b);
     const aText = String(a);
     const bText = String(b);
     const aNum = asNumber(aText);
@@ -360,7 +361,6 @@ function Table<T>(props: TableProps<T>) {
         searchPlaceholder,
         searchLabel,
         itemNoun,
-        defaultSort,
     } = props;
 
     const hasDelete = !!(canDelete && onDelete);
@@ -377,9 +377,7 @@ function Table<T>(props: TableProps<T>) {
     ), [columnDefs, columnKeys]);
 
     const [query, setQuery] = useState('');
-    const [sort, setSort] = useState<{ key: string; direction: SortDirection } | null>(
-        defaultSort ? { key: defaultSort.key, direction: defaultSort.direction ?? 'asc' } : null
-    );
+    const [sort, setSort] = useState<{ key: string; direction: SortDirection } | null>(null);
 
     // One lower-cased haystack per row, rebuilt only when the rows change, so
     // cell renderers don't run on every keystroke.
@@ -392,7 +390,9 @@ function Table<T>(props: TableProps<T>) {
         return text.toLowerCase();
     }), [data, defs]);
 
-    const searchable = (search ?? true) && haystacks.some((text) => text.trim() !== '');
+    const searchable = useMemo(() => (
+        (search ?? true) && haystacks.some((text) => text.trim() !== '')
+    ), [search, haystacks]);
 
     // Every whitespace-separated word has to match somewhere in the row, so
     // "ann 3d" finds Ann's rows for the 3D printers.
@@ -439,14 +439,16 @@ function Table<T>(props: TableProps<T>) {
         return keyed.map((entry) => entry.row);
     }, [filtered, sort, defs, sortableKeys]);
 
-    const { start, end, padTop, padBottom, measure, setBox, onScroll, scrollToTop } = useRowWindow(sorted.length, sorted);
+    // Identifies the row order, so the measured heights are discarded when the
+    // rows at a given index change -- a search or a sort -- but kept when the
+    // list has only grown, as it does while later chunks are still arriving.
+    const windowKey = `${sort?.key ?? ''}:${sort?.direction ?? ''}:${terms.join(' ')}`;
+    const { start, end, padTop, padBottom, measure, setBox, onScroll, scrollToTop } = useRowWindow(sorted.length, windowKey);
     const visibleRows = useMemo(() => sorted.slice(start, end), [sorted, start, end]);
 
-    // A new result set is a new list to read, so start it from the top
-    const resetScroll = scrollToTop;
-
     const toggleSort = (key: string) => {
-        resetScroll();
+        // A new result set is a new list to read, so start it from the top
+        scrollToTop();
         setSort((previous) => {
             if (!previous || previous.key !== key) return { key, direction: 'asc' };
             if (previous.direction === 'asc') return { key, direction: 'desc' };
@@ -457,7 +459,7 @@ function Table<T>(props: TableProps<T>) {
 
     const onQueryChange = (value: string) => {
         setQuery(value);
-        resetScroll();
+        scrollToTop();
     };
 
     const noun = itemNoun ?? 'rows';
@@ -524,125 +526,122 @@ function Table<T>(props: TableProps<T>) {
                     </button>
                 </p>
             ) : (
-                <>
-                    <div className={compact ? 'table-container is-compact' : 'table-container'}>
-                        {/* The scroll box is the only way through the rows, so it
-                            takes focus and keyboard scrolling of its own. */}
-                        <div
-                            className="table-scroll"
-                            ref={setBox}
-                            onScroll={onScroll}
-                            tabIndex={0}
-                            role="region"
-                            aria-label={itemNoun ? `Scrollable list of ${itemNoun}` : 'Scrollable table'}
+                <div className={compact ? 'table-container is-compact' : 'table-container'}>
+                    {/* The scroll box is the only way through the rows, so it
+                        takes focus and keyboard scrolling of its own. */}
+                    <div
+                        className="table-scroll"
+                        ref={setBox}
+                        onScroll={onScroll}
+                        tabIndex={0}
+                        role="region"
+                        aria-label={itemNoun ? `Scrollable list of ${itemNoun}` : 'Scrollable table'}
+                    >
+                        <table
+                            aria-rowcount={total}
+                            className={[
+                                hasEditOrDelete ? 'has-actions' : '',
+                                loading || loadingMore ? 'is-loading' : '',
+                            ].join(' ').trim()}
                         >
-                            <table
-                                aria-rowcount={total}
-                                className={[
-                                    'has-sticky-head',
-                                    hasEditOrDelete ? 'has-actions' : '',
-                                    loading || loadingMore ? 'is-loading' : '',
-                                ].join(' ').trim()}
-                            >
-                                <thead>
-                                    <tr>
-                                        {defs.map((def) => {
-                                            const canSort = sortableKeys.has(def.key);
-                                            const active = sort?.key === def.key;
-                                            return (
-                                                <th
-                                                    key={def.key}
-                                                    scope="col"
-                                                    aria-sort={!canSort ? undefined : active ? (sort!.direction === 'asc' ? 'ascending' : 'descending') : 'none'}
-                                                >
-                                                    {canSort ? (
-                                                        <button
-                                                            type="button"
-                                                            className={active ? 'th-sort is-active' : 'th-sort'}
-                                                            onClick={() => toggleSort(def.key)}
-                                                        >
-                                                            <span className="th-sort__label">{def.label}</span>
-                                                            <span className="th-sort__icon" aria-hidden="true">
-                                                                {!active ? <CaretSortIcon /> : sort!.direction === 'asc' ? <ChevronUpIcon /> : <ChevronDownIcon />}
-                                                            </span>
-                                                        </button>
-                                                    ) : def.label}
-                                                </th>
-                                            );
-                                        })}
-                                        {hasEditOrDelete && <th id="edit-col" scope="col"><span className="table-sr-only">Actions</span></th>}
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {padTop > 0 && (
-                                        <tr aria-hidden="true" className="table-spacer">
-                                            <td colSpan={columnCount} style={{ height: padTop }} />
-                                        </tr>
-                                    )}
-                                    {visibleRows.map((row, offset) => {
-                                        const rowIndex = start + offset;
+                            <thead>
+                                <tr>
+                                    {defs.map((def) => {
+                                        const canSort = sortableKeys.has(def.key);
+                                        const active = sort?.key === def.key;
                                         return (
-                                        <tr
-                                            key={rowKey ? rowKey(row) : rowIndex}
-                                            ref={(el) => measure(rowIndex, el)}
-                                            aria-rowindex={rowIndex + 2}
-                                            className={onRowClick ? 'is-clickable' : undefined}
-                                            onClick={onRowClick ? () => onRowClick(row) : undefined}
-                                            onKeyDown={onRowClick ? (e) => {
-                                                if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
-                                                    e.preventDefault();
-                                                    onRowClick(row);
-                                                }
-                                            } : undefined}
-                                            tabIndex={onRowClick ? 0 : undefined}
-                                            aria-label={onRowClick && rowLabel ? rowLabel(row) : undefined}
-                                        >
-                                            {defs.map((def) => {
-                                                const content = def.render(row);
-                                                const title = def.text ? def.text(row) : (typeof content === 'string' ? content : undefined);
-                                                return (
-                                                    <td key={def.key} data-label={def.label}>
-                                                        <span className="cell-content" title={title}>{content}</span>
-                                                    </td>
-                                                );
-                                            })}
-                                            {hasEditOrDelete && (
-                                                <td className="icon">
-                                                    {canEdit && (
-                                                        <button
-                                                            type="button"
-                                                            className="edit"
-                                                            aria-label="Edit"
-                                                            onClick={(e) => { e.stopPropagation(); onEdit?.(row); }}
-                                                        >
-                                                            <img src={editIcon} alt="" />
-                                                        </button>
-                                                    )}
-                                                    {hasDelete && (
-                                                        <button
-                                                            type="button"
-                                                            className="trash"
-                                                            aria-label="Delete"
-                                                            onClick={(e) => { e.stopPropagation(); onDelete?.(row); }}
-                                                        >
-                                                            <img src={deleteIcon} alt="" />
-                                                        </button>
-                                                    )}
-                                                </td>
-                                            )}
-                                        </tr>
+                                            <th
+                                                key={def.key}
+                                                scope="col"
+                                                aria-sort={!canSort ? undefined : active ? (sort!.direction === 'asc' ? 'ascending' : 'descending') : 'none'}
+                                            >
+                                                {canSort ? (
+                                                    <button
+                                                        type="button"
+                                                        className={active ? 'th-sort is-active' : 'th-sort'}
+                                                        onClick={() => toggleSort(def.key)}
+                                                    >
+                                                        <span className="th-sort__label">{def.label}</span>
+                                                        <span className="th-sort__icon" aria-hidden="true">
+                                                            {!active ? <CaretSortIcon /> : sort!.direction === 'asc' ? <ChevronUpIcon /> : <ChevronDownIcon />}
+                                                        </span>
+                                                    </button>
+                                                ) : def.label}
+                                            </th>
                                         );
                                     })}
-                                    {padBottom > 0 && (
-                                        <tr aria-hidden="true" className="table-spacer">
-                                            <td colSpan={columnCount} style={{ height: padBottom }} />
-                                        </tr>
-                                    )}
-                                </tbody>
-                            </table>
-                        </div>
+                                    {hasEditOrDelete && <th id="edit-col" scope="col"><span className="table-sr-only">Actions</span></th>}
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {padTop > 0 && (
+                                    <tr aria-hidden="true" className="table-spacer">
+                                        <td colSpan={columnCount} style={{ height: padTop }} />
+                                    </tr>
+                                )}
+                                {visibleRows.map((row, offset) => {
+                                    const rowIndex = start + offset;
+                                    return (
+                                    <tr
+                                        key={rowKey ? rowKey(row) : rowIndex}
+                                        ref={(el) => measure(rowIndex, el)}
+                                        aria-rowindex={rowIndex + 2}
+                                        className={onRowClick ? 'is-clickable' : undefined}
+                                        onClick={onRowClick ? () => onRowClick(row) : undefined}
+                                        onKeyDown={onRowClick ? (e) => {
+                                            if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+                                                e.preventDefault();
+                                                onRowClick(row);
+                                            }
+                                        } : undefined}
+                                        tabIndex={onRowClick ? 0 : undefined}
+                                        aria-label={onRowClick && rowLabel ? rowLabel(row) : undefined}
+                                    >
+                                        {defs.map((def) => {
+                                            const content = def.render(row);
+                                            const title = def.text ? def.text(row) : (typeof content === 'string' ? content : undefined);
+                                            return (
+                                                <td key={def.key} data-label={def.label}>
+                                                    <span className="cell-content" title={title}>{content}</span>
+                                                </td>
+                                            );
+                                        })}
+                                        {hasEditOrDelete && (
+                                            <td className="icon">
+                                                {canEdit && (
+                                                    <button
+                                                        type="button"
+                                                        className="edit"
+                                                        aria-label="Edit"
+                                                        onClick={(e) => { e.stopPropagation(); onEdit?.(row); }}
+                                                    >
+                                                        <img src={editIcon} alt="" />
+                                                    </button>
+                                                )}
+                                                {hasDelete && (
+                                                    <button
+                                                        type="button"
+                                                        className="trash"
+                                                        aria-label="Delete"
+                                                        onClick={(e) => { e.stopPropagation(); onDelete?.(row); }}
+                                                    >
+                                                        <img src={deleteIcon} alt="" />
+                                                    </button>
+                                                )}
+                                            </td>
+                                        )}
+                                    </tr>
+                                    );
+                                })}
+                                {padBottom > 0 && (
+                                    <tr aria-hidden="true" className="table-spacer">
+                                        <td colSpan={columnCount} style={{ height: padBottom }} />
+                                    </tr>
+                                )}
+                            </tbody>
+                        </table>
                     </div>
-                </>
+                </div>
             )}
         </div>
     );
