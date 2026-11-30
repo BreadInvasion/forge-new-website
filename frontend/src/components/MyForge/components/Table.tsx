@@ -1,28 +1,43 @@
-import React, { ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import React, { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import '../styles/Table.scss';
-import { ArrowLeftIcon, ArrowRightIcon } from '@radix-ui/react-icons';
+import { ArrowLeftIcon, ArrowRightIcon, CaretSortIcon, ChevronDownIcon, ChevronUpIcon, Cross2Icon, MagnifyingGlassIcon } from '@radix-ui/react-icons';
 import editIcon from '../../../assets/img/icon-edit.svg?url';
 import deleteIcon from '../../../assets/img/icon-delete.svg?url';
 import { OmniAPI } from 'src/apis/OmniAPI';
+
+// A cell's value for searching and sorting. Columns that render plain text get
+// this for free; ones that render markup supply `text` or `sortValue`.
+type CellValue = string | number | boolean | null | undefined;
 
 export interface ColumnDef<T> {
     key: string;
     label: string;
     render: (row: T) => ReactNode;
-    // Plain text used for the hover tooltip
+    // Plain text used for the hover tooltip, and as the fallback search/sort value
     text?: (row: T) => string;
+    // Sorts on this instead of the cell's text, e.g. a raw number behind "$12.50"
+    sortValue?: (row: T) => CellValue;
+    // Force a column sortable or not. Default: sortable when a plain value exists.
+    sortable?: boolean;
+    // Extra text the search should match but the cell doesn't show, e.g. an RIN
+    searchValue?: (row: T) => string;
+    // Leave a column out of the search
+    searchable?: boolean;
 }
+
+export type SortDirection = 'asc' | 'desc';
 
 interface TableProps<T> {
     columns?: (keyof T)[];
     // Use instead of columns to show combined / formatted cells
     columnDefs?: ColumnDef<T>[];
+    // The whole list. Table searches, sorts and paginates it in the browser.
     data: T[];
     loading?: boolean;
+    // True while later chunks of a long list are still arriving
+    loadingMore?: boolean;
     error?: string;
-    // When the parent already knows if there is another page, skip the extra request
-    hasNext?: boolean;
     emptyMessage?: string;
     // Smaller headers, and switches to stacked rows sooner, for tables with many columns
     compact?: boolean;
@@ -32,13 +47,29 @@ interface TableProps<T> {
     canEdit?: boolean;
     canDelete?: boolean;
     onEdit?: (activeItem: T) => void;
-    onDelete?: (index_local: number, index_real:number) => void;
-    currentPage?: number;
-    onPageChange?: (page: number) => void;
-    resourceType?: string;
+    onDelete?: (row: T) => void;
+    // Search box. On by default whenever a column has text to match.
+    search?: boolean;
+    searchPlaceholder?: string;
+    // Describes the input to screen readers, e.g. "Search machines"
+    searchLabel?: string;
+    // Plural noun for the row counter, e.g. "users" in "1-25 of 312 users"
+    itemNoun?: string;
+    // Which column the table sorts by before the user picks one
+    defaultSort?: { key: string; direction?: SortDirection };
+    rowsPerPage?: number;
+    // Gives rows a stable key instead of their position, so React reuses the DOM
+    // across sorts and searches
+    rowKey?: (row: T) => string;
 }
 
-export const ITEMS_PER_PAGE = 10;
+export const ITEMS_PER_PAGE = 25;
+
+const ROWS_PER_PAGE_CHOICES = [25, 50, 100];
+
+// How many rows to look at when deciding whether a column can be sorted. A
+// column's first rows can all be empty, so one row is not enough to go on.
+const SORTABILITY_SAMPLE = 60;
 
 export const formatCell = (value: unknown): string => {
     if (value === null || value === undefined || value === '') return '—';
@@ -47,46 +78,62 @@ export const formatCell = (value: unknown): string => {
     return String(value);
 };
 
-interface PagedListOptions<T> {
+interface FullListOptions<T> {
     params?: Record<string, any>;
-    // Reshape each page after it loads (e.g. to add names looked up elsewhere)
+    // Reshape each chunk after it loads (e.g. to add names looked up elsewhere)
     transform?: (rows: any[]) => Promise<T[]> | T[];
     enabled?: boolean;
+    // Rows per request
+    chunkSize?: number;
 }
 
-// Loads one page at a time, asking for one extra row to know if there's a next page
-export function usePagedList<T>(type: string, options: PagedListOptions<T> = {}) {
-    const { params, transform, enabled = true } = options;
-    const [data, setData] = useState<T[]>([]);
-    const [currentPage, setCurrentPage] = useState(1);
-    const [hasNext, setHasNext] = useState(false);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState('');
-    const requestId = useRef(0);
-    const optionsRef = useRef({ params, transform });
-    optionsRef.current = { params, transform };
+// A page size every list endpoint accepts, large enough that a few thousand rows
+// arrive in a handful of requests.
+const LOAD_CHUNK = 200;
 
-    const fetchPage = useCallback(async (page: number) => {
+// Stops a paging bug or a runaway table from fetching forever.
+const MAX_CHUNKS = 100;
+
+// Loads a whole list, a chunk at a time, handing rows over as they arrive so the
+// first screenful renders while the rest is still in flight. The table needs
+// every row because no list endpoint takes a search parameter -- see the note at
+// the top of Table.scss.
+export function useFullList<T>(type: string, options: FullListOptions<T> = {}) {
+    const { params, transform, enabled = true, chunkSize = LOAD_CHUNK } = options;
+    const [data, setData] = useState<T[]>([]);
+    const [loading, setLoading] = useState(true);
+    const [loadingMore, setLoadingMore] = useState(false);
+    const [error, setError] = useState('');
+    // Set when the chunk cap cut the list short
+    const [truncated, setTruncated] = useState(false);
+    const requestId = useRef(0);
+    const optionsRef = useRef({ params, transform, chunkSize });
+    optionsRef.current = { params, transform, chunkSize };
+
+    const load = useCallback(async () => {
         const id = ++requestId.current;
+        const { params: reqParams, transform: reshape, chunkSize: limit } = optionsRef.current;
         setLoading(true);
+        setLoadingMore(false);
         setError('');
+        setTruncated(false);
+        const all: T[] = [];
         try {
-            const res = await OmniAPI.getAll(type, {
-                ...optionsRef.current.params,
-                limit: ITEMS_PER_PAGE + 1,
-                offset: (page - 1) * ITEMS_PER_PAGE,
-            });
-            const rows = Array.isArray(res) ? res : [];
-            const pageRows = rows.slice(0, ITEMS_PER_PAGE);
-            const shaped = optionsRef.current.transform ? await optionsRef.current.transform(pageRows) : (pageRows as T[]);
-            if (id !== requestId.current) return;
-            if (shaped.length === 0 && page > 1) {
-                fetchPage(page - 1);
-                return;
+            for (let chunk = 0; chunk < MAX_CHUNKS; chunk++) {
+                const res = await OmniAPI.getAll(type, { ...reqParams, limit, offset: chunk * limit });
+                // A newer load started while this request was in flight
+                if (id !== requestId.current) return;
+                const rows = Array.isArray(res) ? res : [];
+                const shaped = reshape ? await reshape(rows) : (rows as T[]);
+                if (id !== requestId.current) return;
+                all.push(...shaped);
+                setData(all.slice());
+                setLoading(false);
+                if (rows.length < limit) return;
+                // Another chunk is on its way; the table keeps the rows it has
+                setLoadingMore(true);
+                if (chunk === MAX_CHUNKS - 1) setTruncated(true);
             }
-            setData(shaped);
-            setHasNext(rows.length > ITEMS_PER_PAGE);
-            setCurrentPage(page);
         } catch (err: any) {
             if (id !== requestId.current) return;
             const status = err?.response?.status;
@@ -94,17 +141,18 @@ export function usePagedList<T>(type: string, options: PagedListOptions<T> = {})
                 ? "You don't have access to this list, or your session expired. Try signing in again."
                 : 'Could not load this list. Please try again.');
         } finally {
-            if (id === requestId.current) setLoading(false);
+            if (id === requestId.current) {
+                setLoading(false);
+                setLoadingMore(false);
+            }
         }
     }, [type]);
 
     useEffect(() => {
-        if (enabled) fetchPage(1);
-    }, [fetchPage, enabled]);
+        if (enabled) void load();
+    }, [load, enabled]);
 
-    const refresh = useCallback(() => fetchPage(currentPage), [fetchPage, currentPage]);
-
-    return { data, setData, currentPage, hasNext, loading, error, fetchPage, refresh };
+    return { data, setData, loading, loadingMore, error, truncated, refresh: load };
 }
 
 function toTitle(snakeStr: string): string {
@@ -117,7 +165,7 @@ function toTitle(snakeStr: string): string {
 }
 
 interface TableHeadProps<T> {
-    heading: string; 
+    heading: string;
     type?: string;
     updateExisting?: boolean;
     activeItem?: T;
@@ -126,7 +174,7 @@ interface TableHeadProps<T> {
 
 // calls the api to delete an item from the database. type parameter is the backend type not frontend
 export function DeleteItem(type: string, obj: any, onSuccess: () => void) {
-    const label = obj.name ?? obj.display_name ?? obj.RCSID ?? 'this item';
+    const label = obj?.name ?? obj?.display_name ?? obj?.RCSID ?? 'this item';
     if (!confirm(`Really delete ${label}?`)) return;
     OmniAPI.delete(type, obj.id)
         .then(() => {
@@ -144,78 +192,238 @@ export function TableHead<T>(props: TableHeadProps<T>) {
     );
 }
 
+// The value a column sorts on. Columns rendering a plain string or number need
+// nothing extra; ones rendering markup are skipped unless they declare a value.
+function sortValueOf<T>(def: ColumnDef<T>, row: T): CellValue {
+    if (def.sortValue) return def.sortValue(row);
+    if (def.text) return def.text(row);
+    const rendered = def.render(row);
+    if (typeof rendered === 'string' || typeof rendered === 'number' || typeof rendered === 'boolean') {
+        return rendered;
+    }
+    return null;
+}
+
+function searchTextOf<T>(def: ColumnDef<T>, row: T): string {
+    if (def.searchable === false) return '';
+    const extra = def.searchValue ? def.searchValue(row) : '';
+    const shown = def.text ? def.text(row) : sortValueOf(def, row);
+    const shownText = shown === null || shown === undefined ? '' : String(shown);
+    return extra ? `${shownText} ${extra}` : shownText;
+}
+
+// formatCell's placeholder and an empty string both mean "nothing here", and
+// nothing should sort above a real value.
+function isBlank(value: CellValue): boolean {
+    return value === null || value === undefined || value === '' || value === '—';
+}
+
+// Pulls a number out of a formatted cell so money and counts sort numerically
+// rather than as text, which would put "$9.00" after "$10.00".
+function asNumber(value: string): number | null {
+    const stripped = value.replace(/[$,\s%]/g, '');
+    if (stripped === '' || !/^-?\d+(\.\d+)?$/.test(stripped)) return null;
+    return Number(stripped);
+}
+
+function compareValues(a: CellValue, b: CellValue): number {
+    const aBlank = isBlank(a);
+    const bBlank = isBlank(b);
+    // Blanks always sit at the bottom, whichever way the column is sorted
+    if (aBlank || bBlank) return aBlank && bBlank ? 0 : aBlank ? 1 : -1;
+    if (typeof a === 'number' && typeof b === 'number') return a - b;
+    if (typeof a === 'boolean' || typeof b === 'boolean') return Number(a) - Number(b);
+    const aText = String(a);
+    const bText = String(b);
+    const aNum = asNumber(aText);
+    const bNum = asNumber(bText);
+    if (aNum !== null && bNum !== null) return aNum - bNum;
+    // numeric: true keeps "Printer 9" ahead of "Printer 10"
+    return aText.localeCompare(bText, undefined, { numeric: true, sensitivity: 'base' });
+}
+
 function Table<T>(props: TableProps<T>) {
-    const { columns = [], columnDefs, data, onDelete, onEdit, canEdit, canDelete, loading, error, emptyMessage, compact, onRowClick, rowLabel } = props;
-    const hasNextProp = props.hasNext;
     const {
-        currentPage: currentPageProp,
-        onPageChange,
-        resourceType
+        columns = [],
+        columnDefs,
+        data,
+        onDelete,
+        onEdit,
+        canEdit,
+        canDelete,
+        loading,
+        loadingMore,
+        error,
+        emptyMessage,
+        compact,
+        onRowClick,
+        rowLabel,
+        rowKey,
+        search,
+        searchPlaceholder,
+        searchLabel,
+        itemNoun,
+        defaultSort,
+        rowsPerPage,
     } = props;
 
     const hasDelete = !!(canDelete && onDelete);
     const hasEditOrDelete = !!(canEdit || hasDelete);
 
-    const currentPage = currentPageProp ?? 1;
-    const [checkedHasNext, setHasNext] = useState(false);
-    const hasNext = hasNextProp ?? checkedHasNext;
+    const columnKeys = columns.join('|');
+    const defs: ColumnDef<T>[] = useMemo(() => (
+        columnDefs ?? columns.map((column) => ({
+            key: String(column),
+            label: toTitle(String(column)),
+            render: (row: T) => formatCell(row[column]),
+            text: (row: T) => formatCell(row[column]),
+        }))
+    ), [columnDefs, columnKeys]);
 
-    // check for next page by pulling next item 
-    const checkHasNext = React.useCallback(() => {
-        if (hasNextProp !== undefined) return;
-        if (!resourceType) {
-            setHasNext(false);
-            return;
+    const [query, setQuery] = useState('');
+    const [sort, setSort] = useState<{ key: string; direction: SortDirection } | null>(
+        defaultSort ? { key: defaultSort.key, direction: defaultSort.direction ?? 'asc' } : null
+    );
+    const [page, setPage] = useState(1);
+    const [pageSize, setPageSize] = useState(rowsPerPage ?? ITEMS_PER_PAGE);
+
+    // One lower-cased haystack per row, rebuilt only when the rows change, so
+    // cell renderers don't run on every keystroke.
+    const haystacks = useMemo(() => data.map((row) => {
+        let text = '';
+        for (const def of defs) {
+            const cell = searchTextOf(def, row);
+            if (cell) text += ` ${cell}`;
         }
-        const nextOffset = currentPage * ITEMS_PER_PAGE;
+        return text.toLowerCase();
+    }), [data, defs]);
 
-        OmniAPI.getAll(resourceType, {limit: 1, offset: nextOffset}).then(res => {
-                setHasNext(Array.isArray(res) && res.length > 0);
-        }).catch(() => setHasNext(false));
-    }, [resourceType, currentPage, hasNextProp]);
+    const searchable = (search ?? true) && haystacks.some((text) => text.trim() !== '');
 
-    useEffect(() => {
-        checkHasNext();
-    }, [checkHasNext, data]);
+    // Every whitespace-separated word has to match somewhere in the row, so
+    // "ann 3d" finds Ann's rows for the 3D printers.
+    const terms = useMemo(() => (
+        searchable ? query.toLowerCase().split(/\s+/).filter(Boolean) : []
+    ), [query, searchable]);
 
-    useEffect(() => {
-        if (hasNextProp === undefined && !loading && currentPage > 1 && data.length === 0) {
-            onPageChange?.(currentPage - 1);
+    const filtered = useMemo(() => {
+        if (terms.length === 0) return data;
+        const rows: T[] = [];
+        for (let i = 0; i < data.length; i++) {
+            const text = haystacks[i] ?? '';
+            if (terms.every((term) => text.includes(term))) rows.push(data[i]);
         }
-    }, [data.length, currentPage, loading]);
+        return rows;
+    }, [data, haystacks, terms]);
 
+    // Which columns offer a sort control. A column of markup with no `text` or
+    // `sortValue` has nothing to compare, so its header stays plain.
+    const sortableKeys = useMemo(() => {
+        const sample = data.slice(0, SORTABILITY_SAMPLE);
+        const keys = new Set<string>();
+        for (const def of defs) {
+            if (def.sortable === false) continue;
+            if (def.sortable === true || def.sortValue) { keys.add(def.key); continue; }
+            if (sample.some((row) => !isBlank(sortValueOf(def, row)))) keys.add(def.key);
+        }
+        return keys;
+    }, [defs, data]);
 
-    const handlePrevious = () => {
-        if (currentPage === 1) return;
-        onPageChange?.(currentPage - 1);
-    };
+    const sorted = useMemo(() => {
+        if (!sort) return filtered;
+        const def = defs.find((candidate) => candidate.key === sort.key);
+        if (!def || !sortableKeys.has(def.key)) return filtered;
+        // Sort precomputed keys so each cell is read once, and fall back to the
+        // original order for ties to keep the sort stable.
+        const keyed = filtered.map((row, index) => ({ row, index, value: sortValueOf(def, row) }));
+        const flip = sort.direction === 'desc' ? -1 : 1;
+        keyed.sort((a, b) => {
+            const result = compareValues(a.value, b.value);
+            if (result !== 0) return result * flip;
+            return a.index - b.index;
+        });
+        return keyed.map((entry) => entry.row);
+    }, [filtered, sort, defs, sortableKeys]);
 
-    const handleNext = () => {
-        if (!hasNext) return;
-        onPageChange?.(currentPage + 1);
-    };
+    const pageCount = Math.max(1, Math.ceil(sorted.length / pageSize));
+    // Searching, sorting or a shrinking list can leave the page out of range
+    const currentPage = Math.min(page, pageCount);
+    useEffect(() => {
+        if (page !== currentPage) setPage(currentPage);
+    }, [page, currentPage]);
 
-    // arrow keys work like the buttons
+    const firstRow = sorted.length === 0 ? 0 : (currentPage - 1) * pageSize + 1;
+    const lastRow = Math.min(currentPage * pageSize, sorted.length);
+    const pageRows = useMemo(
+        () => sorted.slice((currentPage - 1) * pageSize, currentPage * pageSize),
+        [sorted, currentPage, pageSize]
+    );
+
+    const goToPage = useCallback((next: number) => {
+        setPage(Math.min(Math.max(1, next), pageCount));
+    }, [pageCount]);
+
+    // Arrow keys page the table, as they did before, unless you're typing
     useEffect(() => {
         const onKey = (e: KeyboardEvent) => {
             const active = document.activeElement as HTMLElement | null;
             const tag = active?.tagName?.toLowerCase();
-            if (tag === 'input' || tag === 'textarea' || active?.isContentEditable) return;
+            if (tag === 'input' || tag === 'textarea' || tag === 'select' || active?.isContentEditable) return;
 
-            if (e.key === 'ArrowLeft') handlePrevious();
-            if (e.key === 'ArrowRight') handleNext();
+            if (e.key === 'ArrowLeft') goToPage(currentPage - 1);
+            if (e.key === 'ArrowRight') goToPage(currentPage + 1);
         };
 
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);
-    }, [currentPage, hasNext]);
+    }, [goToPage, currentPage]);
 
-    const defs: ColumnDef<T>[] = columnDefs ?? columns.map((column) => ({
-        key: String(column),
-        label: toTitle(String(column)),
-        render: (row: T) => formatCell(row[column]),
-        text: (row: T) => formatCell(row[column]),
-    }));
+    const toggleSort = (key: string) => {
+        setPage(1);
+        setSort((previous) => {
+            if (!previous || previous.key !== key) return { key, direction: 'asc' };
+            if (previous.direction === 'asc') return { key, direction: 'desc' };
+            // A third click clears the sort and restores the order rows arrived in
+            return null;
+        });
+    };
+
+    const onQueryChange = (value: string) => {
+        setQuery(value);
+        setPage(1);
+    };
+
+    const noun = itemNoun ?? 'rows';
+    const total = sorted.length;
+    const counter = total === 0
+        ? `No ${noun}`
+        : `${firstRow}–${lastRow} of ${total}${terms.length > 0 ? ` matching ${noun}` : ` ${noun}`}`;
+
+    const searchField = searchable ? (
+        <div className="table-search">
+            <MagnifyingGlassIcon className="table-search__icon" aria-hidden="true" />
+            <input
+                type="search"
+                className="table-search__input"
+                value={query}
+                onChange={(e) => onQueryChange(e.target.value)}
+                placeholder={searchPlaceholder ?? 'Search…'}
+                aria-label={searchLabel ?? 'Search this table'}
+                autoComplete="off"
+                spellCheck={false}
+            />
+            {query !== '' && (
+                <button
+                    type="button"
+                    className="table-search__clear"
+                    onClick={() => onQueryChange('')}
+                    aria-label="Clear search"
+                >
+                    <Cross2Icon aria-hidden="true" />
+                </button>
+            )}
+        </div>
+    ) : null;
 
     if (error && data.length === 0) {
         return <p className="table-message table-message--error" role="alert">{error}</p>;
@@ -225,89 +433,182 @@ function Table<T>(props: TableProps<T>) {
     }
     if (data.length === 0) {
         return <p className="table-message">{emptyMessage ?? 'No items are present.'}</p>;
-    } else {
-        return (
-            <div className={compact ? 'table-container is-compact' : 'table-container'}>
-                <table className={[hasEditOrDelete ? 'has-actions' : '', loading ? 'is-loading' : ''].join(' ').trim() || undefined}>
-                    <thead>
-                        <tr>
-                            {defs.map((def) => (
-                                <th key={def.key}>{def.label}</th>
-                            ))}
-                            {hasEditOrDelete && <th id="edit-col"></th>}
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {data.map((row, rowIndex) => (
-                            <tr
-                                key={rowIndex}
-                                className={onRowClick ? 'is-clickable' : undefined}
-                                onClick={onRowClick ? () => onRowClick(row) : undefined}
-                                onKeyDown={onRowClick ? (e) => {
-                                    if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
-                                        e.preventDefault();
-                                        onRowClick(row);
-                                    }
-                                } : undefined}
-                                tabIndex={onRowClick ? 0 : undefined}
-                                aria-label={onRowClick && rowLabel ? rowLabel(row) : undefined}
-                            >
-                                {defs.map((def) => {
-                                    const content = def.render(row);
-                                    const title = def.text ? def.text(row) : (typeof content === 'string' ? content : undefined);
-                                    return (
-                                        <td key={def.key} data-label={def.label}>
-                                            <span className="cell-content" title={title}>{content}</span>
-                                        </td>
-                                    );
-                                })}
-                                {hasEditOrDelete && (
-                                    <td className="icon">
-                                        {canEdit && (
-                                            <button
-                                                type="button"
-                                                className="edit"
-                                                aria-label="Edit"
-                                                onClick={(e) => { e.stopPropagation(); onEdit?.(row); }}
-                                            >
-                                                <img src={editIcon} alt="" />
-                                            </button>
-                                        )}
-                                        {hasDelete && (
-                                            <button
-                                                type="button"
-                                                className="trash"
-                                                aria-label="Delete"
-                                                onClick={(e) => { e.stopPropagation(); onDelete(rowIndex, rowIndex); }}
-                                            >
-                                                <img src={deleteIcon} alt="" />
-                                            </button>
-                                        )}
-                                    </td>
-                                )}
-                            </tr>
-                        ))}
-                    </tbody>
-                </table>
-
-                <div className='pagination-container'>
-                    <div className='pagination'>
-                        <button onClick={handlePrevious} disabled={currentPage === 1} aria-label="Previous page">
-                            <ArrowLeftIcon />
-                        </button>
-
-                        <button className="active" aria-current="page">
-                            {currentPage}
-                        </button>
-
-                        <button onClick={handleNext} disabled={!hasNext} aria-label="Next page" >
-                            <ArrowRightIcon />
-                        </button>
-                    </div>
-                </div>
-            </div>
-        );
     }
-};
+
+    // Pages either side of the current one, with the first and last always
+    // reachable, so the row of buttons stays a fixed width on long lists.
+    const pageButtons: (number | 'gap')[] = [];
+    for (let candidate = 1; candidate <= pageCount; candidate++) {
+        const near = Math.abs(candidate - currentPage) <= 1;
+        if (candidate === 1 || candidate === pageCount || near) {
+            pageButtons.push(candidate);
+        } else if (pageButtons[pageButtons.length - 1] !== 'gap') {
+            pageButtons.push('gap');
+        }
+    }
+
+    return (
+        <div className="table-shell">
+            <div className="table-toolbar">
+                {searchField}
+                <p className="table-toolbar__count" role="status" aria-live="polite">
+                    {counter}{loadingMore ? ' · loading more…' : ''}
+                </p>
+            </div>
+
+            {total === 0 ? (
+                <p className="table-message">
+                    Nothing matches “{query.trim()}”.{' '}
+                    <button type="button" className="table-message__action" onClick={() => onQueryChange('')}>
+                        Clear the search
+                    </button>
+                </p>
+            ) : (
+                <>
+                    <div className={compact ? 'table-container is-compact' : 'table-container'}>
+                        <div className="table-scroll">
+                            <table className={[
+                                'has-sticky-head',
+                                hasEditOrDelete ? 'has-actions' : '',
+                                loading || loadingMore ? 'is-loading' : '',
+                            ].join(' ').trim()}>
+                                <thead>
+                                    <tr>
+                                        {defs.map((def) => {
+                                            const canSort = sortableKeys.has(def.key);
+                                            const active = sort?.key === def.key;
+                                            return (
+                                                <th
+                                                    key={def.key}
+                                                    scope="col"
+                                                    aria-sort={!canSort ? undefined : active ? (sort!.direction === 'asc' ? 'ascending' : 'descending') : 'none'}
+                                                >
+                                                    {canSort ? (
+                                                        <button
+                                                            type="button"
+                                                            className={active ? 'th-sort is-active' : 'th-sort'}
+                                                            onClick={() => toggleSort(def.key)}
+                                                        >
+                                                            <span className="th-sort__label">{def.label}</span>
+                                                            <span className="th-sort__icon" aria-hidden="true">
+                                                                {!active ? <CaretSortIcon /> : sort!.direction === 'asc' ? <ChevronUpIcon /> : <ChevronDownIcon />}
+                                                            </span>
+                                                        </button>
+                                                    ) : def.label}
+                                                </th>
+                                            );
+                                        })}
+                                        {hasEditOrDelete && <th id="edit-col" scope="col"><span className="table-sr-only">Actions</span></th>}
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {pageRows.map((row, rowIndex) => (
+                                        <tr
+                                            key={rowKey ? rowKey(row) : `${firstRow}-${rowIndex}`}
+                                            className={onRowClick ? 'is-clickable' : undefined}
+                                            onClick={onRowClick ? () => onRowClick(row) : undefined}
+                                            onKeyDown={onRowClick ? (e) => {
+                                                if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+                                                    e.preventDefault();
+                                                    onRowClick(row);
+                                                }
+                                            } : undefined}
+                                            tabIndex={onRowClick ? 0 : undefined}
+                                            aria-label={onRowClick && rowLabel ? rowLabel(row) : undefined}
+                                        >
+                                            {defs.map((def) => {
+                                                const content = def.render(row);
+                                                const title = def.text ? def.text(row) : (typeof content === 'string' ? content : undefined);
+                                                return (
+                                                    <td key={def.key} data-label={def.label}>
+                                                        <span className="cell-content" title={title}>{content}</span>
+                                                    </td>
+                                                );
+                                            })}
+                                            {hasEditOrDelete && (
+                                                <td className="icon">
+                                                    {canEdit && (
+                                                        <button
+                                                            type="button"
+                                                            className="edit"
+                                                            aria-label="Edit"
+                                                            onClick={(e) => { e.stopPropagation(); onEdit?.(row); }}
+                                                        >
+                                                            <img src={editIcon} alt="" />
+                                                        </button>
+                                                    )}
+                                                    {hasDelete && (
+                                                        <button
+                                                            type="button"
+                                                            className="trash"
+                                                            aria-label="Delete"
+                                                            onClick={(e) => { e.stopPropagation(); onDelete?.(row); }}
+                                                        >
+                                                            <img src={deleteIcon} alt="" />
+                                                        </button>
+                                                    )}
+                                                </td>
+                                            )}
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div className='pagination-container'>
+                        {sorted.length > ROWS_PER_PAGE_CHOICES[0] && (
+                            <label className="table-page-size">
+                                <span>Rows</span>
+                                <select
+                                    value={pageSize}
+                                    onChange={(e) => { setPageSize(Number(e.target.value)); setPage(1); }}
+                                >
+                                    {ROWS_PER_PAGE_CHOICES.map((choice) => (
+                                        <option key={choice} value={choice}>{choice}</option>
+                                    ))}
+                                </select>
+                            </label>
+                        )}
+                        <nav className='pagination' aria-label="Table pages">
+                            <button
+                                type="button"
+                                onClick={() => goToPage(currentPage - 1)}
+                                disabled={currentPage === 1}
+                                aria-label="Previous page"
+                            >
+                                <ArrowLeftIcon />
+                            </button>
+
+                            {pageButtons.map((entry, index) => entry === 'gap' ? (
+                                <span className="pagination__gap" key={`gap-${index}`} aria-hidden="true">…</span>
+                            ) : (
+                                <button
+                                    type="button"
+                                    key={entry}
+                                    className={entry === currentPage ? 'active' : undefined}
+                                    onClick={() => goToPage(entry)}
+                                    aria-label={`Page ${entry}`}
+                                    aria-current={entry === currentPage ? 'page' : undefined}
+                                >
+                                    {entry}
+                                </button>
+                            ))}
+
+                            <button
+                                type="button"
+                                onClick={() => goToPage(currentPage + 1)}
+                                disabled={currentPage === pageCount}
+                                aria-label="Next page"
+                            >
+                                <ArrowRightIcon />
+                            </button>
+                        </nav>
+                    </div>
+                </>
+            )}
+        </div>
+    );
+}
 
 export default Table;

@@ -1,5 +1,5 @@
 import React, { ReactNode, useState } from 'react';
-import Table, { DeleteItem, TableHead, ITEMS_PER_PAGE, ColumnDef, formatCell, usePagedList } from '../components/Table';
+import Table, { DeleteItem, TableHead, ColumnDef, formatCell, useFullList } from '../components/Table';
 import { Machine, MachineGroup, MachineType } from 'src/interfaces';
 
 import '../styles/TabStyles.scss';
@@ -128,8 +128,8 @@ const MachineGroups: React.FC = () => {
         return machinesRef.current;
     };
 
-    // Machine names are fetched once and reused for every page and for the form
-    const { data, currentPage, hasNext, loading, error, fetchPage, refresh: refreshPage } = usePagedList<MachineGroup>("machinegroups", {
+    // Machine names are fetched once and reused for every chunk and for the form
+    const { data, loading, loadingMore, error, refresh: refreshPage } = useFullList<MachineGroup>("machinegroups", {
         transform: async (groups: any[]) => {
             const machineList = await loadMachines().catch(() => [] as Machine[]);
             const names: Record<string, string> = {};
@@ -144,16 +144,16 @@ const MachineGroups: React.FC = () => {
 
     const columnDefs: ColumnDef<MachineGroup>[] = [
         { key: 'name', label: 'Name', render: (g) => g.name },
-        { key: 'count', label: 'Machines', render: (g) => String(g.machines.length) },
+        { key: 'count', label: 'Machines', render: (g) => String(g.machines.length), sortValue: (g) => g.machines.length },
         { key: 'list', label: 'Members', render: (g) => formatCell(g.machines) },
     ];
 
-    const onDelete = (index_local: number, index_real: number) => {
+    const onDelete = (groupToDelete: MachineGroup) => {
         if (!canDelete) {
             alert("You do not have the permissions to delete machine groups");
             return;
         }
-        DeleteItem("machinegroups", data[index_real],  refreshPage);
+        DeleteItem("machinegroups", groupToDelete, refreshPage);
     };
 
     let [machineGroup, setMachineGroup]:[MachineGroup | null, (machineGroup: any) => void] = useState(null);
@@ -170,16 +170,17 @@ const MachineGroups: React.FC = () => {
             <Table<MachineGroup>
                 columnDefs={columnDefs}
                 loading={loading}
+                loadingMore={loadingMore}
                 error={error}
-                hasNext={hasNext}
                 data={data}
+                rowKey={(g) => g.id}
+                itemNoun="groups"
+                searchLabel="Search machine groups"
+                searchPlaceholder="Search group or machine…"
                 onDelete={onDelete}
                 onEdit={(e) => setOpen(true, e)}
                 canEdit={canEdit}
                 canDelete={canDelete}
-                currentPage={currentPage}
-                onPageChange={fetchPage}
-                resourceType="machinegroups"
             />
         </div>
     );

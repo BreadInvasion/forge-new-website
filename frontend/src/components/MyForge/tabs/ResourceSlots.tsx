@@ -1,5 +1,5 @@
 import React, { ReactNode } from 'react';
-import Table, { DeleteItem, TableHead, ITEMS_PER_PAGE, ColumnDef, formatCell, usePagedList } from '../components/Table';
+import Table, { DeleteItem, TableHead, ColumnDef, formatCell, useFullList } from '../components/Table';
 import { OmniAPI } from "src/apis/OmniAPI";
 import { Resource, ResourceSlot } from 'src/interfaces';
 
@@ -145,7 +145,7 @@ const ResourceSlots: React.FC = () => {
     const canDelete = hasPermission(UserPermission.CAN_DELETE_RESOURCE_SLOTS);
     const canEdit = hasPermission(UserPermission.CAN_EDIT_RESOURCE_SLOTS);
 
-    const { data, currentPage, hasNext, loading, error, fetchPage, refresh: refreshPage } = usePagedList<ResourceSlot>("resourceslots");
+    const { data, loading, loadingMore, error, refresh: refreshPage } = useFullList<ResourceSlot>("resourceslots");
 
     const columnDefs: ColumnDef<ResourceSlot>[] = [
         { key: 'name', label: 'Name', render: (r) => r.display_name },
@@ -157,12 +157,12 @@ const ResourceSlots: React.FC = () => {
         },
     ];
 
-    const onDelete = (index_local: number) => {
+    const onDelete = (slotToDelete: ResourceSlot) => {
         if (!canDelete) {
             alert("You do not have the permissions to delete resource slots");
             return;
         }
-        DeleteItem("resourceslots", data[index_local], refreshPage);
+        DeleteItem("resourceslots", slotToDelete, refreshPage);
     };
     
     let [resourceSlot, setResourceSlot]:[ResourceSlot | null, (resourceSlot: any) => void] = useState(null);
@@ -179,16 +179,17 @@ const ResourceSlots: React.FC = () => {
             <Table<ResourceSlot>
                 columnDefs={columnDefs}
                 loading={loading}
+                loadingMore={loadingMore}
                 error={error}
-                hasNext={hasNext}
                 data={data}
+                rowKey={(r) => r.id}
+                itemNoun="slots"
+                searchLabel="Search resource slots"
+                searchPlaceholder="Search slot or resource…"
                 onDelete={onDelete}
                 onEdit={(e) => setOpen(true, e)}
                 canEdit={canEdit}
                 canDelete={canDelete}
-                currentPage={currentPage}
-                onPageChange={fetchPage}
-                resourceType="resourceslots"
             />
         </div>
     );

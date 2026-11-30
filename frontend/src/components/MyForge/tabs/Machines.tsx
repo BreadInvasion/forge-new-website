@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import Table, { DeleteItem, TableHead, ITEMS_PER_PAGE, ColumnDef, formatCell, usePagedList } from '../components/Table';
+import Table, { DeleteItem, TableHead, ColumnDef, formatCell, useFullList } from '../components/Table';
 import { Machine, MachineGroup, MachineType } from 'src/interfaces';
 
 import '../styles/TabStyles.scss';
@@ -121,7 +121,7 @@ const Machines: React.FC = () => {
     const canDelete = hasPermission(UserPermission.CAN_DELETE_MACHINES);
     const canEdit = hasPermission(UserPermission.CAN_EDIT_MACHINES);
 
-    const { data, currentPage, hasNext, loading, error, fetchPage, refresh: refreshPage } = usePagedList<Machine>("machines");
+    const { data, loading, loadingMore, error, refresh: refreshPage } = useFullList<Machine>("machines");
 
     const columnDefs: ColumnDef<Machine>[] = [
         { key: 'name', label: 'Name', render: (m) => m.name },
@@ -134,12 +134,12 @@ const Machines: React.FC = () => {
         },
     ];
 
-    const onDelete = (index_local: number, index_real: number) => {
+    const onDelete = (machineToDelete: Machine) => {
         if (!canDelete) {
             alert("You do not have the permissions to delete machines");
             return;
         }
-        DeleteItem("machines", data[index_real], refreshPage);
+        DeleteItem("machines", machineToDelete, refreshPage);
     };
 
     let [machine, setMachine]:[Machine | null, (machine: any) => void] = useState(null);
@@ -172,16 +172,17 @@ const Machines: React.FC = () => {
             <Table<Machine>
                 columnDefs={columnDefs}
                 loading={loading}
+                loadingMore={loadingMore}
                 error={error}
-                hasNext={hasNext}
                 data={data}
+                rowKey={(m) => m.id}
+                itemNoun="machines"
+                searchLabel="Search machines"
+                searchPlaceholder="Search name, group, type…"
                 onDelete={onDelete}
                 onEdit={onEdit}
                 canEdit={canEdit}
                 canDelete={canDelete}
-                currentPage={currentPage}
-                onPageChange={fetchPage}
-                resourceType="machines"
             />
         </div>
     );

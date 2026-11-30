@@ -1,6 +1,6 @@
 import React, { ReactNode } from 'react';
 import { useState } from 'react';
-import Table, { DeleteItem, TableHead, ITEMS_PER_PAGE, ColumnDef, usePagedList } from '../components/Table';
+import Table, { DeleteItem, TableHead, ColumnDef, useFullList } from '../components/Table';
 import { Resource } from 'src/interfaces';
 import { OmniAPI } from 'src/apis/OmniAPI';
 import { UserPermission } from 'src/enums';
@@ -108,19 +108,24 @@ const Resources: React.FC = () => {
     const canDelete = hasPermission(UserPermission.CAN_DELETE_RESOURCES);
     const canEdit = hasPermission(UserPermission.CAN_EDIT_RESOURCES);
 
-    const { data, currentPage, hasNext, loading, error, fetchPage, refresh: refreshPage } = usePagedList<Resource>("resources");
+    const { data, loading, loadingMore, error, refresh: refreshPage } = useFullList<Resource>("resources");
 
     const columnDefs: ColumnDef<Resource>[] = [
         { key: 'name', label: 'Name', render: (r) => r.name },
-        { key: 'cost', label: 'Cost', render: (r) => `$${Number(r.cost).toFixed(2)} / ${r.units || 'unit'}` },
+        {
+            key: 'cost',
+            label: 'Cost',
+            render: (r) => `$${Number(r.cost).toFixed(2)} / ${r.units || 'unit'}`,
+            sortValue: (r) => Number(r.cost),
+        },
     ];
 
-    const onDelete = (index_local: number, index_real: number) => {
+    const onDelete = (resourceToDelete: Resource) => {
         if (!canDelete) {
             alert("You do not have the permissions to delete resources");
             return;
         }
-        DeleteItem("resources", data[index_real], refreshPage);
+        DeleteItem("resources", resourceToDelete, refreshPage);
     };
 
     let [resource, setResource]:[Resource | null, (resource: any) => void] = useState(null);
@@ -137,16 +142,17 @@ const Resources: React.FC = () => {
             <Table<Resource>
                 columnDefs={columnDefs}
                 loading={loading}
+                loadingMore={loadingMore}
                 error={error}
-                hasNext={hasNext}
                 data={data}
+                rowKey={(r) => r.id}
+                itemNoun="resources"
+                searchLabel="Search resources"
+                searchPlaceholder="Search resources…"
                 onDelete={onDelete}
                 onEdit={(e) => { setOpen(true, e);}}
                 canEdit={canEdit}
                 canDelete={canDelete}
-                currentPage={currentPage}
-                onPageChange={fetchPage}
-                resourceType="resources"
             />
         </div>
     );

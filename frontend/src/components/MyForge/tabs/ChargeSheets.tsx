@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { AdminField, AdminFormDialog, errorMessage } from '../../Admin/AdminForm';
 import { OmniAPI } from 'src/apis/OmniAPI';
 import { UserPermission } from 'src/enums';
-import Table, { ITEMS_PER_PAGE, TableHead, ColumnDef, formatCell, usePagedList } from '../components/Table';
+import Table, { TableHead, ColumnDef, formatCell, useFullList } from '../components/Table';
 import useAuth from '../../Auth/useAuth';
 
 import { UserCharge, Semester } from 'src/interfaces';
@@ -22,13 +22,25 @@ const ChargeSheets: React.FC = () => {
     const canGetCharges = hasPermission(UserPermission.CAN_GET_CHARGES);
     const canSeeTables = hasPermission(UserPermission.CAN_SEE_TABLES);
 
-    const { data, currentPage, hasNext, loading, error, fetchPage } = usePagedList<UserCharge>('users', {
+    const { data, loading, loadingMore, error } = useFullList<UserCharge>('users', {
         enabled: canSeeTables && canGetCharges,
+        params: { order_by: 'RCSID' },
     });
     const columnDefs: ColumnDef<UserCharge>[] = [
-        { key: 'name', label: 'Name', render: (u) => `${u.first_name} ${u.last_name}` },
+        {
+            key: 'name',
+            label: 'Name',
+            render: (u) => `${u.first_name} ${u.last_name}`,
+            // The RCS ID isn't a column here, but it's what people search by
+            searchValue: (u) => u.RCSID,
+        },
         { key: 'rin', label: 'RIN', render: (u) => u.RIN },
-        { key: 'balance', label: 'Usage Charges', render: (u) => `$${Number(u.semester_balance ?? 0).toFixed(2)}` },
+        {
+            key: 'balance',
+            label: 'Usage Charges',
+            render: (u) => `$${Number(u.semester_balance ?? 0).toFixed(2)}`,
+            sortValue: (u) => Number(u.semester_balance ?? 0),
+        },
         { key: 'graduating', label: 'Graduating', render: (u) => formatCell(Boolean(u.is_graduating)) },
     ];
 
@@ -190,12 +202,13 @@ const ChargeSheets: React.FC = () => {
             <Table<UserCharge>
                 columnDefs={columnDefs}
                 loading={loading}
+                loadingMore={loadingMore}
                 error={error}
-                hasNext={hasNext}
                 data={data}
-                currentPage={currentPage}
-                onPageChange={fetchPage}
-                resourceType="users"
+                rowKey={(u) => u.id}
+                itemNoun="users"
+                searchLabel="Search charge sheet"
+                searchPlaceholder="Search name, RCS ID, RIN…"
             />
         </div>
     );

@@ -1,5 +1,5 @@
 import React, { ReactNode, useState } from 'react';
-import Table, { ColumnDef, TableHead, formatCell, usePagedList } from '../components/Table';
+import Table, { ColumnDef, TableHead, formatCell, useFullList } from '../components/Table';
 import { AdminCheck, AdminField, AdminFormDialog, AdminInfoDialog, AdminInfoRow, errorMessage } from '../../Admin/AdminForm';
 import { groupedPermissions, permissionLabel } from '../../Admin/permissions';
 import { OmniAPI } from 'src/apis/OmniAPI';
@@ -223,8 +223,9 @@ const Users: React.FC = () => {
     const canSeeTables = hasPermission(UserPermission.CAN_SEE_TABLES);
     const canEdit = hasPermission(UserPermission.CAN_EDIT_USERS);
 
-    const { data, currentPage, hasNext, loading, error, fetchPage, refresh: refreshPage } = usePagedList<User>('users', {
+    const { data, loading, loadingMore, error, refresh: refreshPage } = useFullList<User>('users', {
         enabled: canSeeTables && canSeeUsers,
+        params: { order_by: 'RCSID' },
     });
 
     // A few combined columns instead of every field, so the table fits without scrolling
@@ -243,7 +244,12 @@ const Users: React.FC = () => {
         { key: 'rin', label: 'RIN', render: (u) => u.RIN },
         { key: 'major', label: 'Major', render: (u) => formatCell(u.major) },
         { key: 'role', label: 'Role', render: (u) => formatCell(u.display_role) },
-        { key: 'balance', label: 'Balance', render: (u) => `$${Number(u.semester_balance ?? 0).toFixed(2)}` },
+        {
+            key: 'balance',
+            label: 'Balance',
+            render: (u) => `$${Number(u.semester_balance ?? 0).toFixed(2)}`,
+            sortValue: (u) => Number(u.semester_balance ?? 0),
+        },
         { key: 'graduating', label: 'Graduating', render: (u) => formatCell(Boolean(u.is_graduating)) },
         { key: 'verified', label: 'Email', render: (u) => u.is_email_verified ? 'Verified' : 'Unverified' },
     ];
@@ -270,12 +276,13 @@ const Users: React.FC = () => {
                 columnDefs={columnDefs}
                 compact
                 loading={loading}
+                loadingMore={loadingMore}
                 error={error}
-                hasNext={hasNext}
                 data={data}
-                currentPage={currentPage}
-                onPageChange={fetchPage}
-                resourceType="users"
+                rowKey={(u) => u.id}
+                itemNoun="users"
+                searchLabel="Search users"
+                searchPlaceholder="Search name, RCS ID, RIN, major…"
                 onEdit={(u) => { setOpen(true, u); }}
                 canEdit={canEdit}
                 onRowClick={setSelectedUser}

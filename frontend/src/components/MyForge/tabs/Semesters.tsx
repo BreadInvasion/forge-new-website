@@ -1,5 +1,5 @@
 import React, { ReactNode, useState } from 'react';
-import Table, { DeleteItem, TableHead, ITEMS_PER_PAGE } from '../components/Table';
+import Table, { DeleteItem, TableHead, useFullList } from '../components/Table';
 import { OmniAPI } from 'src/apis/OmniAPI';
 import { UserPermission } from 'src/enums';
 import useAuth from '../../Auth/useAuth';
@@ -132,34 +132,22 @@ const Semesters: React.FC = () => {
     const canEdit = hasPermission(UserPermission.CAN_EDIT_SEMESTERS);
     const canOfficer = hasPermission(UserPermission.CAN_CHANGE_SEMESTER);
 
-    const [data, setData] = useState<Semester[]>([]);
+    const { data, loading, loadingMore, error, refresh: refreshPage } = useFullList<Semester>('semesters');
     const [currentSemester, setCurrentSemester] = useState<Semester | null>(null);
     const columns: (keyof Semester)[] = data.length > 0 ? (Object.keys(data[0]) as (keyof Semester)[]).filter((key) => key !== 'id') : [];
-    const [currentPage, setCurrentPage] = useState(1);
-
-    const fetchPage = (page: number) => {
-        const offset = (page - 1) * ITEMS_PER_PAGE;
-        OmniAPI.getAll('semesters', { limit: ITEMS_PER_PAGE, offset }).then((data) => {
-            setData(data);
-            setCurrentPage(page);
-        });
-    };
 
     React.useEffect(() => {
-        fetchPage(1);
         if (canOfficer) {
             OmniAPI.get('semesters', 'current').then((sem) => setCurrentSemester(sem)).catch(() => setCurrentSemester(null));
         }
     }, []);
 
-    const refreshPage = () => fetchPage(currentPage);
-
-    const onDelete = (index_local: number, index_real: number) => {
+    const onDelete = (semesterToDelete: Semester) => {
         if (!canDelete) {
             alert('You do not have the permissions to delete semesters');
             return;
         }
-        DeleteItem('semesters', data[index_real], refreshPage);
+        DeleteItem('semesters', semesterToDelete, refreshPage);
     };
 
     let [semester, setSemester]: [Semester | null, (semester: any) => void] = useState(null);
@@ -261,13 +249,17 @@ const Semesters: React.FC = () => {
             <Table<Semester>
                 columns={columns}
                 data={data}
+                loading={loading}
+                loadingMore={loadingMore}
+                error={error}
+                rowKey={(s) => s.id}
+                itemNoun="semesters"
+                searchLabel="Search semesters"
+                searchPlaceholder="Search semesters…"
                 onDelete={onDelete}
                 onEdit={(e) => { setOpen(true, e); }}
                 canEdit={canEdit}
                 canDelete={canDelete}
-                currentPage={currentPage}
-                onPageChange={fetchPage}
-                resourceType="semesters"
             />
         </div>
     );

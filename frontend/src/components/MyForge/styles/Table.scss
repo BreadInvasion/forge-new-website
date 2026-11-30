@@ -1,3 +1,9 @@
+// Tables here hold the whole list and search, sort and paginate it in the
+// browser. That is not a preference: no list endpoint in backend/api/routes
+// takes a search parameter, and only /users takes order_by, so filtering and
+// sorting server-side is not available to ask for. useFullList in Table.tsx
+// loads the list in chunks and the table keeps only one page of rows in the DOM.
+
 .table-head {
     padding: 1rem 2rem 0px 2rem;
     direction: ltr;
@@ -33,11 +39,20 @@
     max-width: 100%;
     min-width: 0;
     box-sizing: border-box;
-    overflow-x: auto;
-    padding: 0 2rem 0 2rem;    
-    max-height: 60vh;
-    overflow-y: auto;
+    padding: 0 2rem 0 2rem;
     position: relative;
+
+    // The scroll box, so the header has something to stick to. It has to be an
+    // element of its own: the admin card around the table sets overflow: hidden,
+    // and a sticky header inside that would pin itself to a box that never
+    // scrolls, which looks exactly like sticky being ignored.
+    .table-scroll {
+        max-height: min(62vh, 620px);
+        overflow: auto;
+        overscroll-behavior: contain;
+        // Keeps the scrollbar clear of the table's own rounded corners
+        border-radius: inherit;
+    }
 
     table {
         width: 100%;
@@ -56,6 +71,11 @@
         font-weight: bold;
         text-align: left;
         padding: 8px;
+        // Stays put while the rows scroll under it. The background has to be
+        // opaque or the rows show through.
+        position: sticky;
+        top: 0;
+        z-index: 3;
         border-bottom: 1px solid #a0a0a0;
         border-right: 1px solid #a0a0a0;
         max-width: min(32vw, 26rem);
@@ -172,7 +192,11 @@
 .pagination-container {
     display: flex;
     width: 100%;
+    flex-wrap: wrap;
+    align-items: center;
     justify-content: flex-end;
+    gap: var(--space-2);
+    box-sizing: border-box;
     margin-top: 20px;
     padding-right: 30px;
 }
@@ -463,5 +487,261 @@
             height: 44px;
             transform: translate(-50%, -50%);
         }
+    }
+}
+
+
+/* --- Search, sorting and paging controls ----------------------------------- */
+
+.table-shell {
+    width: 100%;
+    min-width: 0;
+    align-self: stretch;
+}
+
+.table-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding: var(--space-4) 30px var(--space-3);
+    box-sizing: border-box;
+    font-family: 'Funnel Display', sans-serif;
+}
+
+.table-toolbar__count {
+    margin: 0;
+    font-size: var(--text-sm);
+    font-weight: 600;
+    color: var(--color-slate);
+    // Stops the counter jittering as the digits change while you type
+    font-variant-numeric: tabular-nums;
+}
+
+.table-search {
+    position: relative;
+    display: flex;
+    align-items: center;
+    flex: 1 1 15rem;
+    max-width: 22rem;
+    min-width: 0;
+}
+
+.table-search__icon {
+    position: absolute;
+    left: 10px;
+    width: 15px;
+    height: 15px;
+    color: var(--color-steel-blue);
+    pointer-events: none;
+}
+
+.table-search__input {
+    width: 100%;
+    height: 38px;
+    box-sizing: border-box;
+    padding: 0 2.25rem 0 2rem;
+    font-family: 'Funnel Display', sans-serif;
+    font-size: var(--text-base);
+    font-weight: 600;
+    color: var(--color-navy);
+    background-color: var(--color-white);
+    border: 1.5px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    appearance: none;
+
+    &::placeholder {
+        color: var(--color-steel-blue);
+        font-weight: 500;
+    }
+
+    &:hover {
+        border-color: var(--color-light-blue);
+    }
+
+    &:focus {
+        outline: none;
+        border-color: var(--color-navy-mid);
+        box-shadow: 0 0 0 3px rgba(45, 74, 128, 0.18);
+    }
+
+    // The clear button below replaces the browser's own, which can't be styled
+    &::-webkit-search-cancel-button,
+    &::-webkit-search-decoration {
+        appearance: none;
+        display: none;
+    }
+}
+
+.table-search__clear {
+    position: absolute;
+    right: 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: none;
+    color: var(--color-slate);
+    cursor: pointer;
+
+    &:hover {
+        background-color: var(--color-bg-light);
+        color: var(--color-navy);
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--color-navy-mid);
+        outline-offset: 1px;
+    }
+}
+
+// Sortable column headers. The button takes the header cell's own type so the
+// heading looks the same whether or not the column can be sorted.
+.table-container th .th-sort {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    max-width: 100%;
+    margin: 0;
+    padding: 0;
+    background: none;
+    border: none;
+    border-radius: 2px;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    text-align: inherit;
+    text-transform: inherit;
+    cursor: pointer;
+
+    &:hover .th-sort__label {
+        text-decoration: underline;
+    }
+
+    &:focus-visible {
+        outline: 2px solid currentColor;
+        outline-offset: 3px;
+    }
+}
+
+.th-sort__label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.th-sort__icon {
+    display: inline-flex;
+    flex: none;
+    // Dimmed until the column is the one being sorted, so the active column reads
+    // as the active one at a glance
+    opacity: 0.5;
+
+    svg {
+        width: 14px;
+        height: 14px;
+    }
+}
+
+.th-sort.is-active .th-sort__icon {
+    opacity: 1;
+}
+
+table.is-loading tbody {
+    opacity: 0.55;
+    transition: opacity 150ms ease;
+}
+
+.table-page-size {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    // Pushes the page buttons to the far end of the row
+    margin-right: auto;
+    font-family: 'Funnel Display', sans-serif;
+    font-size: var(--text-sm);
+    font-weight: 600;
+    color: var(--color-slate);
+
+    select {
+        height: 30px;
+        padding: 0 4px;
+        font-family: inherit;
+        font-size: var(--text-sm);
+        font-weight: 600;
+        color: var(--color-navy);
+        background-color: var(--color-white);
+        border: 1.5px solid var(--color-border);
+        border-radius: var(--radius-sm);
+        cursor: pointer;
+    }
+
+    select:focus-visible {
+        outline: 2px solid var(--color-navy-mid);
+        outline-offset: 1px;
+    }
+}
+
+.pagination__gap {
+    display: inline-flex;
+    align-items: center;
+    padding: 0 2px;
+    color: var(--color-slate);
+    user-select: none;
+}
+
+// Beats the plainer button[aria-current] rule above, which only had one page
+// number to mark and so left it unstyled
+.pagination button.active[aria-current='page'] {
+    background-color: var(--color-navy);
+    color: var(--color-white);
+    font-weight: 700;
+}
+
+.table-message__action {
+    padding: 0;
+    background: none;
+    border: none;
+    font: inherit;
+    color: var(--color-navy-mid);
+    text-decoration: underline;
+    cursor: pointer;
+
+    &:focus-visible {
+        outline: 2px solid var(--color-navy-mid);
+        outline-offset: 2px;
+    }
+}
+
+.table-sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+}
+
+// Once rows stack into cards the header is hidden, so there is nothing to stick
+// and a nested scroll box would only trap the page's own scrolling.
+@media (max-width: 700px) {
+    .table-container .table-scroll {
+        max-height: none;
+        overflow: visible;
+    }
+}
+
+@media (max-width: 1200px) {
+    .table-container.is-compact .table-scroll {
+        max-height: none;
+        overflow: visible;
     }
 }

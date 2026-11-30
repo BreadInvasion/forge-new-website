@@ -1,6 +1,6 @@
 import React, { ReactNode, useState } from 'react';
 import { OmniAPI } from 'src/apis/OmniAPI';
-import Table, { DeleteItem, ITEMS_PER_PAGE, TableHead, ColumnDef, formatCell, usePagedList } from '../components/Table';
+import Table, { DeleteItem, TableHead, ColumnDef, formatCell, useFullList } from '../components/Table';
 import { Role } from 'src/interfaces';
 import { UserPermission } from 'src/enums';
 import useAuth from '../../Auth/useAuth';
@@ -162,11 +162,11 @@ const Roles: React.FC = () => {
     const canDelete = hasPermission(UserPermission.CAN_DELETE_ROLES);
     const canEdit = hasPermission(UserPermission.CAN_EDIT_ROLES);
 
-    const { data, currentPage, hasNext, loading, error, fetchPage, refresh: refreshPage } = usePagedList<Role>("roles", { params: { order_by: 'priority' } });
+    const { data, loading, loadingMore, error, refresh: refreshPage } = useFullList<Role>("roles", { params: { order_by: 'priority' } });
 
     const columnDefs: ColumnDef<Role>[] = [
         { key: 'name', label: 'Name', render: (r) => r.name },
-        { key: 'priority', label: 'Priority', render: (r) => String(r.priority) },
+        { key: 'priority', label: 'Priority', render: (r) => String(r.priority), sortValue: (r) => Number(r.priority) },
         { key: 'display', label: 'Shown', render: (r) => formatCell(r.display_role) },
         {
             key: 'permissions',
@@ -180,12 +180,12 @@ const Roles: React.FC = () => {
         },
     ];
 
-    const onDelete = (index_local: number, index_real: number) => {
+    const onDelete = (roleToDelete: Role) => {
         if (!canDelete) {
             alert('You do not have the permissions to delete roles');
             return;
         }
-        DeleteItem('roles', data[index_real], refreshPage);
+        DeleteItem('roles', roleToDelete, refreshPage);
     };
 
     const [role, setRole] = useState<Role | null>(null);
@@ -207,16 +207,17 @@ const Roles: React.FC = () => {
             <Table<Role>
                 columnDefs={columnDefs}
                 loading={loading}
+                loadingMore={loadingMore}
                 error={error}
-                hasNext={hasNext}
                 data={data}
+                rowKey={(r) => r.id}
+                itemNoun="roles"
+                searchLabel="Search roles"
+                searchPlaceholder="Search name or permission…"
                 onDelete={onDelete}
                 onEdit={onEdit}
                 canEdit={canEdit}
                 canDelete={canDelete}
-                currentPage={currentPage}
-                onPageChange={fetchPage}
-                resourceType="roles"
             />
         </div>
     );

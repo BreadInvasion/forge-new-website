@@ -98,13 +98,12 @@ const UserRoles: React.FC = () => {
         fetchUsersForSelectedRole();
     }, [canSeeUsers, canSeeRoles, selectedRoleId]);
 
-    const onDelete = (index_local: number, index_real: number) => {
+    const onDelete = (activeUser: RoleUserRow) => {
         if (!canChangeUserRoles) {
             alert('You do not have permissions to change user roles');
             return;
         }
 
-        const activeUser = assignedUsers[index_real];
         if (!activeUser || !selectedRoleId) return;
 
         OmniAPI.edit('users', 'role', {
@@ -197,6 +196,10 @@ const UserRoles: React.FC = () => {
                     error={usersError}
                     emptyMessage='No users have this role yet.'
                     data={assignedUsers}
+                    rowKey={(u) => u.id}
+                    itemNoun='users'
+                    searchLabel='Search users with this role'
+                    searchPlaceholder='Search name or RCS ID…'
                     onDelete={canChangeUserRoles ? onDelete : undefined}
                     canDelete={canChangeUserRoles}
                 />
