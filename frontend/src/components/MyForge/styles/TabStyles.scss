@@ -23,21 +23,6 @@
   justify-content: center;
 }
 
-.current-semester-label {
-  margin-bottom: 1rem;
-  font-weight: 500;
-}
-
-.semester-actions-row {
-  display: flex;
-  flex-direction: row;
-  flex-wrap: wrap;
-  gap: 1rem;
-  margin-bottom: 1rem;
-  justify-content: center;
-  align-items: stretch;
-}
-
 .advance-warning {
   margin: 1rem 0;
 }
@@ -84,6 +69,6 @@
 }
 
 .set-semester-error {
-  color: red;
+  color: var(--color-red);
   margin-top: 0.5rem;
 }
