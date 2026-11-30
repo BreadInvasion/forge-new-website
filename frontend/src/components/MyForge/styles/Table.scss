@@ -46,16 +46,22 @@
     padding: 0 2rem 0 2rem;
     position: relative;
 
-    // The scroll box, so the header has something to stick to. It has to be an
-    // element of its own: the admin card around the table sets overflow: hidden,
-    // and a sticky header inside that would pin itself to a box that never
-    // scrolls, which looks exactly like sticky being ignored.
+    // The one way through the rows. It has to be an element of its own for two
+    // reasons: the admin card around the table sets overflow: hidden, so a
+    // sticky header would otherwise pin itself to a box that never scrolls; and
+    // Table.tsx measures this box to decide which rows to render, so it has to
+    // stay bounded at every width -- without it every row would render at once.
     .table-scroll {
-        max-height: min(62vh, 620px);
+        max-height: min(70vh, 720px);
         overflow: auto;
         overscroll-behavior: contain;
         // Keeps the scrollbar clear of the table's own rounded corners
         border-radius: inherit;
+
+        &:focus-visible {
+            outline: 2px solid var(--color-navy-mid);
+            outline-offset: -2px;
+        }
     }
 
     table {
@@ -191,81 +197,6 @@
     margin: 0 2px;
     cursor: pointer;
     color: inherit;
-}
-
-.pagination-container {
-    display: flex;
-    width: 100%;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: flex-end;
-    gap: var(--space-2);
-    box-sizing: border-box;
-    margin-top: 20px;
-    padding-right: 30px;
-}
-
-.pagination {
-    display: flex;
-    list-style: none;
-    padding: 0;
-    margin: 0;
-}
-
-.page-info {
-    margin: 0 10px;
-    display: flex;
-    align-items: center;
-}
-
-.pagination button {
-    background-color: #fff;
-    color: #111827;
-    border: none;
-    padding: 8px 12px;
-    border-radius: 0.5rem;
-    cursor: pointer;
-    margin: 0 2px;
-}
-.pagination button:hover {
-    background-color: #c9c9c9;
-}
-
-.pagination button:disabled {
-    opacity: 0.45;
-    cursor: default;
-    pointer-events: none;
-}
-
-.pagination button.active {
-    background-color: #e3e3e3;
-    color: #111827;
-}
-
-.pagination button.active:hover {
-    background-color: #c9c9c9;
-}
-
-.pagination button:first-of-type {
-    background-color: #ffffff;
-}
-.pagination button:last-of-type {
-    background-color: #ffffff;
-    margin-right: 0;
-}
-
-.pagination button[aria-current='page'] {
-    background-color: #ffffff;
-    color: #111827;
-    cursor: default;
-    pointer-events: none;
-    box-shadow: none;
-}
-.pagination button:first-of-type:hover {
-    background-color: #c9c9c9;
-}
-.pagination button:last-of-type:hover {
-    background-color: #c9c9c9;
 }
 
 /* Base dialog styles */
@@ -661,50 +592,12 @@ table.is-loading tbody {
     transition: opacity 150ms ease;
 }
 
-.table-page-size {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    // Pushes the page buttons to the far end of the row
-    margin-right: auto;
-    font-family: 'Funnel Display', sans-serif;
-    font-size: var(--text-sm);
-    font-weight: 600;
-    color: var(--color-slate);
-
-    select {
-        height: 30px;
-        padding: 0 4px;
-        font-family: inherit;
-        font-size: var(--text-sm);
-        font-weight: 600;
-        color: var(--color-navy);
-        background-color: var(--color-white);
-        border: 1.5px solid var(--color-border);
-        border-radius: var(--radius-sm);
-        cursor: pointer;
-    }
-
-    select:focus-visible {
-        outline: 2px solid var(--color-navy-mid);
-        outline-offset: 1px;
-    }
-}
-
-.pagination__gap {
-    display: inline-flex;
-    align-items: center;
-    padding: 0 2px;
-    color: var(--color-slate);
-    user-select: none;
-}
-
-// Beats the plainer button[aria-current] rule above, which only had one page
-// number to mark and so left it unstyled
-.pagination button.active[aria-current='page'] {
-    background-color: var(--color-navy);
-    color: var(--color-white);
-    font-weight: 700;
+// Holds open the space above and below the rendered slice of rows, so the
+// scrollbar matches the whole list rather than what is rendered
+.table-spacer td {
+    padding: 0;
+    border: none;
+    background: none;
 }
 
 .table-message__action {
@@ -736,17 +629,12 @@ table.is-loading tbody {
 
 // Once rows stack into cards the header is hidden, so there is nothing to stick
 // and a nested scroll box would only trap the page's own scrolling.
-@media (max-width: 700px) {
-    .table-container .table-scroll {
-        max-height: none;
-        overflow: visible;
-    }
-}
-
+// Phones stack rows into cards and hide the header, so there is nothing left to
+// stick -- but the box still has to scroll, or the window that keeps the DOM
+// small has nothing to measure and the whole list renders. It just gets taller.
 @media (max-width: 1200px) {
-    .table-container.is-compact .table-scroll {
-        max-height: none;
-        overflow: visible;
+    .table-container .table-scroll {
+        max-height: 80vh;
     }
 }
 

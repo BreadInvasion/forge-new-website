@@ -1,7 +1,7 @@
 import React, { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import '../styles/Table.scss';
-import { ArrowLeftIcon, ArrowRightIcon, CaretSortIcon, ChevronDownIcon, ChevronUpIcon, Cross2Icon, MagnifyingGlassIcon } from '@radix-ui/react-icons';
+import { CaretSortIcon, ChevronDownIcon, ChevronUpIcon, Cross2Icon, MagnifyingGlassIcon } from '@radix-ui/react-icons';
 import editIcon from '../../../assets/img/icon-edit.svg?url';
 import deleteIcon from '../../../assets/img/icon-delete.svg?url';
 import { OmniAPI } from 'src/apis/OmniAPI';
@@ -57,19 +57,116 @@ interface TableProps<T> {
     itemNoun?: string;
     // Which column the table sorts by before the user picks one
     defaultSort?: { key: string; direction?: SortDirection };
-    rowsPerPage?: number;
     // Gives rows a stable key instead of their position, so React reuses the DOM
     // across sorts and searches
     rowKey?: (row: T) => string;
 }
 
-export const ITEMS_PER_PAGE = 25;
-
-const ROWS_PER_PAGE_CHOICES = [25, 50, 100];
-
 // How many rows to look at when deciding whether a column can be sorted. A
 // column's first rows can all be empty, so one row is not enough to go on.
 const SORTABILITY_SAMPLE = 60;
+
+// Height assumed for a row that has not been measured yet. Only affects the
+// scrollbar's guess about rows nobody has scrolled to; measured rows replace it.
+const ESTIMATED_ROW_HEIGHT = 56;
+
+// Rows kept rendered above and below the visible slice, so a flick of the wheel
+// doesn't show a gap before React catches up.
+const OVERSCAN = 8;
+
+// Under this many rows, windowing costs more than it saves and the spacers only
+// add ways to be wrong, so every row is rendered.
+const VIRTUALISE_FROM = 80;
+
+// Renders only the rows in view. Row heights vary -- admin cells wrap, and the
+// Users table stacks a name over an RCS ID -- so heights are measured as rows
+// come into view and the estimate is only used for rows nobody has reached yet.
+// `resetKey` changes whenever the rows themselves change -- a search, a sort --
+// at which point measured heights belong to rows that are no longer there.
+function useRowWindow(count: number, resetKey: unknown) {
+    // The scroll box is held in state, not a ref, so the effect below re-runs
+    // when React attaches the node. With a ref it runs once, before the node
+    // exists, and then never again -- which silently leaves the list frozen on
+    // the first rows however far you scroll.
+    const [box, setBox] = useState<HTMLDivElement | null>(null);
+    const [scrollTop, setScrollTop] = useState(0);
+    const [viewport, setViewport] = useState(0);
+    const heights = useRef<number[]>([]);
+    // Bumped when a measurement changes, to recompute offsets and re-render
+    const [measured, setMeasured] = useState(0);
+    const lastReset = useRef(resetKey);
+
+    if (lastReset.current !== resetKey || heights.current.length !== count) {
+        const keep = lastReset.current === resetKey;
+        const next = new Array<number>(count);
+        for (let i = 0; i < count; i++) next[i] = (keep ? heights.current[i] : undefined) ?? ESTIMATED_ROW_HEIGHT;
+        heights.current = next;
+        lastReset.current = resetKey;
+    }
+
+    // Running total of row heights, so a scroll position maps to a row index
+    const offsets = useMemo(() => {
+        const sums = new Array<number>(count + 1);
+        sums[0] = 0;
+        for (let i = 0; i < count; i++) sums[i + 1] = sums[i] + heights.current[i];
+        return sums;
+    }, [count, measured, resetKey]);
+
+    useEffect(() => {
+        if (!box) return;
+        setViewport(box.clientHeight);
+        const observer = new ResizeObserver(() => setViewport(box.clientHeight));
+        observer.observe(box);
+        return () => observer.disconnect();
+    }, [box]);
+
+    const onScroll = useCallback((e: React.UIEvent<HTMLDivElement>) => {
+        setScrollTop(e.currentTarget.scrollTop);
+    }, []);
+
+    const scrollToTop = useCallback(() => {
+        if (box) box.scrollTop = 0;
+        setScrollTop(0);
+    }, [box]);
+
+    const total = offsets[count] ?? 0;
+    const active = count >= VIRTUALISE_FROM;
+
+    // First row whose bottom edge is past the top of the viewport
+    const find = (y: number) => {
+        let low = 0;
+        let high = count;
+        while (low < high) {
+            const mid = (low + high) >> 1;
+            if (offsets[mid + 1] <= y) low = mid + 1; else high = mid;
+        }
+        return Math.min(low, Math.max(0, count - 1));
+    };
+
+    const start = active ? Math.max(0, find(scrollTop) - OVERSCAN) : 0;
+    const end = active ? Math.min(count, find(scrollTop + (viewport || 600)) + 1 + OVERSCAN) : count;
+
+    // Called with each rendered row so its real height replaces the estimate
+    const measure = useCallback((index: number, element: HTMLTableRowElement | null) => {
+        if (!element) return;
+        const height = element.offsetHeight;
+        if (height > 0 && Math.abs(heights.current[index] - height) > 0.5) {
+            heights.current[index] = height;
+            setMeasured((n) => n + 1);
+        }
+    }, []);
+
+    return {
+        start,
+        end,
+        padTop: offsets[start] ?? 0,
+        padBottom: Math.max(0, total - (offsets[end] ?? 0)),
+        measure,
+        setBox,
+        onScroll,
+        scrollToTop,
+    };
+}
 
 export const formatCell = (value: unknown): string => {
     if (value === null || value === undefined || value === '') return '—';
@@ -264,7 +361,6 @@ function Table<T>(props: TableProps<T>) {
         searchLabel,
         itemNoun,
         defaultSort,
-        rowsPerPage,
     } = props;
 
     const hasDelete = !!(canDelete && onDelete);
@@ -284,8 +380,6 @@ function Table<T>(props: TableProps<T>) {
     const [sort, setSort] = useState<{ key: string; direction: SortDirection } | null>(
         defaultSort ? { key: defaultSort.key, direction: defaultSort.direction ?? 'asc' } : null
     );
-    const [page, setPage] = useState(1);
-    const [pageSize, setPageSize] = useState(rowsPerPage ?? ITEMS_PER_PAGE);
 
     // One lower-cased haystack per row, rebuilt only when the rows change, so
     // cell renderers don't run on every keystroke.
@@ -345,41 +439,14 @@ function Table<T>(props: TableProps<T>) {
         return keyed.map((entry) => entry.row);
     }, [filtered, sort, defs, sortableKeys]);
 
-    const pageCount = Math.max(1, Math.ceil(sorted.length / pageSize));
-    // Searching, sorting or a shrinking list can leave the page out of range
-    const currentPage = Math.min(page, pageCount);
-    useEffect(() => {
-        if (page !== currentPage) setPage(currentPage);
-    }, [page, currentPage]);
+    const { start, end, padTop, padBottom, measure, setBox, onScroll, scrollToTop } = useRowWindow(sorted.length, sorted);
+    const visibleRows = useMemo(() => sorted.slice(start, end), [sorted, start, end]);
 
-    const firstRow = sorted.length === 0 ? 0 : (currentPage - 1) * pageSize + 1;
-    const lastRow = Math.min(currentPage * pageSize, sorted.length);
-    const pageRows = useMemo(
-        () => sorted.slice((currentPage - 1) * pageSize, currentPage * pageSize),
-        [sorted, currentPage, pageSize]
-    );
-
-    const goToPage = useCallback((next: number) => {
-        setPage(Math.min(Math.max(1, next), pageCount));
-    }, [pageCount]);
-
-    // Arrow keys page the table, as they did before, unless you're typing
-    useEffect(() => {
-        const onKey = (e: KeyboardEvent) => {
-            const active = document.activeElement as HTMLElement | null;
-            const tag = active?.tagName?.toLowerCase();
-            if (tag === 'input' || tag === 'textarea' || tag === 'select' || active?.isContentEditable) return;
-
-            if (e.key === 'ArrowLeft') goToPage(currentPage - 1);
-            if (e.key === 'ArrowRight') goToPage(currentPage + 1);
-        };
-
-        window.addEventListener('keydown', onKey);
-        return () => window.removeEventListener('keydown', onKey);
-    }, [goToPage, currentPage]);
+    // A new result set is a new list to read, so start it from the top
+    const resetScroll = scrollToTop;
 
     const toggleSort = (key: string) => {
-        setPage(1);
+        resetScroll();
         setSort((previous) => {
             if (!previous || previous.key !== key) return { key, direction: 'asc' };
             if (previous.direction === 'asc') return { key, direction: 'desc' };
@@ -390,14 +457,17 @@ function Table<T>(props: TableProps<T>) {
 
     const onQueryChange = (value: string) => {
         setQuery(value);
-        setPage(1);
+        resetScroll();
     };
 
     const noun = itemNoun ?? 'rows';
     const total = sorted.length;
+    const count = (n: number) => n.toLocaleString();
     const counter = total === 0
         ? `No ${noun}`
-        : `${firstRow}–${lastRow} of ${total}${terms.length > 0 ? ` matching ${noun}` : ` ${noun}`}`;
+        : terms.length > 0
+            ? `${count(total)} of ${count(data.length)} ${noun}`
+            : `${count(total)} ${noun}`;
 
     const searchField = searchable ? (
         <div className="table-search">
@@ -435,17 +505,7 @@ function Table<T>(props: TableProps<T>) {
         return <p className="table-message">{emptyMessage ?? 'No items are present.'}</p>;
     }
 
-    // Pages either side of the current one, with the first and last always
-    // reachable, so the row of buttons stays a fixed width on long lists.
-    const pageButtons: (number | 'gap')[] = [];
-    for (let candidate = 1; candidate <= pageCount; candidate++) {
-        const near = Math.abs(candidate - currentPage) <= 1;
-        if (candidate === 1 || candidate === pageCount || near) {
-            pageButtons.push(candidate);
-        } else if (pageButtons[pageButtons.length - 1] !== 'gap') {
-            pageButtons.push('gap');
-        }
-    }
+    const columnCount = defs.length + (hasEditOrDelete ? 1 : 0);
 
     return (
         <div className="table-shell">
@@ -466,12 +526,24 @@ function Table<T>(props: TableProps<T>) {
             ) : (
                 <>
                     <div className={compact ? 'table-container is-compact' : 'table-container'}>
-                        <div className="table-scroll">
-                            <table className={[
-                                'has-sticky-head',
-                                hasEditOrDelete ? 'has-actions' : '',
-                                loading || loadingMore ? 'is-loading' : '',
-                            ].join(' ').trim()}>
+                        {/* The scroll box is the only way through the rows, so it
+                            takes focus and keyboard scrolling of its own. */}
+                        <div
+                            className="table-scroll"
+                            ref={setBox}
+                            onScroll={onScroll}
+                            tabIndex={0}
+                            role="region"
+                            aria-label={itemNoun ? `Scrollable list of ${itemNoun}` : 'Scrollable table'}
+                        >
+                            <table
+                                aria-rowcount={total}
+                                className={[
+                                    'has-sticky-head',
+                                    hasEditOrDelete ? 'has-actions' : '',
+                                    loading || loadingMore ? 'is-loading' : '',
+                                ].join(' ').trim()}
+                            >
                                 <thead>
                                     <tr>
                                         {defs.map((def) => {
@@ -502,9 +574,18 @@ function Table<T>(props: TableProps<T>) {
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    {pageRows.map((row, rowIndex) => (
+                                    {padTop > 0 && (
+                                        <tr aria-hidden="true" className="table-spacer">
+                                            <td colSpan={columnCount} style={{ height: padTop }} />
+                                        </tr>
+                                    )}
+                                    {visibleRows.map((row, offset) => {
+                                        const rowIndex = start + offset;
+                                        return (
                                         <tr
-                                            key={rowKey ? rowKey(row) : `${firstRow}-${rowIndex}`}
+                                            key={rowKey ? rowKey(row) : rowIndex}
+                                            ref={(el) => measure(rowIndex, el)}
+                                            aria-rowindex={rowIndex + 2}
                                             className={onRowClick ? 'is-clickable' : undefined}
                                             onClick={onRowClick ? () => onRowClick(row) : undefined}
                                             onKeyDown={onRowClick ? (e) => {
@@ -550,60 +631,16 @@ function Table<T>(props: TableProps<T>) {
                                                 </td>
                                             )}
                                         </tr>
-                                    ))}
+                                        );
+                                    })}
+                                    {padBottom > 0 && (
+                                        <tr aria-hidden="true" className="table-spacer">
+                                            <td colSpan={columnCount} style={{ height: padBottom }} />
+                                        </tr>
+                                    )}
                                 </tbody>
                             </table>
                         </div>
-                    </div>
-
-                    <div className='pagination-container'>
-                        {sorted.length > ROWS_PER_PAGE_CHOICES[0] && (
-                            <label className="table-page-size">
-                                <span>Rows</span>
-                                <select
-                                    value={pageSize}
-                                    onChange={(e) => { setPageSize(Number(e.target.value)); setPage(1); }}
-                                >
-                                    {ROWS_PER_PAGE_CHOICES.map((choice) => (
-                                        <option key={choice} value={choice}>{choice}</option>
-                                    ))}
-                                </select>
-                            </label>
-                        )}
-                        <nav className='pagination' aria-label="Table pages">
-                            <button
-                                type="button"
-                                onClick={() => goToPage(currentPage - 1)}
-                                disabled={currentPage === 1}
-                                aria-label="Previous page"
-                            >
-                                <ArrowLeftIcon />
-                            </button>
-
-                            {pageButtons.map((entry, index) => entry === 'gap' ? (
-                                <span className="pagination__gap" key={`gap-${index}`} aria-hidden="true">…</span>
-                            ) : (
-                                <button
-                                    type="button"
-                                    key={entry}
-                                    className={entry === currentPage ? 'active' : undefined}
-                                    onClick={() => goToPage(entry)}
-                                    aria-label={`Page ${entry}`}
-                                    aria-current={entry === currentPage ? 'page' : undefined}
-                                >
-                                    {entry}
-                                </button>
-                            ))}
-
-                            <button
-                                type="button"
-                                onClick={() => goToPage(currentPage + 1)}
-                                disabled={currentPage === pageCount}
-                                aria-label="Next page"
-                            >
-                                <ArrowRightIcon />
-                            </button>
-                        </nav>
                     </div>
                 </>
             )}
