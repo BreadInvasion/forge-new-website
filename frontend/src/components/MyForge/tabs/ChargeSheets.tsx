@@ -155,50 +155,53 @@ const ChargeSheets: React.FC = () => {
     if (!canSeeTables || !canGetCharges) return null;
     return (
         <div className='tab-column-cover align-center'>
-            <TableHead heading="Charge Sheets" />
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12, width: '100%',  padding: 30}}>
-                <AdminFormDialog
-                    open={dialogOpen}
-                    onOpenChange={(open) => { setFormError(''); setDialogOpen(open); }}
-                    title="Create Charge Sheet"
-                    submitLabel="Download"
-                    onSubmit={handleCreateChargeSheet}
-                    busy={busy}
-                    error={formError}
-                    trigger={
-                        <button type="button" className="Button OfficerBtn" onClick={() => setDialogOpen(true)}>
-                            Create Charge Sheet
-                        </button>
-                    }
-                >
-                    <AdminField label="Select a Semester" htmlFor="semester-select">
-                        <select id="semester-select" value={semesterId ?? ''} onChange={handleSemesterChange} disabled={semesters.length === 0} required>
-                            <option value="" disabled>Select a semester</option>
-                            {semesters.map((sem) => (
-                                <option key={sem.id} value={sem.id}>
-                                    {getSemesterName(sem).replace('_', ' ')}
-                                </option>
-                            ))}
-                        </select>
-                    </AdminField>
-                    <AdminField label="Membership Charge" htmlFor="membership-charge-input">
-                        <input
-                            id="membership-charge-input"
-                            type="number"
-                            inputMode="decimal"
-                            min="0"
-                            step="any"
-                            value={membershipCharge}
-                            onChange={e => setMembershipCharge(e.target.value === '' ? '' : Number(e.target.value))}
-                            required
-                        />
-                    </AdminField>
-                </AdminFormDialog>
-            </div>
+            <TableHead
+                heading="Charge Sheets"
+                type="chargesheets"
+                aemenu={
+                    <AdminFormDialog
+                        open={dialogOpen}
+                        onOpenChange={(open) => { setFormError(''); setDialogOpen(open); }}
+                        title="Create Charge Sheet"
+                        submitLabel="Download"
+                        onSubmit={handleCreateChargeSheet}
+                        busy={busy}
+                        error={formError}
+                        trigger={
+                            <button type="button" className="admin-btn" onClick={() => setDialogOpen(true)}>
+                                Create Charge Sheet
+                            </button>
+                        }
+                    >
+                        <AdminField label="Select a Semester" htmlFor="semester-select">
+                            <select id="semester-select" value={semesterId ?? ''} onChange={handleSemesterChange} disabled={semesters.length === 0} required>
+                                <option value="" disabled>Select a semester</option>
+                                {semesters.map((sem) => (
+                                    <option key={sem.id} value={sem.id}>
+                                        {getSemesterName(sem).replace('_', ' ')}
+                                    </option>
+                                ))}
+                            </select>
+                        </AdminField>
+                        <AdminField label="Membership Charge" htmlFor="membership-charge-input">
+                            <input
+                                id="membership-charge-input"
+                                type="number"
+                                inputMode="decimal"
+                                min="0"
+                                step="any"
+                                value={membershipCharge}
+                                onChange={e => setMembershipCharge(e.target.value === '' ? '' : Number(e.target.value))}
+                                required
+                            />
+                        </AdminField>
+                    </AdminFormDialog>
+                }
+            />
 
-            <div style={{ color: 'red',  paddingLeft: 32, paddingRight: 32}}>
-                Warning: The data below is a visual of the current semester. Export the csv for the charge sheet.
-            </div>
+            <p className="admin-note">
+                This is a view of the current semester. Export the CSV for the charge sheet itself.
+            </p>
             <Table<UserCharge>
                 columnDefs={columnDefs}
                 loading={loading}

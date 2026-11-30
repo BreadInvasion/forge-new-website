@@ -9,6 +9,10 @@
     direction: ltr;
     display: block;
     width: 100%;
+    // Without this the padding is added to the 100%, so the row runs wider than
+    // the card around it and the card's overflow: hidden clips whatever sits on
+    // the right -- the add button, or Charge Sheets' wider one.
+    box-sizing: border-box;
     * { display: inline-block; }
     .addbtn {
         float: right;
@@ -743,5 +747,41 @@ table.is-loading tbody {
     .table-container.is-compact .table-scroll {
         max-height: none;
         overflow: visible;
+    }
+}
+
+
+// A standing note above a table -- not an error from an action, so it is a
+// quiet band rather than the plain red sentence this replaces.
+.admin-note {
+    display: flex;
+    gap: var(--space-2);
+    box-sizing: border-box;
+    width: 100%;
+    margin: 0 0 var(--space-4);
+    padding: var(--space-3) 30px;
+    font-family: 'Funnel Display', sans-serif;
+    font-size: var(--text-base);
+    font-weight: 600;
+    line-height: 1.4;
+    color: var(--color-table-text);
+    background-color: var(--color-bg-light);
+    border-left: var(--border-accent);
+
+    &::before {
+        content: '!';
+        flex: none;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 18px;
+        height: 18px;
+        margin-top: 1px;
+        border-radius: 50%;
+        background-color: var(--color-red);
+        color: var(--color-white);
+        font-size: var(--text-sm);
+        font-weight: 700;
+        line-height: 1;
     }
 }
