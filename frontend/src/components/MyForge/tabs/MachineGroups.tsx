@@ -1,4 +1,4 @@
-import React, { ReactNode, useState } from 'react';
+import React, { useMemo, ReactNode, useState } from 'react';
 import Table, { DeleteItem, TableHead, ColumnDef, formatCell, useFullList } from '../components/Table';
 import { Machine, MachineGroup, MachineType } from 'src/interfaces';
 
@@ -129,7 +129,7 @@ const MachineGroups: React.FC = () => {
     };
 
     // Machine names are fetched once and reused for every chunk and for the form
-    const { data, loading, loadingMore, error, refresh: refreshPage } = useFullList<MachineGroup>("machinegroups", {
+    const { data, loading, loadingMore, error, truncated, refresh: refreshPage } = useFullList<MachineGroup>("machinegroups", {
         transform: async (groups: any[]) => {
             const machineList = await loadMachines().catch(() => [] as Machine[]);
             const names: Record<string, string> = {};
@@ -142,11 +142,11 @@ const MachineGroups: React.FC = () => {
         },
     });
 
-    const columnDefs: ColumnDef<MachineGroup>[] = [
+    const columnDefs: ColumnDef<MachineGroup>[] = useMemo(() => [
         { key: 'name', label: 'Name', render: (g) => g.name },
         { key: 'count', label: 'Machines', render: (g) => String(g.machines.length), sortValue: (g) => g.machines.length },
         { key: 'list', label: 'Members', render: (g) => formatCell(g.machines) },
-    ];
+    ], []);
 
     const onDelete = (groupToDelete: MachineGroup) => {
         if (!canDelete) {
@@ -172,6 +172,7 @@ const MachineGroups: React.FC = () => {
                 loading={loading}
                 loadingMore={loadingMore}
                 error={error}
+                truncated={truncated}
                 data={data}
                 rowKey={(g) => g.id}
                 itemNoun="groups"

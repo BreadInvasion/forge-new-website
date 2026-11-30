@@ -38,6 +38,10 @@ interface TableProps<T> {
     // True while later chunks of a long list are still arriving
     loadingMore?: boolean;
     error?: string;
+    // Set when the rows on screen are only part of the list: a chunk failed,
+    // or the row cap was hit. The table shows a notice and stops calling the
+    // row count a total.
+    truncated?: boolean;
     emptyMessage?: string;
     // Smaller headers, and switches to stacked rows sooner, for tables with many columns
     compact?: boolean;
@@ -199,6 +203,10 @@ export function useFullList<T>(type: string, options: FullListOptions<T> = {}) {
     const [loading, setLoading] = useState(true);
     const [loadingMore, setLoadingMore] = useState(false);
     const [error, setError] = useState('');
+    // The MAX_CHUNKS cap below was hit, so the rows are the first few pages
+    // rather than the whole list. The table says so rather than presenting a
+    // partial list as the complete one.
+    const [truncated, setTruncated] = useState(false);
     const requestId = useRef(0);
     const optionsRef = useRef({ params, transform, chunkSize });
     optionsRef.current = { params, transform, chunkSize };
@@ -209,6 +217,7 @@ export function useFullList<T>(type: string, options: FullListOptions<T> = {}) {
         setLoading(true);
         setLoadingMore(false);
         setError('');
+        setTruncated(false);
         const all: T[] = [];
         try {
             for (let chunk = 0; chunk < MAX_CHUNKS; chunk++) {
@@ -226,6 +235,7 @@ export function useFullList<T>(type: string, options: FullListOptions<T> = {}) {
                 setLoadingMore(true);
                 if (chunk === MAX_CHUNKS - 1) {
                     console.warn(`${type}: stopped at the ${MAX_CHUNKS * limit}-row cap; the list shown is incomplete.`);
+                    setTruncated(true);
                 }
             }
         } catch (err: any) {
@@ -252,7 +262,7 @@ export function useFullList<T>(type: string, options: FullListOptions<T> = {}) {
         }
     }, [load, enabled]);
 
-    return { data, loading, loadingMore, error, refresh: load };
+    return { data, loading, loadingMore, error, truncated, refresh: load };
 }
 
 function toTitle(snakeStr: string): string {
@@ -353,6 +363,7 @@ function Table<T>(props: TableProps<T>) {
         loading,
         loadingMore,
         error,
+        truncated,
         emptyMessage,
         compact,
         onRowClick,
@@ -473,11 +484,16 @@ function Table<T>(props: TableProps<T>) {
     const noun = itemNoun ?? 'rows';
     const total = sorted.length;
     const count = (n: number) => n.toLocaleString();
+    // Rows arrived, but not all of them. Saying "312 users" here would read as
+    // the whole list, which is exactly the wrong thing to tell someone who is
+    // about to search it.
+    const partial = !!truncated || (!!error && data.length > 0);
+    const countSuffix = partial ? ' loaded so far' : '';
     const counter = total === 0
         ? `No ${noun}`
         : terms.length > 0
-            ? `${count(total)} of ${count(data.length)} ${noun}`
-            : `${count(total)} ${noun}`;
+            ? `${count(total)} of ${count(data.length)} ${noun}${countSuffix}`
+            : `${count(total)} ${noun}${countSuffix}`;
 
     const searchField = searchable ? (
         <div className="table-search">
@@ -525,6 +541,14 @@ function Table<T>(props: TableProps<T>) {
                     {counter}{loadingMore ? ' · loading more…' : ''}
                 </p>
             </div>
+
+            {partial && (
+                <p className="table-message table-message--partial" role="status">
+                    {error
+                        ? `${error} The ${count(data.length)} ${noun} that did load are shown below.`
+                        : `This list is longer than the table can load at once. Only the first ${count(data.length)} ${noun} are shown, so a search here will not reach the rest.`}
+                </p>
+            )}
 
             {total === 0 ? (
                 <p className="table-message">

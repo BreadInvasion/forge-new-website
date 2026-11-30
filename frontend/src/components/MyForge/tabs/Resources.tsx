@@ -1,4 +1,4 @@
-import React, { ReactNode } from 'react';
+import React, { useMemo, ReactNode } from 'react';
 import { useState } from 'react';
 import Table, { DeleteItem, TableHead, ColumnDef, useFullList } from '../components/Table';
 import { Resource } from 'src/interfaces';
@@ -108,9 +108,9 @@ const Resources: React.FC = () => {
     const canDelete = hasPermission(UserPermission.CAN_DELETE_RESOURCES);
     const canEdit = hasPermission(UserPermission.CAN_EDIT_RESOURCES);
 
-    const { data, loading, loadingMore, error, refresh: refreshPage } = useFullList<Resource>("resources");
+    const { data, loading, loadingMore, error, truncated, refresh: refreshPage } = useFullList<Resource>("resources");
 
-    const columnDefs: ColumnDef<Resource>[] = [
+    const columnDefs: ColumnDef<Resource>[] = useMemo(() => [
         { key: 'name', label: 'Name', render: (r) => r.name },
         {
             key: 'cost',
@@ -118,7 +118,7 @@ const Resources: React.FC = () => {
             render: (r) => `$${Number(r.cost).toFixed(2)} / ${r.units || 'unit'}`,
             sortValue: (r) => Number(r.cost),
         },
-    ];
+    ], []);
 
     const onDelete = (resourceToDelete: Resource) => {
         if (!canDelete) {
@@ -144,6 +144,7 @@ const Resources: React.FC = () => {
                 loading={loading}
                 loadingMore={loadingMore}
                 error={error}
+                truncated={truncated}
                 data={data}
                 rowKey={(r) => r.id}
                 itemNoun="resources"

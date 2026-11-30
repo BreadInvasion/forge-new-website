@@ -1,4 +1,4 @@
-import React, { ReactNode, useState } from 'react';
+import React, { useMemo, ReactNode, useState } from 'react';
 import Table, { ColumnDef, TableHead, formatCell, useFullList } from '../components/Table';
 import { AdminCheck, AdminField, AdminFormDialog, AdminInfoDialog, AdminInfoRow, errorMessage } from '../../Admin/AdminForm';
 import { groupedPermissions, permissionLabel } from '../../Admin/permissions';
@@ -223,13 +223,13 @@ const Users: React.FC = () => {
     const canSeeTables = hasPermission(UserPermission.CAN_SEE_TABLES);
     const canEdit = hasPermission(UserPermission.CAN_EDIT_USERS);
 
-    const { data, loading, loadingMore, error, refresh: refreshPage } = useFullList<User>('users', {
+    const { data, loading, loadingMore, error, truncated, refresh: refreshPage } = useFullList<User>('users', {
         enabled: canSeeTables && canSeeUsers,
         params: { order_by: 'RCSID' },
     });
 
     // A few combined columns instead of every field, so the table fits without scrolling
-    const columnDefs: ColumnDef<User>[] = [
+    const columnDefs: ColumnDef<User>[] = useMemo(() => [
         {
             key: 'name',
             label: 'Name / Pronouns',
@@ -252,7 +252,7 @@ const Users: React.FC = () => {
         },
         { key: 'graduating', label: 'Graduating', render: (u) => formatCell(Boolean(u.is_graduating)) },
         { key: 'verified', label: 'Email', render: (u) => u.is_email_verified ? 'Verified' : 'Unverified' },
-    ];
+    ], []);
 
     const [selectedUser, setSelectedUser] = useState<User | null>(null);
 
@@ -278,6 +278,7 @@ const Users: React.FC = () => {
                 loading={loading}
                 loadingMore={loadingMore}
                 error={error}
+                truncated={truncated}
                 data={data}
                 rowKey={(u) => u.id}
                 itemNoun="users"

@@ -1,4 +1,4 @@
-import React, { ReactNode } from 'react';
+import React, { useMemo, ReactNode } from 'react';
 import Table, { DeleteItem, TableHead, ColumnDef, formatCell, useFullList } from '../components/Table';
 import { OmniAPI } from "src/apis/OmniAPI";
 import { Resource, ResourceSlot } from 'src/interfaces';
@@ -145,9 +145,9 @@ const ResourceSlots: React.FC = () => {
     const canDelete = hasPermission(UserPermission.CAN_DELETE_RESOURCE_SLOTS);
     const canEdit = hasPermission(UserPermission.CAN_EDIT_RESOURCE_SLOTS);
 
-    const { data, loading, loadingMore, error, refresh: refreshPage } = useFullList<ResourceSlot>("resourceslots");
+    const { data, loading, loadingMore, error, truncated, refresh: refreshPage } = useFullList<ResourceSlot>("resourceslots");
 
-    const columnDefs: ColumnDef<ResourceSlot>[] = [
+    const columnDefs: ColumnDef<ResourceSlot>[] = useMemo(() => [
         { key: 'name', label: 'Name', render: (r) => r.display_name },
         { key: 'resources', label: 'Resources', render: (r) => formatCell(r.resource_names) },
         {
@@ -155,7 +155,7 @@ const ResourceSlots: React.FC = () => {
             label: 'Allows',
             render: (r) => [r.allow_empty && 'Empty', r.allow_own_material && 'Own material'].filter(Boolean).join(', ') || '—',
         },
-    ];
+    ], []);
 
     const onDelete = (slotToDelete: ResourceSlot) => {
         if (!canDelete) {
@@ -181,6 +181,7 @@ const ResourceSlots: React.FC = () => {
                 loading={loading}
                 loadingMore={loadingMore}
                 error={error}
+                truncated={truncated}
                 data={data}
                 rowKey={(r) => r.id}
                 itemNoun="slots"

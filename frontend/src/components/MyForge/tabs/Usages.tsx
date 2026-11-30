@@ -13,7 +13,7 @@ const hmsify = (seconds: number): string => {
 const Usages: React.FC = () => {
     // Durations and costs are formatted as the rows arrive, so the table's search
     // and sort see the same text the cells show
-    const { data, loading, loadingMore, error } = useFullList<MachineUsage>('usages/me', {
+    const { data, loading, loadingMore, error, truncated } = useFullList<MachineUsage>('usages/me', {
         transform: (rows) => rows.map((u) => ({
             ...u,
             duration: hmsify(Number(u.duration)),
@@ -35,6 +35,7 @@ const Usages: React.FC = () => {
                 loading={loading}
                 loadingMore={loadingMore}
                 error={error}
+                truncated={truncated}
                 itemNoun="usages"
                 searchLabel="Search my usages"
                 searchPlaceholder="Search machine or semester…"

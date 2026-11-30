@@ -38,9 +38,8 @@ export const defaultUser: User = {
 };
 
 export interface UserCharge {
-    // The charge sheet reads /users, so the rows carry these two as well: the id
-    // keys the table's rows, and people search the sheet by RCS ID.
-    id: string;
+    // These are the fields of UserChargeResponse, which the get_charges
+    // endpoint returns; there is no id, so the table keys rows by RCS ID.
     RCSID: string;
     RIN: string;
     first_name: string;

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useMemo, useEffect, useState } from 'react';
 import { PlusIcon } from '@radix-ui/react-icons';
 import { AdminField, AdminFormDialog, errorMessage } from '../../Admin/AdminForm';
 
@@ -6,7 +6,7 @@ import { OmniAPI } from 'src/apis/OmniAPI';
 import { Role, User } from 'src/interfaces';
 import { UserPermission } from 'src/enums';
 import useAuth from '../../Auth/useAuth';
-import Table, { TableHead } from '../components/Table';
+import Table, { TableHead, ColumnDef } from '../components/Table';
 
 import '../styles/TabStyles.scss';
 
@@ -119,6 +119,11 @@ const UserRoles: React.FC = () => {
 
     const userLabel = (activeUser: RoleUserRow) => `${activeUser.RCSID} (${activeUser.first_name} ${activeUser.last_name})`;
 
+    const columnDefs: ColumnDef<RoleUserRow>[] = useMemo(() => [
+        { key: 'name', label: 'Name', render: (u) => `${u.first_name} ${u.last_name}` },
+        { key: 'rcsid', label: 'RCS ID', render: (u) => u.RCSID },
+    ], []);
+
     const openAssign = () => {
         setFormError('');
         setUserQuery('');
@@ -166,7 +171,7 @@ const UserRoles: React.FC = () => {
     return (
         <div className='tab-column-cover align-center'>
             <TableHead heading='User Roles' />
-            <div className='admin-roles-toolbar'>
+            <div className='admin-table-toolbar'>
                 <label htmlFor='role-select'>Role</label>
                 <select
                     id='role-select'
@@ -188,10 +193,7 @@ const UserRoles: React.FC = () => {
             </div>
             <div style={{ width: '100%' }}>
                 <Table<RoleUserRow>
-                    columnDefs={[
-                        { key: 'name', label: 'Name', render: (u) => `${u.first_name} ${u.last_name}` },
-                        { key: 'rcsid', label: 'RCS ID', render: (u) => u.RCSID },
-                    ]}
+                    columnDefs={columnDefs}
                     loading={usersLoading}
                     error={usersError}
                     emptyMessage='No users have this role yet.'

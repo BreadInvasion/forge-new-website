@@ -412,7 +412,7 @@
     }
 }
 
-.admin-roles-toolbar {
+.admin-table-toolbar {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -587,6 +587,14 @@
         &--error {
             font-style: normal;
             color: var(--color-red);
+        }
+
+        // Rows are on screen but the list behind them is incomplete, so this
+        // sits above the table rather than replacing it.
+        &--partial {
+            margin: 0 30px 16px;
+            font-style: normal;
+            color: var(--color-navy-mid);
         }
     }
 

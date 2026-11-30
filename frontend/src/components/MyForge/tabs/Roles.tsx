@@ -1,4 +1,4 @@
-import React, { ReactNode, useState } from 'react';
+import React, { useMemo, ReactNode, useState } from 'react';
 import { OmniAPI } from 'src/apis/OmniAPI';
 import Table, { DeleteItem, TableHead, ColumnDef, formatCell, useFullList } from '../components/Table';
 import { Role } from 'src/interfaces';
@@ -162,9 +162,9 @@ const Roles: React.FC = () => {
     const canDelete = hasPermission(UserPermission.CAN_DELETE_ROLES);
     const canEdit = hasPermission(UserPermission.CAN_EDIT_ROLES);
 
-    const { data, loading, loadingMore, error, refresh: refreshPage } = useFullList<Role>("roles", { params: { order_by: 'priority' } });
+    const { data, loading, loadingMore, error, truncated, refresh: refreshPage } = useFullList<Role>("roles", { params: { order_by: 'priority' } });
 
-    const columnDefs: ColumnDef<Role>[] = [
+    const columnDefs: ColumnDef<Role>[] = useMemo(() => [
         { key: 'name', label: 'Name', render: (r) => r.name },
         { key: 'priority', label: 'Priority', render: (r) => String(r.priority), sortValue: (r) => Number(r.priority) },
         { key: 'display', label: 'Shown', render: (r) => formatCell(r.display_role) },
@@ -178,7 +178,7 @@ const Roles: React.FC = () => {
             },
             text: (r) => [...(r.permissions ?? []).map((p) => permissionLabel(p as UserPermission)), ...(r.inverse_permissions ?? []).map((p) => `No ${permissionLabel(p as UserPermission)}`)].join(', '),
         },
-    ];
+    ], []);
 
     const onDelete = (roleToDelete: Role) => {
         if (!canDelete) {
@@ -209,6 +209,7 @@ const Roles: React.FC = () => {
                 loading={loading}
                 loadingMore={loadingMore}
                 error={error}
+                truncated={truncated}
                 data={data}
                 rowKey={(r) => r.id}
                 itemNoun="roles"

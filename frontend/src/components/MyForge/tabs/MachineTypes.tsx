@@ -1,4 +1,4 @@
-import React, { ReactNode, useState } from 'react';
+import React, { useMemo, ReactNode, useState } from 'react';
 import Table, { DeleteItem, ColumnDef, formatCell, useFullList } from '../components/Table';
 import { TableHead } from '../components/Table';
 
@@ -126,14 +126,14 @@ const MachineTypes: React.FC = () => {
     const canDelete = hasPermission(UserPermission.CAN_DELETE_MACHINE_TYPES);
     const canEdit = hasPermission(UserPermission.CAN_EDIT_MACHINE_TYPES);
 
-    const { data, loading, loadingMore, error, refresh: refreshPage } = useFullList<MachineType>("machinetypes");
+    const { data, loading, loadingMore, error, truncated, refresh: refreshPage } = useFullList<MachineType>("machinetypes");
 
-    const columnDefs: ColumnDef<MachineType>[] = [
+    const columnDefs: ColumnDef<MachineType>[] = useMemo(() => [
         { key: 'name', label: 'Name', render: (t) => t.name },
         { key: 'machines', label: 'Machines', render: (t) => String(t.num_machines ?? 0), sortValue: (t) => Number(t.num_machines ?? 0) },
         { key: 'slots', label: 'Resource Slots', render: (t) => formatCell(t.resource_slot_names) },
         { key: 'cost', label: 'Cost / Hour', render: (t) => `$${Number(t.cost_per_hour).toFixed(2)}`, sortValue: (t) => Number(t.cost_per_hour) },
-    ];
+    ], []);
 
     const onDelete = (typeToDelete: MachineType) => {
         if (!canDelete) {
@@ -159,6 +159,7 @@ const MachineTypes: React.FC = () => {
                 loading={loading}
                 loadingMore={loadingMore}
                 error={error}
+                truncated={truncated}
                 data={data}
                 rowKey={(t) => t.id}
                 itemNoun="machine types"

@@ -1,8 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useMemo, useState, useEffect, useRef } from 'react';
 import { AdminField, AdminFormDialog, errorMessage } from '../../Admin/AdminForm';
 import { OmniAPI } from 'src/apis/OmniAPI';
 import { UserPermission } from 'src/enums';
-import Table, { TableHead, ColumnDef, formatCell, useFullList } from '../components/Table';
+import Table, { TableHead, ColumnDef, formatCell } from '../components/Table';
 import useAuth from '../../Auth/useAuth';
 
 import { UserCharge, Semester } from 'src/interfaces';
@@ -22,11 +22,7 @@ const ChargeSheets: React.FC = () => {
     const canGetCharges = hasPermission(UserPermission.CAN_GET_CHARGES);
     const canSeeTables = hasPermission(UserPermission.CAN_SEE_TABLES);
 
-    const { data, loading, loadingMore, error } = useFullList<UserCharge>('users', {
-        enabled: canSeeTables && canGetCharges,
-        params: { order_by: 'RCSID' },
-    });
-    const columnDefs: ColumnDef<UserCharge>[] = [
+    const columnDefs: ColumnDef<UserCharge>[] = useMemo(() => [
         {
             key: 'name',
             label: 'Name',
@@ -41,10 +37,17 @@ const ChargeSheets: React.FC = () => {
             sortValue: (u) => Number(u.semester_balance ?? 0),
         },
         { key: 'graduating', label: 'Graduating', render: (u) => formatCell(Boolean(u.is_graduating)) },
-    ];
+    ], []);
 
     const [semesterId, setSemesterId] = useState<string | null>(null);
     const [semesters, setSemesters] = useState<Semester[]>([]);
+
+    // The table and the CSV read the same rows, so what is on screen is what
+    // gets exported. Reading /users instead showed current-semester balances no
+    // matter which semester the sheet was for.
+    const [charges, setCharges] = useState<UserCharge[]>([]);
+    const [chargesLoading, setChargesLoading] = useState(true);
+    const [chargesError, setChargesError] = useState('');
 
     const [dialogOpen, setDialogOpen] = useState(false);
     const [membershipCharge, setMembershipCharge] = useState<number | ''>('');
@@ -52,6 +55,7 @@ const ChargeSheets: React.FC = () => {
     const [formError, setFormError] = useState('');
 
     useEffect(() => {
+        if (!canSeeTables || !canGetCharges) return;
         Promise.all([
             OmniAPI.getEvery('semesters'),
             OmniAPI.get('semesters', 'current'),
@@ -59,7 +63,37 @@ const ChargeSheets: React.FC = () => {
             setSemesters(Array.isArray(all) ? all : []);
             setSemesterId(current?.id ?? null);
         }).catch(() => setSemesters([]));
-    }, []);
+    }, [canSeeTables, canGetCharges]);
+
+    // Flipping semesters quickly can land the replies out of order, so only the
+    // newest request is allowed to write to state.
+    const requestId = useRef(0);
+
+    useEffect(() => {
+        if (!canSeeTables || !canGetCharges) return;
+        if (!semesterId) {
+            // Nothing picked yet, so there is nothing to load and nothing to
+            // wait for -- without this the table sits on "Loading…" for ever.
+            setChargesLoading(false);
+            return;
+        }
+        const id = ++requestId.current;
+        setChargesLoading(true);
+        setChargesError('');
+        OmniAPI.exec('get_charges', { semester_id: semesterId })
+            .then((res: unknown) => {
+                if (id !== requestId.current) return;
+                setCharges(Array.isArray(res) ? res : []);
+            })
+            .catch((err: any) => {
+                if (id !== requestId.current) return;
+                setCharges([]);
+                setChargesError(errorMessage(err, 'Could not load charges for this semester.'));
+            })
+            .finally(() => {
+                if (id === requestId.current) setChargesLoading(false);
+            });
+    }, [semesterId, canSeeTables, canGetCharges]);
 
     const handleSemesterChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
         setSemesterId(e.target.value);
@@ -77,10 +111,13 @@ const ChargeSheets: React.FC = () => {
         return `${semTypeStr}_${semester.calendar_year}`;
     }
 
+    const selectedSemester = semesters.find(s => String(s.id) === String(semesterId));
+    const selectedSemesterLabel = getSemesterName(selectedSemester).replace('_', ' ');
+
     // One sheet for everyone. Graduating members sort first, then by name, so
     // the two groups still read as blocks now that they share a file.
-    function getRows(charges: UserCharge[], membership: number): ChargeSheetCsvRow[] {
-        return charges
+    function getRows(rows: UserCharge[], membership: number): ChargeSheetCsvRow[] {
+        return rows
             .map((row) => {
                 const usages = Number(row.semester_balance ?? 0);
                 const total = membership + usages;
@@ -136,23 +173,23 @@ const ChargeSheets: React.FC = () => {
             setFormError('Please select a semester and enter a valid membership charge.');
             return;
         }
+        if (chargesLoading) {
+            setFormError('Still loading this semester’s charges. Try again in a moment.');
+            return;
+        }
+        if (chargesError) {
+            setFormError('This semester’s charges could not be loaded, so the sheet would be incomplete.');
+            return;
+        }
+        if (charges.length === 0) {
+            setFormError('That semester has no machine usage to charge for.');
+            return;
+        }
         setBusy(true);
         setFormError('');
         try {
-            const chargesResponse = await OmniAPI.exec('get_charges', { semester_id: semesterId });
-            const charges: UserCharge[] = Array.isArray(chargesResponse) ? chargesResponse : [];
-            const membership = Number(membershipCharge);
-
-            const rows = getRows(charges, membership);
-            if (rows.length === 0) {
-                setFormError('That semester has no machine usage to charge for.');
-                return;
-            }
-
-            const selectedSemester = semesters.find(s => String(s.id) === String(semesterId));
-            const semesterName = getSemesterName(selectedSemester);
-
-            downloadCSV(rows, semesterName);
+            const rows = getRows(charges, Number(membershipCharge));
+            downloadCSV(rows, getSemesterName(selectedSemester));
             setDialogOpen(false);
         } catch (err) {
             setFormError(errorMessage(err, 'Failed to create charge sheet.'));
@@ -182,16 +219,11 @@ const ChargeSheets: React.FC = () => {
                             </button>
                         }
                     >
-                        <AdminField label="Select a Semester" htmlFor="semester-select">
-                            <select id="semester-select" value={semesterId ?? ''} onChange={handleSemesterChange} disabled={semesters.length === 0} required>
-                                <option value="" disabled>Select a semester</option>
-                                {semesters.map((sem) => (
-                                    <option key={sem.id} value={sem.id}>
-                                        {getSemesterName(sem).replace('_', ' ')}
-                                    </option>
-                                ))}
-                            </select>
-                        </AdminField>
+                        <p className="admin-note">
+                            Charging for <strong>{selectedSemesterLabel}</strong> — the{' '}
+                            {charges.length} {charges.length === 1 ? 'member' : 'members'} in the table.
+                            Pick another semester above the table to change that.
+                        </p>
                         <AdminField label="Membership Charge" htmlFor="membership-charge-input">
                             <input
                                 id="membership-charge-input"
@@ -208,16 +240,34 @@ const ChargeSheets: React.FC = () => {
                 }
             />
 
+            <div className="admin-table-toolbar">
+                <label htmlFor="semester-select">Semester</label>
+                <select
+                    id="semester-select"
+                    value={semesterId ?? ''}
+                    onChange={handleSemesterChange}
+                    disabled={semesters.length === 0}
+                >
+                    <option value="" disabled>Select a semester</option>
+                    {semesters.map((sem) => (
+                        <option key={sem.id} value={sem.id}>
+                            {getSemesterName(sem).replace('_', ' ')}
+                        </option>
+                    ))}
+                </select>
+            </div>
+
             <p className="admin-note">
-                This is a view of the current semester. Export the CSV for the charge sheet itself.
+                Machine usage charged to each member in {selectedSemesterLabel}. The CSV adds the
+                membership charge on top and totals the two.
             </p>
             <Table<UserCharge>
                 columnDefs={columnDefs}
-                loading={loading}
-                loadingMore={loadingMore}
-                error={error}
-                data={data}
-                rowKey={(u) => u.id}
+                loading={chargesLoading}
+                error={chargesError}
+                data={charges}
+                emptyMessage={`No machine usage was charged in ${selectedSemesterLabel}.`}
+                rowKey={(u) => u.RCSID}
                 itemNoun="users"
                 searchLabel="Search charge sheet"
                 searchPlaceholder="Search name, RCS ID, RIN…"

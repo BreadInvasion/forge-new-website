@@ -132,7 +132,7 @@ const Semesters: React.FC = () => {
     const canEdit = hasPermission(UserPermission.CAN_EDIT_SEMESTERS);
     const canOfficer = hasPermission(UserPermission.CAN_CHANGE_SEMESTER);
 
-    const { data, loading, loadingMore, error, refresh: refreshPage } = useFullList<Semester>('semesters');
+    const { data, loading, loadingMore, error, truncated, refresh: refreshPage } = useFullList<Semester>('semesters');
     const [currentSemester, setCurrentSemester] = useState<Semester | null>(null);
     const columns: (keyof Semester)[] = data.length > 0 ? (Object.keys(data[0]) as (keyof Semester)[]).filter((key) => key !== 'id') : [];
 
@@ -271,6 +271,7 @@ const Semesters: React.FC = () => {
                 loading={loading}
                 loadingMore={loadingMore}
                 error={error}
+                truncated={truncated}
                 rowKey={(s) => s.id}
                 itemNoun="semesters"
                 searchLabel="Search semesters"

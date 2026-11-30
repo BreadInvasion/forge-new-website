@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useMemo, useEffect, useState } from 'react';
 import Table, { DeleteItem, TableHead, ColumnDef, formatCell, useFullList } from '../components/Table';
 import { Machine, MachineGroup, MachineType } from 'src/interfaces';
 
@@ -121,9 +121,9 @@ const Machines: React.FC = () => {
     const canDelete = hasPermission(UserPermission.CAN_DELETE_MACHINES);
     const canEdit = hasPermission(UserPermission.CAN_EDIT_MACHINES);
 
-    const { data, loading, loadingMore, error, refresh: refreshPage } = useFullList<Machine>("machines");
+    const { data, loading, loadingMore, error, truncated, refresh: refreshPage } = useFullList<Machine>("machines");
 
-    const columnDefs: ColumnDef<Machine>[] = [
+    const columnDefs: ColumnDef<Machine>[] = useMemo(() => [
         { key: 'name', label: 'Name', render: (m) => m.name },
         { key: 'group', label: 'Group', render: (m) => formatCell(m.group_name) },
         { key: 'type', label: 'Type', render: (m) => formatCell(m.type_name) },
@@ -132,7 +132,7 @@ const Machines: React.FC = () => {
             label: 'Status',
             render: (m) => m.disabled ? 'Disabled' : m.maintenance_mode ? 'Maintenance' : (m as any).active_usage_id ? 'In Use' : 'Available',
         },
-    ];
+    ], []);
 
     const onDelete = (machineToDelete: Machine) => {
         if (!canDelete) {
@@ -174,6 +174,7 @@ const Machines: React.FC = () => {
                 loading={loading}
                 loadingMore={loadingMore}
                 error={error}
+                truncated={truncated}
                 data={data}
                 rowKey={(m) => m.id}
                 itemNoun="machines"
