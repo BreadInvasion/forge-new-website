@@ -9,11 +9,11 @@ import { UserCharge, Semester } from 'src/interfaces';
 import { SEMESTER_TYPE_MAP } from './Semesters';
 
 type ChargeSheetCsvRow = {
+    rcsid: string;
     rin: string;
     firstName: string;
     lastName: string;
-    membershipCharge: string;
-    usagesCharge: string;
+    graduating: string;
     totalCharge: string;
 };
 
@@ -31,9 +31,8 @@ const ChargeSheets: React.FC = () => {
             key: 'name',
             label: 'Name',
             render: (u) => `${u.first_name} ${u.last_name}`,
-            // The RCS ID isn't a column here, but it's what people search by
-            searchValue: (u) => u.RCSID,
         },
+        { key: 'rcsid', label: 'RCS ID', render: (u) => u.RCSID },
         { key: 'rin', label: 'RIN', render: (u) => u.RIN },
         {
             key: 'balance',
@@ -78,23 +77,31 @@ const ChargeSheets: React.FC = () => {
         return `${semTypeStr}_${semester.calendar_year}`;
     }
 
-    function getRowsByGraduating(charges: UserCharge[], membership: number, isGraduating: boolean): ChargeSheetCsvRow[] {
-        return charges.filter((row) => Boolean(row.is_graduating) === isGraduating).map((row) => {
-            const usages = Number(row.semester_balance ?? 0);
-            const total = membership + usages;
-            return {
-                rin: row.RIN,
-                firstName: row.first_name,
-                lastName: row.last_name,
-                membershipCharge: membership.toFixed(2),
-                usagesCharge: usages.toFixed(2),
-                totalCharge: total.toFixed(2)
-            };
-        });
+    // One sheet for everyone. Graduating members sort first, then by name, so
+    // the two groups still read as blocks now that they share a file.
+    function getRows(charges: UserCharge[], membership: number): ChargeSheetCsvRow[] {
+        return charges
+            .map((row) => {
+                const usages = Number(row.semester_balance ?? 0);
+                const total = membership + usages;
+                return {
+                    rcsid: row.RCSID,
+                    rin: row.RIN,
+                    firstName: row.first_name,
+                    lastName: row.last_name,
+                    graduating: row.is_graduating ? 'Yes' : 'No',
+                    totalCharge: total.toFixed(2)
+                };
+            })
+            .sort((a, b) => (
+                a.graduating !== b.graduating
+                    ? (a.graduating === 'Yes' ? -1 : 1)
+                    : `${a.lastName} ${a.firstName}`.localeCompare(`${b.lastName} ${b.firstName}`)
+            ));
     }
 
-    function downloadCSV(rows: ChargeSheetCsvRow[], semesterName: string, graduatingornot: string) {
-        const csvHeader = ['RIN', 'First Name', 'Last Name', 'Membership Charge', 'Usages Charge', 'Total Charge'];
+    function downloadCSV(rows: ChargeSheetCsvRow[], semesterName: string) {
+        const csvHeader = ['RCS ID', 'RIN', 'First Name', 'Last Name', 'Graduating', 'Total Charge'];
         const escapeCSV = (field: any) => {
             const str = String(field ?? '');
             if (str.includes('"') || str.includes(',') || str.includes('\n') || str.includes('\r')) {
@@ -103,11 +110,11 @@ const ChargeSheets: React.FC = () => {
             return str;
         };
         const csvRows = rows.map((row) => [
+            row.rcsid,
             row.rin,
             row.firstName,
             row.lastName,
-            row.membershipCharge,
-            row.usagesCharge,
+            row.graduating,
             row.totalCharge
         ]);
         const csvContent = [csvHeader, ...csvRows]
@@ -117,7 +124,7 @@ const ChargeSheets: React.FC = () => {
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `${semesterName}_Forge_Charges_${graduatingornot}.csv`;
+        a.download = `${semesterName}_Forge_Charges.csv`;
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
@@ -136,14 +143,16 @@ const ChargeSheets: React.FC = () => {
             const charges: UserCharge[] = Array.isArray(chargesResponse) ? chargesResponse : [];
             const membership = Number(membershipCharge);
 
-            const graduatingRows = getRowsByGraduating(charges, membership, true);
-            const nongraduatingRows = getRowsByGraduating(charges, membership, false);
+            const rows = getRows(charges, membership);
+            if (rows.length === 0) {
+                setFormError('That semester has no machine usage to charge for.');
+                return;
+            }
 
             const selectedSemester = semesters.find(s => String(s.id) === String(semesterId));
             const semesterName = getSemesterName(selectedSemester);
 
-            if (graduatingRows.length > 0) downloadCSV(graduatingRows, semesterName, 'graduating');
-            if (nongraduatingRows.length > 0) downloadCSV(nongraduatingRows, semesterName, 'nongraduating');
+            downloadCSV(rows, semesterName);
             setDialogOpen(false);
         } catch (err) {
             setFormError(errorMessage(err, 'Failed to create charge sheet.'));

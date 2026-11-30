@@ -156,6 +156,7 @@ async def get_charge_sheet(
 
     return [
         UserChargeResponse(
+            RCSID=user.RCSID,
             RIN=user.RIN,
             first_name=user.first_name,
             last_name=user.last_name,

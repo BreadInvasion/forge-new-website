@@ -35,6 +35,7 @@ class BasicUserResponse(BaseResponse):
 
 
 class UserChargeResponse(BaseResponse):
+    RCSID: str
     RIN: str
     first_name: str
     last_name: str
