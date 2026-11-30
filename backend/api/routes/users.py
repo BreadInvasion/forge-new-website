@@ -547,14 +547,25 @@ async def edit_user(
             detail="User with provided ID not found",
         )
 
-    conflicting_users = await session.scalar(
-        select(User).where(and_(or_(User.RCSID == request.RCSID, User.RIN == request.RIN), User.id != user.id))
-    )
-    if conflicting_users is not None:
-        raise HTTPException(
-            status_code=409, 
-            detail="A user with that RCSID or RIN already exists",
+    # RCSIDs are stored and matched lowercase everywhere else (registration,
+    # login, password reset), so compare case-insensitively here too — otherwise
+    # "Smithj" slips past the check while "smithj" exists, and every later
+    # lower()-based lookup then matches two rows.
+    conflict_clauses = []
+    if request.RCSID is not None:
+        conflict_clauses.append(func.lower(User.RCSID) == request.RCSID.lower())
+    if request.RIN is not None:
+        conflict_clauses.append(User.RIN == request.RIN)
+
+    if conflict_clauses:
+        conflicting_users = await session.scalar(
+            select(User).where(and_(or_(*conflict_clauses), User.id != user.id))
         )
+        if conflicting_users is not None:
+            raise HTTPException(
+                status_code=409,
+                detail="A user with that RCSID or RIN already exists",
+            )
 
     needs_audit_log = False
 
@@ -563,11 +574,12 @@ async def edit_user(
     if request.is_rpi_staff is not None:
         user.is_rpi_staff = request.is_rpi_staff
     if request.RCSID is not None:
-        if user.RCSID != request.RCSID:
+        new_rcsid = request.RCSID.lower()
+        if user.RCSID != new_rcsid:
             needs_audit_log = True
             logContent["target_old_rcsid"] = user.RCSID
-            logContent["target_new_rcsid"] = request.RCSID
-        user.RCSID = request.RCSID
+            logContent["target_new_rcsid"] = new_rcsid
+        user.RCSID = new_rcsid
     if request.RIN is not None:
         if user.RIN != request.RIN:
             needs_audit_log = True

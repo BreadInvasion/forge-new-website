@@ -43,6 +43,16 @@ class MachineUsage(Base):
 
     is_reprint: Mapped[bool] = mapped_column(default=False, server_default="false")
 
+    # The failed usage this reprint claims. Unique, so one failure can only ever
+    # buy one free reprint. Set by the server after checking the caller owns an
+    # unclaimed failure -- never taken from the request.
+    reprint_of_id: Mapped[Optional[UUID]] = mapped_column(
+        DB_UUID(as_uuid=True),
+        ForeignKey("machine_usages.id", name="fk_reprint_of"),
+        unique=True,
+        default=None,
+    )
+
     cost: Mapped[Decimal] = mapped_column(DECIMAL(precision=10, scale=5))
 
     resources_used: Mapped[list["ResourceUsageQuantity"]] = relationship(

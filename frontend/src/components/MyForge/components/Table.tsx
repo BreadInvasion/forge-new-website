@@ -327,7 +327,8 @@ function asNumber(value: string): number | null {
 function compareValues(a: CellValue, b: CellValue): number {
     const aBlank = isBlank(a);
     const bBlank = isBlank(b);
-    // Blanks always sit at the bottom, whichever way the column is sorted
+    // Defensive only: `sorted` orders blanks itself, ahead of the direction
+    // flip, so they stay at the bottom whichever way the column is sorted.
     if (aBlank || bBlank) return aBlank && bBlank ? 0 : aBlank ? 1 : -1;
     if (typeof a === 'number' && typeof b === 'number') return a - b;
     if (typeof a === 'boolean' && typeof b === 'boolean') return Number(a) - Number(b);
@@ -432,8 +433,15 @@ function Table<T>(props: TableProps<T>) {
         const keyed = filtered.map((row, index) => ({ row, index, value: sortValueOf(def, row) }));
         const flip = sort.direction === 'desc' ? -1 : 1;
         keyed.sort((a, b) => {
-            const result = compareValues(a.value, b.value);
-            if (result !== 0) return result * flip;
+            // Blanks belong at the bottom in both directions, so they are
+            // ordered here rather than through `flip`, which would invert them.
+            const aBlank = isBlank(a.value);
+            const bBlank = isBlank(b.value);
+            if (aBlank !== bBlank) return aBlank ? 1 : -1;
+            if (!aBlank) {
+                const result = compareValues(a.value, b.value);
+                if (result !== 0) return result * flip;
+            }
             return a.index - b.index;
         });
         return keyed.map((entry) => entry.row);
