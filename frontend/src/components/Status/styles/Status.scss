@@ -294,6 +294,8 @@ $bp-mobile: 640px;
 // A failed machine is the one state worth spotting from across the room, so
 // it recolours the card's own edge rather than adding a ring. Applies to the
 // sidebar copies too, so a failed machine still reads as failed there.
+// Nothing else sets border-color now that hover and selection have moved off
+// the edge, so this survives both rather than flickering back to navy.
 .machine-card[data-mode='failed'] {
     border-color: var(--color-red);
 }
@@ -301,11 +303,15 @@ $bp-mobile: 640px;
 // Only the grid cards are clickable; the sidebar renders the same card inert.
 button.machine-card {
     cursor: pointer;
-    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    transition: background-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
 
-    &:hover,
-    &:focus-visible {
-        border-color: var(--color-nav);
+    // Tint and lift rather than recolour the edge. The resting border is
+    // already navy, so a navy hover border is a no-op -- that is why hover
+    // looked dead. Leaving the edge alone also keeps it free to carry a
+    // per-state colour without hover overriding it.
+    &:hover {
+        background-color: var(--color-nav-highlight);
+        transform: translateY(-1px);
     }
 
     &:focus-visible {
@@ -313,9 +319,9 @@ button.machine-card {
         outline-offset: 2px;
     }
 
+    // Selection is the ring alone, for the same reason.
     &[aria-pressed='true'] {
-        border-color: var(--color-navy);
-        box-shadow: 0 0 0 1px var(--color-navy), 0 3px 1px rgba(0, 0, 0, 0.25);
+        box-shadow: 0 0 0 1px var(--color-navy-mid), 0 3px 1px rgba(0, 0, 0, 0.25);
     }
 }
 
