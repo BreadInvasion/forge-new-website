@@ -51,8 +51,7 @@ async def send_failure_email(
             ("Noticeable faults", noticeable_fault or "None reported"),
         ),
         closing=(
-            "You may want to stop by the Forge soon. If you used Forge "
-            "filament, one reprint is free."
+            "You may want to stop by the Forge soon."
         ),
     )
 
