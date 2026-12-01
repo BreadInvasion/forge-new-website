@@ -291,6 +291,13 @@ $bp-mobile: 640px;
     overflow: hidden;
 }
 
+// A failed machine is the one state worth spotting from across the room, so
+// it recolours the card's own edge rather than adding a ring. Applies to the
+// sidebar copies too, so a failed machine still reads as failed there.
+.machine-card[data-mode='failed'] {
+    border-color: var(--color-red);
+}
+
 // Only the grid cards are clickable; the sidebar renders the same card inert.
 button.machine-card {
     cursor: pointer;

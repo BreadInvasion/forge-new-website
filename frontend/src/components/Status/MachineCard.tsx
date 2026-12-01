@@ -211,13 +211,16 @@ const MachineCard: React.FC<MachineCardProps> = ({
                 <button
                     type="button"
                     className="machine-card"
+                    data-mode={mode}
                     aria-pressed={selected}
                     onClick={() => onSelect(machine)}
                 >
                     {body}
                 </button>
             ) : (
-                <div className="machine-card">{body}</div>
+                <div className="machine-card" data-mode={mode}>
+                    {body}
+                </div>
             )}
             {clearable && (
                 <button type="button" className="machine-card__clear" onClick={handleClear}>
