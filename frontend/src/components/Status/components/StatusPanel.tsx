@@ -1,6 +1,5 @@
 import React from 'react';
 
-/** The navy gradient panel the Figma uses for both sidebar sections. */
 const StatusPanel: React.FC<{ title: string; children: React.ReactNode }> = ({
     title,
     children,

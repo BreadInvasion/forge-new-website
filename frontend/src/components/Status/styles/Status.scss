@@ -298,17 +298,17 @@ button.machine-card {
 
     &:hover,
     &:focus-visible {
-        border-color: var(--color-red);
+        border-color: var(--color-nav);
     }
 
     &:focus-visible {
-        outline: 2px solid var(--color-red);
+        outline: 1px solid var(--color-navy);
         outline-offset: 2px;
     }
 
     &[aria-pressed='true'] {
-        border-color: var(--color-red);
-        box-shadow: 0 0 0 2px var(--color-red-muted), 0 4px 2px rgba(0, 0, 0, 0.25);
+        border-color: var(--color-navy);
+        box-shadow: 0 0 0 1px var(--color-navy), 0 3px 1px rgba(0, 0, 0, 0.25);
     }
 }
 

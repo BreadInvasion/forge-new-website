@@ -13,10 +13,7 @@ interface ToolbarProps {
     toggleFilter: (value: string) => void;
 }
 
-/**
- * The rail of circular tools down the left of the Figma frame. Each one is
- * gated on the same permission it was before the redesign.
- */
+
 const Toolbar: React.FC<ToolbarProps> = ({
     highlightFailed,
     setHighlightFailed,
