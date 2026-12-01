@@ -1,0 +1,494 @@
+// =============================================================================
+// Status page — Figma frame "Status Page" (97:2663)
+// =============================================================================
+// Layout: a left rail of circular tools, a grid of machine cards, and a right
+// sidebar holding the "Selected Machine" and "Machines Up Next" panels.
+//
+// The card is one component used in all three places, so its rules live under
+// .machine-card and the panels only constrain the width around it.
+// =============================================================================
+
+$bp-stack: 900px;
+// PageRuler hides itself at exactly this width; above it the content has to
+// leave room for the strip down the left.
+$bp-ruler: 768px;
+$bp-mobile: 640px;
+
+.status-page {
+    position: relative;
+    flex: 1 0 auto;
+    display: flex;
+    flex-direction: column;
+    border-top: 4px solid var(--color-red);
+    background: linear-gradient(to bottom, var(--color-white), var(--color-border));
+    font-family: var(--font-display), 'Funnel Display', sans-serif;
+    overflow-x: hidden;
+
+    // The hex pattern, drawn at the one size the rest of the site uses.
+    &::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background-image: url('../../../assets/img/background.svg');
+        background-repeat: repeat;
+        background-size: 181.73px 209.63px;
+        opacity: 0.06;
+        pointer-events: none;
+    }
+}
+
+.status-page__inner {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: var(--max-width);
+    margin: 0 auto;
+    display: flex;
+    align-items: flex-start;
+    gap: 24px;
+    // Clears the ruler strip on the left.
+    padding: 24px 24px 48px 110px;
+    box-sizing: border-box;
+
+    @media (max-width: #{$bp-stack}) {
+        flex-direction: column;
+        gap: 16px;
+        // The ruler is still drawn at this width, so keep clearing it.
+        padding: 16px 16px 32px 110px;
+    }
+
+    @media (max-width: #{$bp-ruler}) {
+        padding: 16px 16px 32px;
+    }
+}
+
+// -----------------------------------------------------------------------------
+// Tool rail
+// -----------------------------------------------------------------------------
+
+.status-toolbar {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    flex: 0 0 auto;
+
+    @media (max-width: #{$bp-stack}) {
+        flex-direction: row;
+        gap: 12px;
+        width: 100%;
+        order: -2;
+    }
+}
+
+.status-tool {
+    width: 54px;
+    height: 54px;
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 2px solid var(--color-navy);
+    border-radius: 50%;
+    background-color: var(--color-white);
+    color: var(--color-navy);
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease, transform 0.15s ease;
+
+    svg {
+        width: 22px;
+        height: 22px;
+    }
+
+    &:hover,
+    &:focus-visible {
+        background-color: var(--color-navy);
+        color: var(--color-white);
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--color-red);
+        outline-offset: 2px;
+    }
+
+    &:active {
+        transform: scale(0.95);
+    }
+
+    // The eraser is a toggle: show it held down while "clear" mode is on.
+    &[data-state='on'] {
+        background-color: var(--color-red);
+        border-color: var(--color-red);
+        color: var(--color-white);
+    }
+}
+
+// -----------------------------------------------------------------------------
+// Main column
+// -----------------------------------------------------------------------------
+
+.status-main {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+
+    @media (max-width: #{$bp-stack}) {
+        width: 100%;
+    }
+}
+
+.status-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+    gap: 20px;
+
+    @media (max-width: #{$bp-mobile}) {
+        grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+        gap: 12px;
+    }
+}
+
+.status-empty {
+    margin: 0;
+    padding: 32px 0;
+    color: var(--color-slate);
+    font-size: var(--text-md);
+    text-align: center;
+}
+
+// Active filter chips. The Figma frame has no such row, but the filter popover
+// it does have needs somewhere to show what is currently applied.
+.status-filters {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    font-size: var(--text-base);
+    font-weight: 600;
+    color: var(--color-navy);
+}
+
+.status-filter-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 32px;
+    padding: 4px 10px;
+    border: 1px solid var(--color-navy);
+    border-radius: 999px;
+    background-color: var(--color-white);
+    color: var(--color-navy);
+    font-family: inherit;
+    font-size: var(--text-sm);
+    font-weight: 600;
+    cursor: pointer;
+
+    &:hover,
+    &:focus-visible {
+        background-color: var(--color-nav-highlight);
+    }
+}
+
+// The chip doubles as the toggle inside the filter popover.
+.status-filter-chip[aria-pressed='true'] {
+    background-color: var(--color-navy);
+    color: var(--color-white);
+}
+
+// -----------------------------------------------------------------------------
+// Filter popover
+// -----------------------------------------------------------------------------
+
+.status-filter-popover {
+    position: relative;
+    z-index: 20;
+    width: min(320px, calc(100vw - 24px));
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding: 16px;
+    border: 1.5px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background-color: var(--color-white);
+    box-shadow: 0 8px 24px rgba(17, 28, 54, 0.18);
+    font-family: var(--font-display), 'Funnel Display', sans-serif;
+}
+
+.status-filter-popover__title {
+    margin: 0 0 8px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--color-divider);
+    font-size: var(--text-base);
+    font-weight: 700;
+    color: var(--color-navy);
+}
+
+.status-filter-popover__group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.status-filter-popover__empty {
+    margin: 0;
+    font-size: var(--text-sm);
+    color: var(--color-slate);
+}
+
+.status-filter-popover__close {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: none;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--color-slate);
+    cursor: pointer;
+
+    &:hover,
+    &:focus-visible {
+        background-color: var(--color-nav-highlight);
+        color: var(--color-navy);
+    }
+}
+
+.status-filter-popover__arrow {
+    fill: var(--color-white);
+}
+
+// -----------------------------------------------------------------------------
+// Machine card
+// -----------------------------------------------------------------------------
+
+.machine-card-wrap {
+    position: relative;
+    display: flex;
+}
+
+.machine-card {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 10px;
+    padding: 10px;
+    margin: 0;
+    border: 1px solid var(--color-navy);
+    border-radius: var(--radius-md);
+    background-color: var(--color-white);
+    box-shadow: 0 4px 2px rgba(0, 0, 0, 0.25);
+    font-family: inherit;
+    text-align: center;
+    overflow: hidden;
+}
+
+// Only the grid cards are clickable; the sidebar renders the same card inert.
+button.machine-card {
+    cursor: pointer;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+
+    &:hover,
+    &:focus-visible {
+        border-color: var(--color-red);
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--color-red);
+        outline-offset: 2px;
+    }
+
+    &[aria-pressed='true'] {
+        border-color: var(--color-red);
+        box-shadow: 0 0 0 2px var(--color-red-muted), 0 4px 2px rgba(0, 0, 0, 0.25);
+    }
+}
+
+.machine-card__name {
+    margin: 0;
+    font-size: var(--text-xl);
+    font-weight: 700;
+    line-height: normal;
+    color: var(--color-navy);
+    word-break: break-word;
+}
+
+.machine-card__rows {
+    display: flex;
+    flex-direction: column;
+    // Right-aligned as a block, so the values line up even though the labels
+    // are different lengths. This is what the Figma does.
+    align-items: flex-end;
+    width: 100%;
+    margin: 0;
+}
+
+.machine-card__row {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 5px;
+    max-width: 100%;
+}
+
+.machine-card__label {
+    flex: 0 0 auto;
+    margin: 0;
+    font-size: var(--text-sm);
+    font-weight: 700;
+    color: var(--color-black);
+    white-space: nowrap;
+}
+
+.machine-card__colon {
+    flex: 0 0 auto;
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--color-black);
+}
+
+.machine-card__value {
+    margin: 0;
+    min-width: 0;
+    font-size: var(--text-sm);
+    font-weight: 700;
+    color: var(--color-black);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+// The design draws an empty rule where a value is missing.
+.machine-card__value--blank {
+    width: 80px;
+    height: 10px;
+    border-bottom: 1px solid var(--color-black);
+}
+
+.machine-card__progress {
+    width: 100%;
+    max-width: 150px;
+    height: 15px;
+    margin-top: auto;
+    border: 1px solid var(--color-black);
+    border-radius: var(--radius-md);
+    background-color: var(--color-white);
+    overflow: hidden;
+}
+
+.machine-card__progress-fill {
+    height: 100%;
+    background-color: var(--color-status-green);
+    transition: width 0.4s linear;
+
+    &[data-mode='failed'] {
+        background-color: var(--color-red);
+    }
+
+    &[data-mode='maintenance'] {
+        background-color: var(--color-slate);
+    }
+}
+
+.machine-card__clear {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    z-index: 2;
+    min-height: 32px;
+    padding: 4px 10px;
+    border: none;
+    border-radius: var(--radius-sm);
+    background-color: var(--color-red);
+    color: var(--color-white);
+    font-family: inherit;
+    font-size: var(--text-sm);
+    font-weight: 700;
+    cursor: pointer;
+
+    &:hover,
+    &:focus-visible {
+        background-color: var(--color-navy);
+    }
+}
+
+// -----------------------------------------------------------------------------
+// Sidebar panels
+// -----------------------------------------------------------------------------
+
+.status-sidebar {
+    flex: 0 0 238px;
+    width: 238px;
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+
+    @media (max-width: #{$bp-stack}) {
+        // Below the grid once stacked. The panels are mostly empty, and the
+        // card already carries the same three fields as "Selected Machine",
+        // so putting them first would push the machines themselves -- the
+        // reason anyone opens this page -- off the top of a phone screen.
+        order: 1;
+        flex: 1 1 auto;
+        width: 100%;
+        flex-direction: row;
+        gap: 16px;
+    }
+
+    @media (max-width: #{$bp-mobile}) {
+        flex-direction: column;
+    }
+}
+
+.status-panel {
+    flex: 1 1 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    padding: 15px 12px;
+    border-radius: var(--radius-md);
+    background: linear-gradient(to top, var(--color-navy-mid), var(--color-navy));
+    box-shadow: 0 4px 4px rgba(0, 0, 0, 0.25);
+    box-sizing: border-box;
+}
+
+.status-panel__title {
+    margin: 0;
+    font-size: var(--text-xl);
+    font-weight: 700;
+    line-height: 1.25;
+    letter-spacing: 1.4px;
+    color: var(--color-white);
+    text-align: center;
+}
+
+.status-panel__body {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    width: 100%;
+    align-items: center;
+}
+
+.status-panel__empty {
+    margin: 0;
+    color: var(--color-ice);
+    font-size: var(--text-base);
+    text-align: center;
+}
+
+// The panel cards are a fixed 215px in the Figma; let them shrink below that
+// rather than overflow the panel on a narrow phone.
+.status-panel .machine-card-wrap {
+    width: 100%;
+    max-width: 215px;
+}
