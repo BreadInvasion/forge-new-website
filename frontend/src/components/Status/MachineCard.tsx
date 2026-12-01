@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import axios from 'axios';
 import { OmniAPI } from 'src/apis/OmniAPI';
 
 /**
@@ -9,7 +10,7 @@ import { OmniAPI } from 'src/apis/OmniAPI';
 export const getEndTime = (usage_start: Date, usage_duration: number) =>
     new Date(usage_start.getTime() + usage_duration * 1000);
 
-/** The Figma shows a bare "12:25 PM"; only reach for the date if it isn't today. */
+
 export const formatEndTime = (usage_start: Date, usage_duration: number) => {
     const end = getEndTime(usage_start, usage_duration);
     const today = new Date();
@@ -144,21 +145,20 @@ const MachineCard: React.FC<MachineCardProps> = ({
             return;
         }
         try {
-            const response = await OmniAPI.clear(machine.id);
-            if (response != null) {
-                if (response.status === 404) {
-                    alert('Machine not found. Please check the machine ID.');
-                    return;
-                }
-                if (response.status === 403) {
-                    alert('Error, not authenticated. Must be logged in to clear machines.');
-                    return;
-                }
-                throw new Error(`Failed to clear machine: ${response.statusText}`);
-            }
+            await OmniAPI.clear(machine.id);
             onCleared?.();
         } catch (error) {
             console.error('Error clearing machine:', error);
+            if (axios.isAxiosError(error)) {
+                if (error.response?.status === 404) {
+                    alert('Machine not found. Please check the machine ID.');
+                    return;
+                }
+                if (error.response?.status === 403) {
+                    alert('Error, not authenticated. Must be logged in to clear machines.');
+                    return;
+                }
+            }
             alert('Failed to clear the machine. Please try again.');
         }
     };
@@ -218,9 +218,7 @@ const MachineCard: React.FC<MachineCardProps> = ({
                     {body}
                 </button>
             ) : (
-                <div className="machine-card" data-mode={mode}>
-                    {body}
-                </div>
+                <div className="machine-card" data-mode={mode}>{body}</div>
             )}
             {clearable && (
                 <button type="button" className="machine-card__clear" onClick={handleClear}>
