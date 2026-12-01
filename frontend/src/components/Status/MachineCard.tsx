@@ -87,6 +87,12 @@ interface MachineCardProps {
     /** "Clear machine" mode is on and the viewer may clear this one. */
     clearable?: boolean;
     onCleared?: () => void;
+    /**
+     * Adds a "Progress" row reading the percentage off the same figure the bar
+     * draws. The grid cards leave it out, as the Figma does; the sidebar turns
+     * it on, so clicking a card tells you how far along it actually is.
+     */
+    showProgress?: boolean;
 }
 
 const Row: React.FC<{ label: string; value?: string }> = ({ label, value }) => (
@@ -112,6 +118,7 @@ const MachineCard: React.FC<MachineCardProps> = ({
     selected = false,
     clearable = false,
     onCleared,
+    showProgress = false,
 }) => {
     const { name, in_use, usage_start, usage_duration, user, failed } = machine;
 
@@ -170,6 +177,16 @@ const MachineCard: React.FC<MachineCardProps> = ({
                     }
                 />
                 <Row label="Status" value={getStatusText(machine)} />
+                {showProgress && (
+                    <Row
+                        label="Progress"
+                        // Only a running job has a percentage worth reporting;
+                        // the rest get the design's empty rule.
+                        value={
+                            mode === 'in_use' ? `${Math.round(progress)}%` : undefined
+                        }
+                    />
+                )}
             </dl>
             <div
                 className="machine-card__progress"

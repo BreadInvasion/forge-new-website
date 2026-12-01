@@ -10,7 +10,7 @@ const Highlight: React.FC = () => {
     return (
         <StatusPanel title="Selected Machine">
             {selectedMachine ? (
-                <MachineCard machine={selectedMachine} />
+                <MachineCard machine={selectedMachine} showProgress />
             ) : (
                 <p className="status-panel__empty">Select a machine to see its details.</p>
             )}
