@@ -81,8 +81,8 @@ $bp-mobile: 640px;
 }
 
 .status-tool {
-    width: 54px;
-    height: 54px;
+    width: 35px;
+    height: 35px;
     flex: 0 0 auto;
     display: inline-flex;
     align-items: center;
@@ -96,8 +96,8 @@ $bp-mobile: 640px;
     transition: background-color 0.15s ease, color 0.15s ease, transform 0.15s ease;
 
     svg {
-        width: 22px;
-        height: 22px;
+        width: 18px;
+        height: 18px;
     }
 
     &:hover,
