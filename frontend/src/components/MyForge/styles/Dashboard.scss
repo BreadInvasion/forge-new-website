@@ -83,11 +83,25 @@
     }
 }
 
+// A flex item will not shrink below the intrinsic width of its content, so a
+// long unbroken name stretched this column wider than the header and pushed
+// "My Dashboard" and the action buttons off the side of a phone. min-width
+// lets the column shrink; the break below lets the name itself wrap.
+.dash-header__titles {
+    // Row direction (desktop): lets the column shrink to share the header.
+    min-width: 0;
+    // Column direction (<=600px): align-items is flex-start, so on the cross
+    // axis the item takes its max-content width and min-width does not bound
+    // it. This does.
+    max-width: 100%;
+}
+
 .dash-title {
     font-weight: 700;
     font-size: 40px;
     line-height: 1.25;
     color: var(--color-navy);
+    overflow-wrap: break-word;
 }
 
 .dash-welcome {
@@ -97,6 +111,7 @@
     line-height: 1.25;
     letter-spacing: 0.07em;
     color: var(--color-red);
+    overflow-wrap: break-word;
 }
 
 .dash-use-btn {

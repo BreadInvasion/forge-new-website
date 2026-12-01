@@ -268,7 +268,7 @@ const Summary: React.FC = () => {
                 <PageRuler src={rulerMask} color='var(--color-navy)' width={79} zIndex={2} />
                 <div className='dash-inner'>
                     <header className='dash-header'>
-                        <div>
+                        <div className='dash-header__titles'>
                             <h1 className='dash-title'>My Dashboard</h1>
                             <p className='dash-welcome'>Welcome back{user.first_name ? `, ${user.first_name}` : ''}!</p>
                         </div>
