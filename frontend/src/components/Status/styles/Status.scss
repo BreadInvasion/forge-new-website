@@ -300,6 +300,14 @@ $bp-mobile: 640px;
     border-color: var(--color-red);
 }
 
+// Maintenance means the machine is equally unusable, so it earns an edge too,
+// in the slate its own progress bar already uses. Deliberately not red: it is
+// expected and scheduled, not a fault, and two reds would make a routine state
+// look like a problem.
+.machine-card[data-mode='maintenance'] {
+    border-color: var(--color-slate);
+}
+
 // Only the grid cards are clickable; the sidebar renders the same card inert.
 button.machine-card {
     cursor: pointer;
