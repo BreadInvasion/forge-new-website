@@ -38,6 +38,9 @@ export const defaultUser: User = {
 };
 
 export interface UserCharge {
+    // These are the fields of UserChargeResponse, which the get_charges
+    // endpoint returns; there is no id, so the table keys rows by RCS ID.
+    RCSID: string;
     RIN: string;
     first_name: string;
     last_name: string;
@@ -110,14 +113,17 @@ export interface MachineUsage {
     time_started: Date
     duration: number
     machine_name: string
+    machine_type_name?: string | null
     cost: number
+    failed?: boolean
+    failed_at?: string | null
+    // The usages table replaces the boolean with a Yes/No string for display.
+    is_reprint?: boolean | string
 };
 
 export interface Resource {
     id: string;
     name: string;
-    brand?: string;
-    color?: string;
     units: string;
     cost: number;
 };

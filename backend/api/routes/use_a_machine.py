@@ -225,12 +225,53 @@ async def use_a_machine(
         if not usage_info.is_own_material:
             total_cost += usage_info.amount * resource_used.cost
 
+    # A free reprint has to be earned. `request.is_reprint` is a plain client
+    # boolean, so honouring it on its own would let any member zero out every
+    # charge -- machine time and shop material alike -- while the
+    # ResourceUsageQuantity rows still record what was consumed. Instead, find a
+    # failed usage of the caller's own from this semester that no other usage has
+    # claimed yet, and link to it. The unique constraint on reprint_of_id is what
+    # actually stops a failure being claimed twice.
+    reprint_of_id = None
+    if request.is_reprint:
+        already_claimed = select(MachineUsage.reprint_of_id).where(
+            MachineUsage.reprint_of_id.is_not(None)
+        )
+        claimable = await session.scalar(
+            select(MachineUsage)
+            .where(
+                MachineUsage.user_id == current_user.id,
+                MachineUsage.failed.is_(True),
+                # current_semester is None between semesters (allowed for
+                # CAN_USE_MACHINES_BETWEEN_SEMESTERS / IS_SUPERUSER), and the
+                # usage being written lands in that same null bucket, so match
+                # it rather than dereferencing None.
+                MachineUsage.semester_id
+                == (current_semester.id if current_semester else None),
+                MachineUsage.id.not_in(already_claimed),
+            )
+            .order_by(MachineUsage.failed_at)
+            .limit(1)
+        )
+        if claimable is None:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=(
+                    "You have no failed usage left to reprint for free this "
+                    "semester. Ask a volunteer to mark the failed print first."
+                ),
+            )
+        reprint_of_id = claimable.id
+        total_cost = 0
+
     machine_usage = MachineUsage(
         machine=machine,
         semester=current_semester,
         user=current_user,
         duration_seconds=request.duration_seconds,
         cost=total_cost,
+        is_reprint=reprint_of_id is not None,
+        reprint_of_id=reprint_of_id,
         resources_used=resource_usage_quantities,
     )
     machine.active_usage = machine_usage

@@ -1,8 +1,18 @@
+// Tables here hold the whole list and search, sort and paginate it in the
+// browser. That is not a preference: no list endpoint in backend/api/routes
+// takes a search parameter, and only /users takes order_by, so filtering and
+// sorting server-side is not available to ask for. useFullList in Table.tsx
+// loads the list in chunks and the table keeps only one page of rows in the DOM.
+
 .table-head {
     padding: 1rem 2rem 0px 2rem;
     direction: ltr;
     display: block;
     width: 100%;
+    // Without this the padding is added to the 100%, so the row runs wider than
+    // the card around it and the card's overflow: hidden clips whatever sits on
+    // the right -- the add button, or Charge Sheets' wider one.
+    box-sizing: border-box;
     * { display: inline-block; }
     .addbtn {
         float: right;
@@ -33,11 +43,26 @@
     max-width: 100%;
     min-width: 0;
     box-sizing: border-box;
-    overflow-x: auto;
-    padding: 0 2rem 0 2rem;    
-    max-height: 60vh;
-    overflow-y: auto;
+    padding: 0 2rem 0 2rem;
     position: relative;
+
+    // The one way through the rows. It has to be an element of its own for two
+    // reasons: the admin card around the table sets overflow: hidden, so a
+    // sticky header would otherwise pin itself to a box that never scrolls; and
+    // Table.tsx measures this box to decide which rows to render, so it has to
+    // stay bounded at every width -- without it every row would render at once.
+    .table-scroll {
+        max-height: min(70vh, 720px);
+        overflow: auto;
+        overscroll-behavior: contain;
+        // Keeps the scrollbar clear of the table's own rounded corners
+        border-radius: inherit;
+
+        &:focus-visible {
+            outline: 2px solid var(--color-navy-mid);
+            outline-offset: -2px;
+        }
+    }
 
     table {
         width: 100%;
@@ -56,6 +81,11 @@
         font-weight: bold;
         text-align: left;
         padding: 8px;
+        // Stays put while the rows scroll under it. The background has to be
+        // opaque or the rows show through.
+        position: sticky;
+        top: 0;
+        z-index: 3;
         border-bottom: 1px solid #a0a0a0;
         border-right: 1px solid #a0a0a0;
         max-width: min(32vw, 26rem);
@@ -169,77 +199,6 @@
     color: inherit;
 }
 
-.pagination-container {
-    display: flex;
-    width: 100%;
-    justify-content: flex-end;
-    margin-top: 20px;
-    padding-right: 30px;
-}
-
-.pagination {
-    display: flex;
-    list-style: none;
-    padding: 0;
-    margin: 0;
-}
-
-.page-info {
-    margin: 0 10px;
-    display: flex;
-    align-items: center;
-}
-
-.pagination button {
-    background-color: #fff;
-    color: #111827;
-    border: none;
-    padding: 8px 12px;
-    border-radius: 0.5rem;
-    cursor: pointer;
-    margin: 0 2px;
-}
-.pagination button:hover {
-    background-color: #c9c9c9;
-}
-
-.pagination button:disabled {
-    opacity: 0.45;
-    cursor: default;
-    pointer-events: none;
-}
-
-.pagination button.active {
-    background-color: #e3e3e3;
-    color: #111827;
-}
-
-.pagination button.active:hover {
-    background-color: #c9c9c9;
-}
-
-.pagination button:first-of-type {
-    background-color: #ffffff;
-}
-.pagination button:last-of-type {
-    background-color: #ffffff;
-    margin-right: 0;
-}
-
-.pagination button[aria-current='page'] {
-    background-color: #ffffff;
-    color: #111827;
-    cursor: default;
-    pointer-events: none;
-    box-shadow: none;
-}
-.pagination button:first-of-type:hover {
-    background-color: #c9c9c9;
-}
-.pagination button:last-of-type:hover {
-    background-color: #c9c9c9;
-}
-
 /* Base dialog styles */
 .DialogOverlay {
     position: fixed;
@@ -296,32 +255,6 @@
     box-sizing: border-box;
 }
 
-.checkbox-labels {
-    display: flex;
-    align-items: center;
-    gap: 0.4rem;
-    padding: 0.12rem 0;
-}
-.checkbox-labels .Checkbox {
-    width: 1.1rem;
-    height: 1.1rem;
-    margin: 0;
-    cursor: pointer;
-}
-
-.checkbox-row {
-    display: flex;
-    align-items: center;
-    gap: 2rem;
-    flex-wrap: wrap;
-}
-
-.checkbox-labels .Label {
-    width: auto;
-    margin-bottom: 0;
-    cursor: pointer;
-    white-space: nowrap;
-}
 .Button.SaveBtn {
     padding: 0.4rem 0.75rem;
     border-radius: 0.5rem;
@@ -404,5 +337,328 @@
         scale: 1.25;
         cursor:pointer;
         border-radius: 200px;
+    }
+}
+
+.icon .edit,
+.icon .trash {
+    width: 18px;
+    height: 18px;
+    margin: 0 5px;
+    vertical-align: middle;
+
+    img {
+        display: block;
+        width: 18px;
+        height: 18px;
+        margin: 0;
+    }
+
+    &:hover {
+        filter: brightness(0.85);
+    }
+
+    &:focus-visible {
+        opacity: 1;
+        outline: 2px solid var(--color-navy-mid);
+        outline-offset: 2px;
+    }
+}
+
+// A finger needs roughly 44px; these icons are 18. Rather than grow the button
+// -- which would reflow the cell on every pointer device -- the glyph keeps its
+// size and an invisible overlay extends the tappable area around it.
+//
+// The overlay is deliberately not a full 44px wide. Edit and trash sit ~28px
+// apart (18px glyph + the 10px margin Admin.scss sets, which outranks this
+// file), so a 44px-wide target would make them overlap -- and in the contested
+// strip the later button, delete, would win. A tap drifting off edit landing on
+// delete is worse than it landing on nothing, so the overlay stays narrower than
+// the gap and a few dead pixels are left between the two. Height is unconstrained.
+@media (pointer: coarse) {
+    // td carries overflow: hidden so long cell text ellipsizes. The icon cell has
+    // no text to clip, and at ~20px tall it would crop the overlay back to about
+    // the icon's own size, so let it through here.
+    td.icon {
+        overflow: visible;
+    }
+
+    .icon .edit,
+    .icon .trash {
+        position: relative;
+
+        &::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: calc(100% + 8px);
+            height: 44px;
+            transform: translate(-50%, -50%);
+        }
+    }
+}
+
+
+/* --- Search, sorting and paging controls ----------------------------------- */
+
+.table-shell {
+    width: 100%;
+    min-width: 0;
+    align-self: stretch;
+}
+
+.table-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding: var(--space-4) 30px var(--space-3);
+    box-sizing: border-box;
+    font-family: 'Funnel Display', sans-serif;
+}
+
+.table-toolbar__count {
+    margin: 0;
+    font-size: var(--text-sm);
+    font-weight: 600;
+    color: var(--color-slate);
+    // Stops the counter jittering as the digits change while you type
+    font-variant-numeric: tabular-nums;
+}
+
+.table-search {
+    position: relative;
+    display: flex;
+    align-items: center;
+    flex: 1 1 15rem;
+    max-width: 22rem;
+    min-width: 0;
+}
+
+.table-search__icon {
+    position: absolute;
+    left: 10px;
+    width: 15px;
+    height: 15px;
+    color: var(--color-steel-blue);
+    pointer-events: none;
+}
+
+.table-search__input {
+    width: 100%;
+    height: 38px;
+    box-sizing: border-box;
+    padding: 0 2.25rem 0 2rem;
+    font-family: 'Funnel Display', sans-serif;
+    font-size: var(--text-base);
+    font-weight: 600;
+    color: var(--color-navy);
+    background-color: var(--color-white);
+    border: 1.5px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    appearance: none;
+
+    &::placeholder {
+        color: var(--color-steel-blue);
+        font-weight: 500;
+    }
+
+    &:hover {
+        border-color: var(--color-light-blue);
+    }
+
+    &:focus {
+        outline: none;
+        border-color: var(--color-navy-mid);
+        box-shadow: 0 0 0 3px rgba(45, 74, 128, 0.18);
+    }
+
+    // The clear button below replaces the browser's own, which can't be styled
+    &::-webkit-search-cancel-button,
+    &::-webkit-search-decoration {
+        appearance: none;
+        display: none;
+    }
+}
+
+.table-search__clear {
+    position: absolute;
+    right: 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: none;
+    color: var(--color-slate);
+    cursor: pointer;
+
+    &:hover {
+        background-color: var(--color-bg-light);
+        color: var(--color-navy);
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--color-navy-mid);
+        outline-offset: 1px;
+    }
+}
+
+// Sortable column headers. The button takes the header cell's own type so the
+// heading looks the same whether or not the column can be sorted.
+.table-container th .th-sort {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    max-width: 100%;
+    margin: 0;
+    padding: 0;
+    background: none;
+    border: none;
+    border-radius: 2px;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    text-align: inherit;
+    text-transform: inherit;
+    cursor: pointer;
+
+    &:hover .th-sort__label {
+        text-decoration: underline;
+    }
+
+    &:focus-visible {
+        outline: 2px solid currentColor;
+        outline-offset: 3px;
+    }
+}
+
+.th-sort__label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.th-sort__icon {
+    display: inline-flex;
+    flex: none;
+    // Dimmed until the column is the one being sorted, so the active column reads
+    // as the active one at a glance
+    opacity: 0.5;
+
+    svg {
+        width: 14px;
+        height: 14px;
+    }
+}
+
+.th-sort.is-active .th-sort__icon {
+    opacity: 1;
+}
+
+table.is-loading tbody {
+    opacity: 0.55;
+    transition: opacity 150ms ease;
+}
+
+// Holds open the space above and below the rendered slice of rows, so the
+// scrollbar matches the whole list rather than what is rendered
+// A spacer stands in for every row above or below the window, so its height has
+// to be exactly the one the virtualiser set inline -- anything added here is
+// height nothing accounted for, and it pushes the last rows out of reach. On
+// narrow screens Admin.scss turns each tr into a padded, bordered card and gives
+// each td a data-label line, all from selectors nested a class deeper than
+// anything this file can write, hence !important: a spacer is a measurement, and
+// no ancestor rule may add to it.
+.table-container tr.table-spacer,
+.table-container tr.table-spacer td {
+    padding: 0 !important;
+    margin: 0 !important;
+    border: none !important;
+    background: none !important;
+    font-size: 0 !important;
+    line-height: 0 !important;
+}
+
+.table-container tr.table-spacer td::before {
+    content: none !important;
+}
+
+.table-message__action {
+    padding: 0;
+    background: none;
+    border: none;
+    font: inherit;
+    color: var(--color-navy-mid);
+    text-decoration: underline;
+    cursor: pointer;
+
+    &:focus-visible {
+        outline: 2px solid var(--color-navy-mid);
+        outline-offset: 2px;
+    }
+}
+
+.table-sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+}
+
+// Once rows stack into cards the header is hidden, so there is nothing to stick
+// and a nested scroll box would only trap the page's own scrolling.
+// Phones stack rows into cards and hide the header, so there is nothing left to
+// stick -- but the box still has to scroll, or the window that keeps the DOM
+// small has nothing to measure and the whole list renders. It just gets taller.
+@media (max-width: 1200px) {
+    .table-container .table-scroll {
+        max-height: 80vh;
+    }
+}
+
+
+// A standing note above a table -- not an error from an action, so it is a
+// quiet band rather than the plain red sentence this replaces.
+.admin-note {
+    display: flex;
+    gap: var(--space-2);
+    box-sizing: border-box;
+    width: 100%;
+    margin: 0 0 var(--space-4);
+    padding: var(--space-3) 30px;
+    font-family: 'Funnel Display', sans-serif;
+    font-size: var(--text-base);
+    font-weight: 600;
+    line-height: 1.4;
+    color: var(--color-table-text);
+    background-color: var(--color-bg-light);
+    border-left: var(--border-accent);
+
+    &::before {
+        content: '!';
+        flex: none;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 18px;
+        height: 18px;
+        margin-top: 1px;
+        border-radius: 50%;
+        background-color: var(--color-red);
+        color: var(--color-white);
+        font-size: var(--text-sm);
+        font-weight: 700;
+        line-height: 1;
     }
 }

@@ -177,3 +177,77 @@
   color: var(--color-steel-blue);
   margin: 0;
 }
+
+.footer-compact {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+  min-height: 100px;
+  padding: 24px 40px 16px;
+
+  @media (max-width: 600px) {
+    flex-direction: column;
+    gap: 10px;
+    padding: 22px 16px 18px;
+  }
+}
+
+.footer-compact-title {
+  margin: 0;
+  font-family: "Familjen Grotesk", sans-serif;
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--color-white);
+}
+
+.footer-compact-line {
+  margin: 0;
+  font-family: "Geist", "Familjen Grotesk", sans-serif;
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--color-table-text);
+
+  &:first-of-type {
+    margin-top: 4px;
+  }
+}
+
+.footer-compact-site {
+  margin-top: 20px;
+  font-family: "Familjen Grotesk", sans-serif;
+  font-size: 12px;
+  color: var(--color-table-text);
+  text-decoration: none;
+
+  &:hover {
+    color: var(--color-white);
+  }
+
+  @media (max-width: 600px) {
+    margin-top: 0;
+  }
+}
+
+// The footer's link column packs three separate destinations 27px apart (23px
+// tall, 4px between). That is half the ~44px a fingertip needs, and unlike the
+// table icons the gap is too small to widen the hit areas invisibly -- doing so
+// would make neighbours overlap, so a tap meant for one link would land on
+// another. These need real space, which costs the footer about 50px of height
+// on a phone. Nothing above the footer moves.
+@media (pointer: coarse) {
+  .footer-nav-link {
+    display: block;
+    padding: 11px 0;
+  }
+
+  // The address, email and phone links are 19px tall, and in a contact column
+  // the email and phone sit directly above one another -- so these cannot be
+  // widened invisibly either. The visually-hidden span inside the address link
+  // is positioned absolutely, so making the link a flex container ignores it.
+  .footer-link {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}

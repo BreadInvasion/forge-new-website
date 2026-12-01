@@ -26,8 +26,8 @@ const Pattern = styled.div`
     inset: 0;
     background-image: url("${bgPattern}");
     background-repeat: repeat;
-    background-size: 122px 140px;
-    opacity: 0.1;
+    background-size: 181.73px 209.63px;
+    opacity: 0.06;
     pointer-events: none;
 `;
 

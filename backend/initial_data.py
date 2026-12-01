@@ -44,25 +44,25 @@ async def main() -> None:
         else:
             print("Superuser role already exists in database")
 
-        user_role = await session.scalar(select(Role).where(Role.name == "Default User"))
+        member_role = await session.scalar(select(Role).where(Role.name == "Member"))
         MACHINE_USAGE_MINIMUM = [Permissions.CAN_USE_MACHINES, Permissions.CAN_SEE_MACHINES, Permissions.CAN_SEE_RESOURCE_SLOTS, Permissions.CAN_SEE_RESOURCES, Permissions.CAN_SEE_SEMESTERS]
 
-        if not user_role:
-            user_role = Role(
-                name="Default User",
+        if not member_role:
+            member_role = Role(
+                name="Member",
                 permissions=MACHINE_USAGE_MINIMUM,
                 inverse_permissions=[],
                 display_role=True,
                 priority=0,
             )
 
-            session.add(user_role)
+            session.add(member_role)
             await session.commit()
-            await session.refresh(user_role)
+            await session.refresh(member_role)
 
-            print("User role was created")
+            print("Member role was created")
         else:
-            print("User role already exists in database")
+            print("Member role already exists in database")
 
         user = await session.scalar(select(User).where(User.RCSID == "haddlg"))
 
