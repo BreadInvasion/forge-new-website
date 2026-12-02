@@ -38,9 +38,10 @@ export const FailAMachineForm: React.FC = () => {
         }).catch(() => setInProgress({}));
     };
 
-    // The machines the backend would accept a failure for: in use, or cleared
-    // recently enough that the print they just ran can still be failed. Asking
-    // the backend keeps this list and its rule in one place.
+    // The machines the backend would accept a failure for: the ones running a
+    // print that has not already been failed. Asking the backend keeps this
+    // list and its rule in one place, and means a machine drops off the form
+    // as soon as auto-clear releases it.
     const [failableIds, setFailableIds] = useState<Set<string>>(new Set());
 
     const loadFailable = () => {
@@ -79,13 +80,11 @@ export const FailAMachineForm: React.FC = () => {
         const expected = scheduledPercent();
         if (expected !== null) return expected >= 100;
 
-        // No live usage to measure against. For a machine the backend will
-        // still accept a failure for, that means it has already been
-        // released, which only happens once its print finished long ago --
-        // the overnight job found in the morning, and the very case the
-        // percentage cannot be known for. So treat it as past its finish
-        // rather than demanding a number nobody can supply.
-        return failableIds.has(selectedMachineId);
+        // Only a machine still running a print can be failed, so anything on
+        // this form has a live usage to measure against. Reaching here means
+        // its start time or duration is missing, which says nothing about how
+        // far along the print got -- so do not claim it is past its finish.
+        return false;
     };
 
     const confirmLooksRight = (): boolean => {

@@ -137,6 +137,21 @@ export const OmniAPI = {
 
         return response.data;
     },
+    clearFinished: async () => {
+        const response = await api.request({
+            url: `/clear-finished`,
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${localStorage.getItem("authToken")}`,
+            },
+        });
+        if (response.status != 200) throw response.data;
+
+        // The names of the machines that were released, so the caller can say
+        // what happened rather than just that something did.
+        return response.data as string[];
+    },
     exec: async (action: string, data?: Record<string, any>) => {
         const response = await api.request({
             url: `/exec/${action}`,
