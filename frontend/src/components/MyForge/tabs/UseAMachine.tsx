@@ -396,12 +396,13 @@ export const DynamicMachineForm: React.FC = () => {
                         >
                             Is this a reprint?
                         </label>
-                        {/* What this machine actually offers, said before the
-                            box is ticked rather than after the charge lands. */}
+                        {/* What this kind of machine actually offers, said
+                            before the box is ticked rather than after the
+                            charge lands. */}
                         <div className='reprint-note'>
                             {schema.free_reprint_limit != null
-                                ? `A failed print on this machine earns one free reprint of up to ${Number(schema.free_reprint_limit)}${schema.free_reprint_units ?? ''}, on Forge material. Personal material isn't covered.`
-                                : "This machine doesn't offer a free reprint, so a reprint here is charged like any other print."}
+                                ? `A failed print on a ${schema.type_name} earns one free reprint of up to ${Number(schema.free_reprint_limit)}${schema.free_reprint_units ?? ''}, on Forge material. Personal material isn't covered.`
+                                : "This kind of machine doesn't offer a free reprint, so a reprint here is charged like any other print."}
                         </div>
                     </div>
                 }

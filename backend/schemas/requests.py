@@ -207,20 +207,21 @@ class MachineTypeEditRequest(BaseRequest):
     name: str
     resource_slot_ids: list[UUID4]
     cost_per_hour: Decimal = Field(max_digits=10, decimal_places=5)
+    # How much material a free reprint on this kind of machine may use, in
+    # the units of its own material. Left out, or null, means this kind of
+    # machine offers no free reprint, which is what the box being unticked
+    # sends.
+    # Annotated inside the Optional, not beside it: max_digits cannot be
+    # applied to a union, only to the Decimal itself.
+    free_reprint_limit: Optional[
+        Annotated[Decimal, Field(gt=0, max_digits=15, decimal_places=5)]
+    ] = None
 
 
 class MachineCreateRequest(BaseRequest):
     name: str
     group_id: Optional[UUID4]
     type_id: UUID4
-    # How much material a free reprint on this machine may use, in the units
-    # of the machine's own material. Left out, or null, means the machine
-    # offers no free reprint, which is what the box being unticked sends.
-    # Annotated inside the Optional, not beside it: max_digits cannot be
-    # applied to a union, only to the Decimal itself.
-    free_reprint_limit: Optional[
-        Annotated[Decimal, Field(gt=0, max_digits=15, decimal_places=5)]
-    ] = None
 
 
 class MachineEditRequest(BaseRequest):
@@ -229,11 +230,6 @@ class MachineEditRequest(BaseRequest):
     group_id: Optional[UUID4]
     maintenance_mode: bool
     disabled: bool
-    # Annotated inside the Optional, not beside it: max_digits cannot be
-    # applied to a union, only to the Decimal itself.
-    free_reprint_limit: Optional[
-        Annotated[Decimal, Field(gt=0, max_digits=15, decimal_places=5)]
-    ] = None
 
 
 class MachineDeleteRequest(BaseRequest):
@@ -254,6 +250,15 @@ class MachineTypeCreateRequest(BaseRequest):
     name: str
     resource_slot_ids: list[UUID4]
     cost_per_hour: Decimal = Field(max_digits=10, decimal_places=5)
+    # How much material a free reprint on this kind of machine may use, in
+    # the units of its own material. Left out, or null, means this kind of
+    # machine offers no free reprint, which is what the box being unticked
+    # sends.
+    # Annotated inside the Optional, not beside it: max_digits cannot be
+    # applied to a union, only to the Decimal itself.
+    free_reprint_limit: Optional[
+        Annotated[Decimal, Field(gt=0, max_digits=15, decimal_places=5)]
+    ] = None
 
 
 class GetChargeSheetsRequest(BaseRequest):

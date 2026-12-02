@@ -62,8 +62,8 @@ async def get_usage_schema(
             detail="Machine with provided ID not found",
         )
 
-    # One unit, or none. A machine whose materials disagree about their unit
-    # gets a bare number rather than a wrong unit beside it.
+    # One unit, or none. A type whose materials disagree about their unit gets
+    # a bare number rather than a wrong unit beside it.
     units = {
         resource.units.strip()
         for slot in machine.type.resource_slots
@@ -73,6 +73,7 @@ async def get_usage_schema(
     return MachineUsageSchema(
         group_name=machine.group.name if machine.group else None,
         type_name=machine.type.name,
+        free_reprint_limit=machine.type.free_reprint_limit,
         free_reprint_units=units.pop() if len(units) == 1 else "",
         resource_slots=[
             ResourceSlotSchema.model_validate(

@@ -39,6 +39,27 @@ const aemenu = (props: aemenuprops): [ReactNode, (state: boolean, mach: MachineT
 
     const [resourceSlotIDS, setResourceSlotIDS] = useState<string[]>([]);
     const [cost, setCost] = useState<number>(0.0);
+
+    // Kept as a string rather than a number so the field can be empty while
+    // it is being typed in, instead of snapping to 0.
+    const [offersFreeReprint, setOffersFreeReprint] = useState<boolean>(false);
+    const [freeReprintLimit, setFreeReprintLimit] = useState<string>("");
+
+    // The unit the limit will be read in, taken from the materials of the
+    // slots currently ticked rather than from the saved type, so it is right
+    // while a new type is still being filled in. Blank when no slot is
+    // picked yet, or when the picked ones disagree, which leaves the limit a
+    // bare number rather than a wrong unit.
+    const freeReprintUnits = React.useMemo(() => {
+        const units = new Set(
+            resourceSlots
+                .filter(slot => resourceSlotIDS.includes(slot.id))
+                .flatMap(slot => slot.resource_units ?? [])
+                .map(unit => unit.trim())
+                .filter(unit => unit !== "")
+        );
+        return units.size === 1 ? [...units][0] : "";
+    }, [resourceSlots, resourceSlotIDS]);
     const handleCheckboxChange = (value: string) => {
         setResourceSlotIDS(prev =>
             prev.includes(value)
@@ -57,13 +78,32 @@ const aemenu = (props: aemenuprops): [ReactNode, (state: boolean, mach: MachineT
             setName(mach.name);
             setResourceSlotIDS(mach.resource_slot_ids);
             setCost(mach.cost_per_hour);
+            setOffersFreeReprint(mach.free_reprint_limit != null);
+            setFreeReprintLimit(mach.free_reprint_limit != null ? String(Number(mach.free_reprint_limit)) : "");
         } else {
             setName("");
             setResourceSlotIDS([]);
             setCost(0);
+            setOffersFreeReprint(false);
+            setFreeReprintLimit("");
         }
         if (isDialogOpen != state) setIsDialogOpen(state);
     };
+
+    /**
+     * The limit to send, or an error to show instead. A type that offers a
+     * free reprint has to say how much it covers: saving the tick on its own
+     * would record a type that offers a reprint of no size at all.
+     */
+    function freeReprintLimitToSend(): { limit: number | null } | { error: string } {
+        if (!offersFreeReprint) return { limit: null };
+
+        const limit = Number(freeReprintLimit);
+        if (freeReprintLimit.trim() === "" || !Number.isFinite(limit) || limit <= 0) {
+            return { error: "Enter how much material a free reprint covers, as a number greater than 0." };
+        }
+        return { limit };
+    }
 
     function create() {
         if (!canCreate) {
@@ -75,12 +115,19 @@ const aemenu = (props: aemenuprops): [ReactNode, (state: boolean, mach: MachineT
             return;
         }
 
+        const freeReprint = freeReprintLimitToSend();
+        if ("error" in freeReprint) {
+            alert(freeReprint.error);
+            return;
+        }
+
         OmniAPI.create("machinetypes", {
             name,
             resource_slot_ids: resourceSlots
                 .filter(r => resourceSlotIDS.includes(r.id))
                 .map(r => r.id),
             cost_per_hour: cost.toString(),
+            free_reprint_limit: freeReprint.limit,
         }).then(() => {
             refresh();
             setOpenExtra(false, null);
@@ -98,12 +145,19 @@ const aemenu = (props: aemenuprops): [ReactNode, (state: boolean, mach: MachineT
             return;
         }
 
+        const freeReprint = freeReprintLimitToSend();
+        if ("error" in freeReprint) {
+            alert(freeReprint.error);
+            return;
+        }
+
         OmniAPI.edit("machinetypes", machineType.id, {
             name,
             resource_slot_ids: resourceSlots
                 .filter(r => resourceSlotIDS.includes(r.id))
                 .map(r => r.id),
             cost_per_hour: cost.toString(),
+            free_reprint_limit: freeReprint.limit,
         }).then(() => {
             refresh();
             setOpenExtra(false, null);
@@ -148,10 +202,38 @@ const aemenu = (props: aemenuprops): [ReactNode, (state: boolean, mach: MachineT
 
                                 <label className="Label" htmlFor="cost">Cost</label>
                                 <input className="Input" placeholder={cost + ""} id="cost" type="number" value={cost} min={0} pattern="[0-9]*" onChange={e => setCost(Math.max(0, e.target.valueAsNumber))} />
+
+                                <div className="checkbox-labels">
+                                    <label className="Label" htmlFor="freeReprint">Offers a Free Reprint</label>
+                                    <input
+                                        className="Checkbox"
+                                        type="checkbox"
+                                        id="freeReprint"
+                                        checked={offersFreeReprint}
+                                        onChange={(e) => setOffersFreeReprint(e.target.checked)}
+                                    />
+                                </div>
+
+                                {offersFreeReprint && <>
+                                    <label className="Label" htmlFor="freeReprintLimit">
+                                        {freeReprintUnits
+                                            ? `Free Reprint Limit (${freeReprintUnits})`
+                                            : "Free Reprint Limit (in this type's own units)"}
+                                    </label>
+                                    <input
+                                        className="Input"
+                                        id="freeReprintLimit"
+                                        type="number"
+                                        inputMode="decimal"
+                                        min="0"
+                                        step="any"
+                                        placeholder={freeReprintUnits ? `e.g. 100${freeReprintUnits}` : "Amount"}
+                                        value={freeReprintLimit}
+                                        onChange={(e) => setFreeReprintLimit(e.target.value)}
+                                    />
+                                </>}
                             </fieldset>
-                            <Dialog.Close asChild>
-                                <button className="Button SaveBtn" onClick={machineType == null ? create : edit}>Save</button>
-                            </Dialog.Close>
+                            <button className="Button SaveBtn" onClick={machineType == null ? create : edit}>Save</button>
                         </Dialog.Content>
                     </div>
                 </Dialog.Portal>

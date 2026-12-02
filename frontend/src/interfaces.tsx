@@ -60,11 +60,6 @@ export interface Machine {
     failed_at?: Date;
     maintenance_mode: boolean;
     disabled: boolean;
-    // How much material a free reprint on this machine may use, in the
-    // machine's own units. null means it offers no free reprint. Optional
-    // because several screens build a Machine from their own endpoint's
-    // narrower shape, which has no reason to carry it.
-    free_reprint_limit?: string | number | null;
 };
 
 export const emptyMachine: Machine = {
@@ -80,7 +75,6 @@ export const emptyMachine: Machine = {
     failed_at: undefined,
     maintenance_mode: false,
     disabled: false,
-    free_reprint_limit: null,
 };
 
 export interface MachineType {
@@ -91,8 +85,11 @@ export interface MachineType {
     cost_per_hour: number;
     resource_slot_ids: string[];
     resource_types: string[];
-    // Units of the materials this type takes, so a free reprint limit set on
-    // one of its machines can be labelled with the unit it is read in.
+    // How much material a free reprint on this kind of machine may use, in
+    // the type's own units. null means it offers no free reprint.
+    free_reprint_limit?: string | number | null;
+    // Units of the materials this type takes, so its free reprint limit can
+    // be labelled with the unit it is read in.
     resource_units: string[];
 };
 
@@ -165,6 +162,9 @@ export interface ResourceSlot {
     db_name: string; // this NEEDS to be changed
     display_name: string;
     valid_resource_ids: string[];
+    // Units of the materials this slot accepts, so a type form can label its
+    // free reprint limit from the slots being picked.
+    resource_units?: string[];
     allow_own_material: boolean;
     allow_empty: boolean;
 };

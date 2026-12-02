@@ -119,6 +119,9 @@ async def get_resource_slot(
         audit_logs=[AuditLogModel.model_validate(log) for log in audit_logs],
         valid_resource_ids=[resource.id for resource in resource_slot.valid_resources],
         resource_names={resource.name for resource in resource_slot.valid_resources},
+        resource_units={
+            resource.units.strip() for resource in resource_slot.valid_resources
+        },
         **resource_slot.__dict__,
     )
 
@@ -168,6 +171,9 @@ async def get_all_resource_slots(
             ],
             resource_names={
                 resource.name for resource in resource_slot.valid_resources
+            },
+            resource_units={
+                resource.units.strip() for resource in resource_slot.valid_resources
             },
             **resource_slot.__dict__,
         )

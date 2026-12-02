@@ -7,8 +7,9 @@ clean them up, because the revisions that owned them no longer exist in this
 repository.
 
 machine_types.allows_free_reprints belonged to that attempt, which gated free
-reprints on the machine type. Free reprints are now a per-machine limit, so no
-model declares this column and nothing reads it. It is dropped.
+reprints on a yes-or-no flag per machine type. What a type offers is now the
+amount in free_reprint_limit, added in b2d5f8e1c307, so no model declares this
+column and nothing reads it. It is dropped.
 
 resources.brand and resources.color are the stranger case. Dropping them is
 master's own revision 68f7daeebd7b, which such a database never ran -- but the

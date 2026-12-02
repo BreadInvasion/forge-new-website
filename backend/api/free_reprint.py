@@ -1,12 +1,19 @@
 """The free reprint rule.
 
-A machine can be set up to offer a free reprint: whoever creates it ticks the
-box and gives the limit, in whatever unit that machine's material is measured
-in. A machine with no limit set offers nothing.
+A kind of machine can be set up to offer a free reprint: whoever creates the
+machine type ticks the box and gives the limit, in whatever unit that type's
+material is measured in. A type with no limit set offers nothing, and every
+machine of that type offers nothing.
+
+The limit sits on the type rather than on each machine because that is where
+eligibility is already decided -- see unclaimed_failures below. A member whose
+print failed on one Prusa may claim it on another, so the two had better cover
+the same amount.
 
 A reprint is free when all of these hold:
 
-  * the machine offers a free reprint, and the reprint is within its limit;
+  * the kind of machine offers a free reprint, and the reprint is within its
+    limit;
   * the reprint is on Forge material -- bring your own and there is nothing to
     waive, because the Forge was not charging for the material anyway;
   * the member has a print of theirs that failed on that kind of machine, was
@@ -60,7 +67,7 @@ def forge_material(
 
     The unit comes from the resources themselves and is only for wording the
     reason. It is empty when the Forge quantities disagree about their unit,
-    which a machine offering a single free reprint limit is not expected to do.
+    which a type offering a single free reprint limit is not expected to do.
     """
     total = Decimal(0)
     units: set[str] = set()
@@ -81,12 +88,12 @@ def amount(value: Decimal, unit: str) -> str:
 def unclaimed_failures(user_id: UUID, machine: Machine):
     """The member's failed prints that can still earn a free reprint.
 
-    Scoped to the machine's own type rather than the one machine. A member
-    whose print failed on one Prusa may well run it again on another, because
-    the first is busy or has been taken out of service, and that should not
-    cost them the reprint. Going wider than the type would let a failure on
-    one kind of machine be made good in another's material, which is a
-    different thing entirely.
+    Scoped to the machine's own type rather than the one machine, which is the
+    same scope the limit itself is set at. A member whose print failed on one
+    Prusa may well run it again on another, because the first is busy or has
+    been taken out of service, and that should not cost them the reprint.
+    Going wider than the type would let a failure on one kind of machine be
+    made good in another's material, which is a different thing entirely.
 
     Failures that were themselves granted free are excluded. They were never
     paid for, so making one good again would turn a single paid print into an
@@ -128,9 +135,9 @@ async def claim_free_reprint(
     (None, reason) when it is charged. The reason names the actual numbers, so
     the form can explain the charge instead of applying it silently.
     """
-    limit = machine.free_reprint_limit
+    limit = machine.type.free_reprint_limit
     if limit is None:
-        return None, CHARGED + "this machine doesn't offer a free reprint."
+        return None, CHARGED + "this kind of machine doesn't offer a free reprint."
 
     used, unit = forge_material(quantities)
     if used <= 0:
@@ -141,7 +148,7 @@ async def claim_free_reprint(
 
     if used > limit:
         return None, (
-            CHARGED + f"a free reprint on this machine covers up to "
+            CHARGED + f"a free reprint on this kind of machine covers up to "
             f"{amount(limit, unit)}, and this print is {amount(used, unit)}."
         )
 
