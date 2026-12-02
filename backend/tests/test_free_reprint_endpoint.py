@@ -288,3 +288,60 @@ async def test_the_limit_can_be_edited_on_the_type(
     assert edited.status_code == codes.OK, edited.text
     schema = await client.get(f"/use/{machine_id}/schema", headers=default_user_headers)
     assert Decimal(str(schema.json()["free_reprint_limit"])) == Decimal("250")
+
+
+async def test_editing_a_type_must_state_the_limit(
+    client: AsyncClient, default_user_headers, forge_over_http, session: AsyncSession
+):
+    """Leaving the limit out of an edit is refused, not taken as "no reprint".
+
+    This endpoint replaces the type, so a request that omits a field would
+    have that field assigned whatever the request defaults to -- here, wiping
+    the free reprint for every machine of the type, from a request whose
+    author was only renaming it. Every other field on the request is already
+    required, so this one is too.
+    """
+    slot_id = forge_over_http["slot_id"]
+    machine_id = await make_machine(client, default_user_headers, forge_over_http, LIMIT)
+    machine = await session.scalar(select(Machine).where(Machine.id == machine_id))
+    assert machine is not None
+
+    edited = await client.post(
+        f"/machinetypes/{machine.type_id}",
+        headers=default_user_headers,
+        json={
+            "name": "Prusa MK4 (renamed)",
+            "resource_slot_ids": [slot_id],
+            "cost_per_hour": "0",
+        },
+    )
+
+    assert edited.status_code == codes.UNPROCESSABLE_ENTITY, edited.text
+    # Refused outright, so the rename did not land either.
+    schema = await client.get(f"/use/{machine_id}/schema", headers=default_user_headers)
+    assert Decimal(str(schema.json()["free_reprint_limit"])) == LIMIT
+
+
+async def test_editing_a_type_can_still_clear_the_limit(
+    client: AsyncClient, default_user_headers, forge_over_http, session: AsyncSession
+):
+    """Saying null explicitly is how the unticked box takes the reprint away."""
+    slot_id = forge_over_http["slot_id"]
+    machine_id = await make_machine(client, default_user_headers, forge_over_http, LIMIT)
+    machine = await session.scalar(select(Machine).where(Machine.id == machine_id))
+    assert machine is not None
+
+    edited = await client.post(
+        f"/machinetypes/{machine.type_id}",
+        headers=default_user_headers,
+        json={
+            "name": "Prusa MK4",
+            "resource_slot_ids": [slot_id],
+            "cost_per_hour": "0",
+            "free_reprint_limit": None,
+        },
+    )
+
+    assert edited.status_code == codes.OK, edited.text
+    schema = await client.get(f"/use/{machine_id}/schema", headers=default_user_headers)
+    assert schema.json()["free_reprint_limit"] is None

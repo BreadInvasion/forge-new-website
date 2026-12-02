@@ -1,7 +1,20 @@
 from typing import TYPE_CHECKING
 from .base import Base
 
-from sqlalchemy import ARRAY, ForeignKey, String, UUID as DB_UUID
+from sqlalchemy import ForeignKey, String, UUID as DB_UUID
+
+# Postgres' ARRAY, not SQLAlchemy's generic one. The generic type implements
+# no containment operators, so Role.permissions.contains([...]) raises
+# NotImplementedError rather than querying. The DDL is VARCHAR[] either way
+# and this app only ever runs on Postgres, so the dialect type costs nothing
+# and makes the column queryable.
+from sqlalchemy.dialects.postgresql import ARRAY
+
+# Postgres' ARRAY, not SQLAlchemy's generic one. The generic type implements
+# no containment operators, so Role.permissions.contains([...]) raises
+# NotImplementedError rather than querying. The DDL is VARCHAR[] either way
+# and this app only ever runs on Postgres, so the dialect type costs nothing
+# and makes the column queryable.
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from uuid import uuid4, UUID

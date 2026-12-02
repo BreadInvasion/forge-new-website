@@ -208,14 +208,22 @@ class MachineTypeEditRequest(BaseRequest):
     resource_slot_ids: list[UUID4]
     cost_per_hour: Decimal = Field(max_digits=10, decimal_places=5)
     # How much material a free reprint on this kind of machine may use, in
-    # the units of its own material. Left out, or null, means this kind of
-    # machine offers no free reprint, which is what the box being unticked
-    # sends.
+    # the units of its own material. Null means this kind of machine offers no
+    # free reprint, which is what the box being unticked sends.
+    #
+    # Required, unlike on the create request, and with no default: this
+    # endpoint replaces the type rather than patching it, so every field here
+    # is assigned whatever arrives. A default would make leaving this one out
+    # silently wipe the limit for every machine of the type, while leaving out
+    # any of the fields beside it is a 422. Stating it explicitly costs a
+    # client nothing -- it is already sending name, slots and cost -- and
+    # turns that one silent case into the same loud one.
+    #
     # Annotated inside the Optional, not beside it: max_digits cannot be
     # applied to a union, only to the Decimal itself.
     free_reprint_limit: Optional[
         Annotated[Decimal, Field(gt=0, max_digits=15, decimal_places=5)]
-    ] = None
+    ]
 
 
 class MachineCreateRequest(BaseRequest):
