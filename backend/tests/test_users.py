@@ -3,7 +3,7 @@ from pydantic import SecretStr
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..main import app
+from main import app
 from models import User
 from .conftest import default_user_object, default_user_password
 from core import security

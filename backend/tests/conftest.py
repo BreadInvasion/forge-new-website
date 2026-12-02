@@ -6,7 +6,7 @@ from pydantic import SecretStr
 import pytest
 import pytest_asyncio
 from httpx import AsyncClient
-from sqlalchemy import delete, select
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -50,16 +50,31 @@ async def test_db_setup_sessionmaker():
         await conn.run_sync(Base.metadata.drop_all)
         await conn.run_sync(Base.metadata.create_all)
 
+    # This fixture is session-scoped and so runs on its own event loop. Leave
+    # its connection in the pool and the first test picks it up on a different
+    # loop, which fails before the test body runs.
+    await async_engine.dispose()
+
 
 @pytest_asyncio.fixture(autouse=True)
 async def session(test_db_setup_sessionmaker) -> AsyncGenerator[AsyncSession, None]:
     async with async_session() as session:
         yield session
 
-        # delete all data from all tables after test
-        for name, table in Base.metadata.tables.items():
-            await session.execute(delete(table))
+        # Clear every table after each test. One TRUNCATE rather than a DELETE
+        # per table, because machines.active_usage_id and
+        # machine_usages.machine_id point at each other and no delete order
+        # satisfies both; TRUNCATE ... CASCADE takes them together.
+        tables = ", ".join(f'"{name}"' for name in Base.metadata.tables)
+        await session.execute(text(f"TRUNCATE {tables} CASCADE"))
         await session.commit()
+
+    # The engine is built at import and pools its connections, while each test
+    # runs in its own event loop. A pooled connection therefore outlives the
+    # loop it was opened on, and the next test fails with "attached to a
+    # different loop". Dropping the pool between tests costs a reconnect and
+    # makes the suite indifferent to how the loops are scoped.
+    await async_engine.dispose()
 
 
 @pytest_asyncio.fixture(scope="session")
@@ -88,7 +103,11 @@ async def default_user(test_db_setup_sessionmaker) -> User:
                 is_graduating=False,
                 checked_graduating=None,
                 is_rpi_staff=False,
-                active=False,
+                # User has no `active` column -- it was dropped from the model
+                # and the fixture kept passing it. is_email_verified is what
+                # actually gates using the Forge, and it has no default, so it
+                # has to be set here.
+                is_email_verified=True,
             )
             session.add(user)
             await session.commit()

@@ -23,7 +23,9 @@ class MachineUsage(Base):
         DB_UUID(as_uuid=True), primary_key=True, default=uuid4
     )
 
-    machine_id: Mapped[UUID] = mapped_column(ForeignKey("machines.id"))
+    machine_id: Mapped[UUID] = mapped_column(
+        ForeignKey("machines.id", name="machine_usages_machine_id_fkey")
+    )
     machine: Mapped["Machine"] = relationship(
         back_populates="active_usage", foreign_keys=[machine_id]
     )
