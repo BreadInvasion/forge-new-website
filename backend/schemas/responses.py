@@ -175,6 +175,9 @@ class MachineTypeInfo(BaseModel):
     resource_slot_names: set[str]
     resource_slot_ids: list[UUID4]
     cost_per_hour: Decimal
+    # Units of the materials this type of machine takes, so a free reprint
+    # limit entered against it can be labelled with the unit it is in.
+    resource_units: set[str] = set()
 
 
 class MachineTypeDetails(MachineTypeInfo):
@@ -209,6 +212,28 @@ class MachineUsageSchema(BaseResponse):
 
     maintenance_mode: bool
 
+    # What a free reprint on this machine covers, so the form can say so
+    # before the member ticks the box. None means the machine offers none.
+    free_reprint_limit: Optional[Decimal] = None
+    # The unit free_reprint_limit is in, taken from the machine's own
+    # resources. Empty when they disagree, which leaves the limit a bare
+    # number rather than a wrong unit.
+    free_reprint_units: str = ""
+
+
+class MachineUsageResult(BaseResponse):
+    """The outcome of logging a usage.
+
+    reprint_note is set when the member ticked the reprint box and the reprint
+    did not qualify for a free one, and says why it was charged. Not
+    qualifying is not an error, so the charge has to be explained here in the
+    success path.
+    """
+
+    cost: Decimal
+    free_reprint: bool = False
+    reprint_note: Optional[str] = None
+
 
 class UsageResponse(BaseResponse):
     semester: str | None
@@ -229,6 +254,9 @@ class MachineInfo(BaseModel):
     maintenance_mode: bool
     disabled: bool
     active_usage_id: UUID4 | None
+    # How much material a free reprint on this machine may use. None means it
+    # offers no free reprint.
+    free_reprint_limit: Optional[Decimal] = None
 
 
 class MachineDetails(MachineInfo):

@@ -140,6 +140,11 @@ async def get_machine_type(
             for slot in machine_type.resource_slots
             for resource in slot.valid_resources
         },
+        resource_units={
+            resource.units.strip()
+            for slot in machine_type.resource_slots
+            for resource in slot.valid_resources
+        },
         num_machines=num_machines,
         **machine_type.__dict__,
     )
@@ -206,6 +211,11 @@ async def get_all_machine_types(
             },
             resource_names={
                 resource.name
+                for slot in machine_type.resource_slots
+                for resource in slot.valid_resources
+            },
+            resource_units={
+                resource.units.strip()
                 for slot in machine_type.resource_slots
                 for resource in slot.valid_resources
             },

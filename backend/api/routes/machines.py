@@ -58,7 +58,12 @@ async def create_machine(
             detail="Could not find a machine group with the provided id",
         )
 
-    new_machine = Machine(name=request.name, type=machine_type, group=machine_group)
+    new_machine = Machine(
+        name=request.name,
+        type=machine_type,
+        group=machine_group,
+        free_reprint_limit=request.free_reprint_limit,
+    )
     session.add(new_machine)
     await session.commit()
     await session.refresh(new_machine)
@@ -112,8 +117,6 @@ async def get_machine(
         )
     ).all()
 
-    print("DEBUG: ", machine.active_usage)
-    
     return MachineDetails(
         audit_logs=[AuditLogModel.model_validate(log) for log in audit_logs],
         **machine.__dict__,
@@ -228,6 +231,14 @@ async def edit_machine(
             if machine.maintenance_mode != request.maintenance_mode
             else None
         ),
+        # Compared as Decimal so 100 and 100.00000 are not logged as a change,
+        # and str so clearing the limit is recorded as "None" rather than
+        # dropping out of the log the way an unchanged field does.
+        "free_reprint_limit": (
+            str(request.free_reprint_limit)
+            if machine.free_reprint_limit != request.free_reprint_limit
+            else None
+        ),
     }
 
     machine.name = request.name
@@ -235,6 +246,7 @@ async def edit_machine(
     machine.group = group
     machine.maintenance_mode = request.maintenance_mode
     machine.disabled = request.disabled
+    machine.free_reprint_limit = request.free_reprint_limit
 
     audit_log = AuditLog(
         type=LogType.MACHINE_EDITED,

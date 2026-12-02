@@ -1,0 +1,168 @@
+"""The free reprint rule.
+
+A machine can be set up to offer a free reprint: whoever creates it ticks the
+box and gives the limit, in whatever unit that machine's material is measured
+in. A machine with no limit set offers nothing.
+
+A reprint is free when all of these hold:
+
+  * the machine offers a free reprint, and the reprint is within its limit;
+  * the reprint is on Forge material -- bring your own and there is nothing to
+    waive, because the Forge was not charging for the material anyway;
+  * the member has a print of theirs that failed on that kind of machine, was
+    on Forge material, and has not already earned a free reprint.
+
+One free reprint per failed print. The reprint is linked to the failure it
+makes good, and that link is unique, so the same failure cannot be claimed
+twice.
+
+The member is not asked which failure they are claiming. Ticking the box is
+the whole of it and their most recent unclaimed failure is used, because the
+ordinary case is a print failing and being run again.
+
+Not qualifying is not an error. The usage is logged and charged like any other
+print, and the reason comes back with it, because whether a print counts is a
+judgement the member could not have made from the form.
+"""
+
+from decimal import Decimal
+from uuid import UUID
+
+from sqlalchemy import select
+from sqlalchemy.orm import selectinload
+
+from models.machine import Machine
+from models.machine_usage import MachineUsage
+from models.resource_usage_quantity import ResourceUsageQuantity
+
+# Prefixes the reason a reprint was charged, so the member reads the outcome
+# before the explanation.
+CHARGED = "Charged as a normal print: "
+
+# Said by the unique constraint on reprint_of_id, and only by it. The failure
+# is chosen from the unclaimed ones a moment earlier, so reaching this means
+# another submission took it in between.
+ALREADY_CLAIMED = (
+    "The failed print this would have claimed was just claimed by another "
+    "submission. Nothing was logged -- submit again and the next failure will "
+    "be used."
+)
+
+
+def forge_material(
+    quantities: list[ResourceUsageQuantity],
+) -> tuple[Decimal, str]:
+    """How much Forge material a print used, and the unit it is measured in.
+
+    Personal material is left out rather than counted as zero, so a print made
+    entirely of the member's own filament totals nothing here and fails the
+    rule on that alone.
+
+    The unit comes from the resources themselves and is only for wording the
+    reason. It is empty when the Forge quantities disagree about their unit,
+    which a machine offering a single free reprint limit is not expected to do.
+    """
+    total = Decimal(0)
+    units: set[str] = set()
+    for quantity in quantities:
+        if quantity.is_own_material or quantity.resource is None:
+            continue
+        total += quantity.amount
+        units.add(quantity.resource.units.strip())
+
+    return total, units.pop() if len(units) == 1 else ""
+
+
+def amount(value: Decimal, unit: str) -> str:
+    """A material amount for a message, with its unit when there is one."""
+    return f"{value:.1f}{unit}" if unit else f"{value:.1f}"
+
+
+def unclaimed_failures(user_id: UUID, machine: Machine):
+    """The member's failed prints that can still earn a free reprint.
+
+    Scoped to the machine's own type rather than the one machine. A member
+    whose print failed on one Prusa may well run it again on another, because
+    the first is busy or has been taken out of service, and that should not
+    cost them the reprint. Going wider than the type would let a failure on
+    one kind of machine be made good in another's material, which is a
+    different thing entirely.
+
+    Failures that were themselves granted free are excluded. They were never
+    paid for, so making one good again would turn a single paid print into an
+    endless run of free ones -- the member is allowed one free reprint, and a
+    free reprint that fails is where it stops.
+    """
+    claimed = select(MachineUsage.reprint_of_id).where(
+        MachineUsage.reprint_of_id.is_not(None)
+    )
+    return (
+        select(MachineUsage)
+        .join(Machine, Machine.id == MachineUsage.machine_id)
+        .where(MachineUsage.user_id == user_id)
+        .where(Machine.type_id == machine.type_id)
+        .where(MachineUsage.failed.is_(True))
+        .where(MachineUsage.reprint_of_id.is_(None))
+        .where(MachineUsage.id.not_in(claimed))
+        .options(
+            selectinload(MachineUsage.resources_used).selectinload(
+                ResourceUsageQuantity.resource
+            )
+        )
+        .order_by(
+            MachineUsage.failed_at.desc().nullslast(),
+            MachineUsage.time_started.desc(),
+        )
+    )
+
+
+async def claim_free_reprint(
+    session,
+    user_id: UUID,
+    machine: Machine,
+    quantities: list[ResourceUsageQuantity],
+) -> tuple[MachineUsage | None, str | None]:
+    """Decide whether this reprint is free, and against which failed print.
+
+    Returns (the failure being claimed, None) when the reprint is free, or
+    (None, reason) when it is charged. The reason names the actual numbers, so
+    the form can explain the charge instead of applying it silently.
+    """
+    limit = machine.free_reprint_limit
+    if limit is None:
+        return None, CHARGED + "this machine doesn't offer a free reprint."
+
+    used, unit = forge_material(quantities)
+    if used <= 0:
+        return None, (
+            CHARGED + "a free reprint covers Forge material, and this print is "
+            "on your own."
+        )
+
+    if used > limit:
+        return None, (
+            CHARGED + f"a free reprint on this machine covers up to "
+            f"{amount(limit, unit)}, and this print is {amount(used, unit)}."
+        )
+
+    candidates = (await session.scalars(unclaimed_failures(user_id, machine))).all()
+    if not candidates:
+        return None, (
+            CHARGED + "you have no failed print left to claim. Either nothing "
+            "of yours has failed on this kind of machine, or the failure has "
+            "already had its free reprint."
+        )
+
+    # Newest first, so the failure claimed is the one the member most likely
+    # means. A failure on their own material is skipped rather than refused
+    # outright: it cost the Forge nothing, so there is nothing to make good,
+    # and an older failure of theirs may still qualify.
+    for candidate in candidates:
+        failed_used, _ = forge_material(candidate.resources_used)
+        if failed_used > 0:
+            return candidate, None
+
+    return None, (
+        CHARGED + "the prints of yours that failed were on your own material, "
+        "which a free reprint doesn't cover."
+    )

@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 
 from models.audit_log import AuditLog
 from models.machine_usage import MachineUsage
-from schemas.responses import MachineUsageSchema, ResourceInfo, ResourceSlotSchema
+from schemas.responses import MachineUsageResult, MachineUsageSchema, ResourceInfo, ResourceSlotSchema
 
 from ..utils import has_permissions_any
 from models.machine import Machine
@@ -16,10 +16,12 @@ from models.state import State
 from schemas.requests import MachineUsageRequest
 
 from ..deps import DBSession, PermittedUserChecker
+from ..free_reprint import ALREADY_CLAIMED, claim_free_reprint
 from models.user import User
 from schemas.enums import LogType, Permissions
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload
 
 router = APIRouter()
@@ -60,9 +62,18 @@ async def get_usage_schema(
             detail="Machine with provided ID not found",
         )
 
+    # One unit, or none. A machine whose materials disagree about their unit
+    # gets a bare number rather than a wrong unit beside it.
+    units = {
+        resource.units.strip()
+        for slot in machine.type.resource_slots
+        for resource in slot.valid_resources
+    }
+
     return MachineUsageSchema(
         group_name=machine.group.name if machine.group else None,
         type_name=machine.type.name,
+        free_reprint_units=units.pop() if len(units) == 1 else "",
         resource_slots=[
             ResourceSlotSchema.model_validate(
                 {
@@ -88,7 +99,7 @@ async def use_a_machine(
     current_user: Annotated[
         User, Depends(PermittedUserChecker({Permissions.CAN_USE_MACHINES}))
     ],
-):
+) -> MachineUsageResult:
     """Log a machine usage for the provided machine ID."""
 
     machine = await session.scalar(
@@ -225,8 +236,14 @@ async def use_a_machine(
         if not usage_info.is_own_material:
             total_cost += usage_info.amount * resource_used.cost
 
+    reprint_of = None
+    reprint_note = None
     if request.is_reprint:
-        total_cost = 0
+        reprint_of, reprint_note = await claim_free_reprint(
+            session, current_user.id, machine, resource_usage_quantities
+        )
+        if reprint_of is not None:
+            total_cost = 0
 
     machine_usage = MachineUsage(
         machine=machine,
@@ -235,13 +252,27 @@ async def use_a_machine(
         duration_seconds=request.duration_seconds,
         cost=total_cost,
         is_reprint=request.is_reprint,
+        reprint_of=reprint_of,
         resources_used=resource_usage_quantities,
     )
     machine.active_usage = machine_usage
 
     session.add(machine_usage)
     session.add(machine)
-    await session.commit()
+    try:
+        await session.commit()
+    except IntegrityError:
+        await session.rollback()
+        if reprint_of is None:
+            raise
+        # The unique constraint on reprint_of_id caught a free reprint granted
+        # against a failure another submission claimed between the pick and
+        # this commit. Nothing was written, and submitting again takes the
+        # next failure.
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=ALREADY_CLAIMED,
+        )
     await session.refresh(machine_usage)
     
     audit_log = AuditLog(
@@ -254,3 +285,9 @@ async def use_a_machine(
     )
     session.add(audit_log)
     await session.commit()
+
+    return MachineUsageResult(
+        cost=total_cost,
+        free_reprint=reprint_of is not None,
+        reprint_note=reprint_note,
+    )

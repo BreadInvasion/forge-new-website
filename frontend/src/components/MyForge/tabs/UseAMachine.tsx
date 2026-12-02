@@ -189,11 +189,22 @@ export const DynamicMachineForm: React.FC = () => {
         try {
             const response = await OmniAPI.use(selectedMachineId, usageData);
             console.log("Usage Response:", response);
-            if (response == null) {
+
+            // The usage was logged. What comes back says what it cost and,
+            // when a reprint didn't qualify for a free one, why it was
+            // charged -- which is not an error, so it arrives here rather
+            // than as a failure.
+            if (response?.free_reprint) {
+                updateStatus("Usage submitted. This reprint is free.", "success");
+                window.setTimeout(() => navigate('../../status'), 2000);
+            } else if (response?.reprint_note) {
+                updateStatus(response.reprint_note, "warning");
+                // Longer than a plain success on purpose: there is something
+                // to read here before the page moves on.
+                window.setTimeout(() => navigate('../../status'), 6000);
+            } else {
                 updateStatus("Usage submitted successfully.", "success");
                 window.setTimeout(() => navigate('../../status'), 1000);
-            } else {
-                throw new Error("An error occurred. Please try again.");
             }
 
         } catch (error: any) {
@@ -385,6 +396,13 @@ export const DynamicMachineForm: React.FC = () => {
                         >
                             Is this a reprint?
                         </label>
+                        {/* What this machine actually offers, said before the
+                            box is ticked rather than after the charge lands. */}
+                        <div className='reprint-note'>
+                            {schema.free_reprint_limit != null
+                                ? `A failed print on this machine earns one free reprint of up to ${Number(schema.free_reprint_limit)}${schema.free_reprint_units ?? ''}, on Forge material. Personal material isn't covered.`
+                                : "This machine doesn't offer a free reprint, so a reprint here is charged like any other print."}
+                        </div>
                     </div>
                 }
 

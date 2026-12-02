@@ -36,6 +36,24 @@ const AEMenu: React.FC<aemenuprops> = ({ isDialogOpen, setIsDialogOpen, machine,
     const [disabled, setDisabled] = useState<boolean>(false);
     const [maintenanceMode, setMaintenanceMode] = useState<boolean>(false);
 
+    // Kept as a string rather than a number so the field can be empty while
+    // it is being typed in, instead of snapping to 0.
+    const [offersFreeReprint, setOffersFreeReprint] = useState<boolean>(false);
+    const [freeReprintLimit, setFreeReprintLimit] = useState<string>("");
+
+    // The unit the limit will be read in, taken from the selected machine
+    // type's own materials. Blank when the type has none yet, or when its
+    // materials disagree, which leaves the limit a bare number rather than a
+    // wrong unit.
+    const freeReprintUnits = React.useMemo(() => {
+        const units = new Set(
+            (machineTypes.find((type) => type.id === selectedMachineTypeId)?.resource_units ?? [])
+                .map((unit) => unit.trim())
+                .filter((unit) => unit !== "")
+        );
+        return units.size === 1 ? [...units][0] : "";
+    }, [machineTypes, selectedMachineTypeId]);
+
     useEffect(() => {
         if (machine) {
             setName(machine.name);
@@ -43,21 +61,45 @@ const AEMenu: React.FC<aemenuprops> = ({ isDialogOpen, setIsDialogOpen, machine,
             setSelectedMachineTypeId(machine.type_id);
             setDisabled(machine.disabled);
             setMaintenanceMode(machine.maintenance_mode);
+            setOffersFreeReprint(machine.free_reprint_limit != null);
+            setFreeReprintLimit(machine.free_reprint_limit != null ? String(Number(machine.free_reprint_limit)) : "");
         } else {
             setName("");
             setSelectedMachineGroupId("_");
             setSelectedMachineTypeId("_");
             setDisabled(false);
             setMaintenanceMode(false);
+            setOffersFreeReprint(false);
+            setFreeReprintLimit("");
         }
     }, [machine]);
+
+    /**
+     * The limit to send, or an error to show instead. A machine that offers a
+     * free reprint has to say how much it covers: saving the tick on its own
+     * would record a machine that offers a reprint of no size at all.
+     */
+    function freeReprintLimitToSend(): { limit: number | null } | { error: string } {
+        if (!offersFreeReprint) return { limit: null };
+
+        const limit = Number(freeReprintLimit);
+        if (freeReprintLimit.trim() === "" || !Number.isFinite(limit) || limit <= 0) {
+            return { error: "Enter how much material a free reprint covers, as a number greater than 0." };
+        }
+        return { limit };
+    }
 
     function create() {
         if (name == "" || selectedMachineGroupId == "_" || selectedMachineTypeId == "_") {
             alert("All fields must be populated!");
             return;
         }
-        OmniAPI.create("machines", {name: name, group_id: selectedMachineGroupId, type_id: selectedMachineTypeId,}).then( () => {
+        const freeReprint = freeReprintLimitToSend();
+        if ("error" in freeReprint) {
+            alert(freeReprint.error);
+            return;
+        }
+        OmniAPI.create("machines", {name: name, group_id: selectedMachineGroupId, type_id: selectedMachineTypeId, free_reprint_limit: freeReprint.limit,}).then( () => {
             refresh();
             setIsDialogOpen(false);
         });
@@ -68,7 +110,12 @@ const AEMenu: React.FC<aemenuprops> = ({ isDialogOpen, setIsDialogOpen, machine,
             alert("Invalid machine state");
             return;
         }
-        OmniAPI.edit("machines", machine.id, {name: name, group_id: selectedMachineGroupId, type_id: selectedMachineTypeId, maintenance_mode: maintenanceMode, disabled: disabled,}).then( () => {
+        const freeReprint = freeReprintLimitToSend();
+        if ("error" in freeReprint) {
+            alert(freeReprint.error);
+            return;
+        }
+        OmniAPI.edit("machines", machine.id, {name: name, group_id: selectedMachineGroupId, type_id: selectedMachineTypeId, maintenance_mode: maintenanceMode, disabled: disabled, free_reprint_limit: freeReprint.limit,}).then( () => {
             refresh();
             setIsDialogOpen(false);
         });
@@ -135,6 +182,36 @@ const AEMenu: React.FC<aemenuprops> = ({ isDialogOpen, setIsDialogOpen, machine,
                                         <option className='styled-dropdown-option' key={machineType.id} value={machineType.id}>{machineType.name}</option>
                                     ))}
                                 </select>
+
+                                <div className="checkbox-labels">
+                                    <label className="Label" htmlFor="freeReprint">Offers a Free Reprint</label>
+                                    <input
+                                        className="Checkbox"
+                                        type="checkbox"
+                                        id="freeReprint"
+                                        checked={offersFreeReprint}
+                                        onChange={(e) => setOffersFreeReprint(e.target.checked)}
+                                    />
+                                </div>
+
+                                {offersFreeReprint && <>
+                                    <label className="Label" htmlFor="freeReprintLimit">
+                                        {freeReprintUnits
+                                            ? `Free Reprint Limit (${freeReprintUnits})`
+                                            : "Free Reprint Limit (in this machine's own units)"}
+                                    </label>
+                                    <input
+                                        className="Input"
+                                        id="freeReprintLimit"
+                                        type="number"
+                                        inputMode="decimal"
+                                        min="0"
+                                        step="any"
+                                        placeholder={freeReprintUnits ? `e.g. 100${freeReprintUnits}` : "Amount"}
+                                        value={freeReprintLimit}
+                                        onChange={(e) => setFreeReprintLimit(e.target.value)}
+                                    />
+                                </>}
 
                                 {machine != null ? <>
                                 <div className="checkbox-row">
