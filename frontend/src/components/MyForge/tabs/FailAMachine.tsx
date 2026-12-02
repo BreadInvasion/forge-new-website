@@ -285,6 +285,7 @@ export const FailAMachineForm: React.FC = () => {
     const [estimatedPercentCompleted, setEstimatedPercentCompleted] = useState<number | null>(0);
     const [printerErrorMessage, setPrinterErrorMessage] = useState<string>("");
     const [noticeableFaults, setNoticeableFaults] = useState<string[]>([]);
+    const [otherFaultDescription, setOtherFaultDescription] = useState<string>("");
     const [isSubmitting, setIsSubmitting] = useState(false);
 
     /**
@@ -368,8 +369,12 @@ export const FailAMachineForm: React.FC = () => {
      * Handle Checkbox Change
      */
     const handleCheckboxChange = (fault: string) => {
+        const isSelected = noticeableFaults.includes(fault);
+        if (fault === "Other" && isSelected) {
+            setOtherFaultDescription("");
+        }
         setNoticeableFaults((prevFaults) =>
-            prevFaults.includes(fault)
+            isSelected
                 ? prevFaults.filter((f) => f !== fault)
                 : [...prevFaults, fault]
         );
@@ -381,11 +386,20 @@ export const FailAMachineForm: React.FC = () => {
     const handleSubmit = async (event: FormEvent) => {
         event.preventDefault();
         if (!confirmLooksRight()) return;
+        if (noticeableFaults.includes("Other") && !otherFaultDescription.trim()) {
+            alert("Please describe the other noticeable fault.");
+            return;
+        }
         setIsSubmitting(true);
+        const submittedFaults = noticeableFaults.map((fault) =>
+            fault === "Other"
+                ? `Other: ${otherFaultDescription.trim()}`
+                : fault
+        );
         const data: Record<string, any> = {
             machine_id: selectedMachineId,
             error_message: printerErrorMessage,
-            noticeable_fault: noticeableFaults.join(", "),
+            noticeable_fault: submittedFaults.join(", "),
             percentage: estimatedPercentCompleted,  // null when unknown; email omits it
         };
         try {
@@ -420,6 +434,7 @@ export const FailAMachineForm: React.FC = () => {
         setEstimatedPercentCompleted(0);
         setPrinterErrorMessage("");
         setNoticeableFaults([]);
+        setOtherFaultDescription("");
     };
     
     const FAULTS = ["Layer Shift", "Filament Jam", "Lack of Bed Adhesion", "Other"];
@@ -510,6 +525,21 @@ export const FailAMachineForm: React.FC = () => {
                                     </CheckLabel>
                                 </CheckRow>
                             ))}
+                            {noticeableFaults.includes("Other") && (
+                                <FieldRow style={{ paddingLeft: 0, paddingRight: 0 }}>
+                                    <FieldLabel htmlFor="other-fault-description">
+                                        Describe Other Fault
+                                    </FieldLabel>
+                                    <FieldInput
+                                        id="other-fault-description"
+                                        type="text"
+                                        value={otherFaultDescription}
+                                        placeholder="What was wrong?"
+                                        onChange={(e) => setOtherFaultDescription(e.target.value)}
+                                        required
+                                    />
+                                </FieldRow>
+                            )}
                         </CheckboxArea>
 
                         <SectionDivider style={{ margin: '12px 0 16px' }} />
