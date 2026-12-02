@@ -226,9 +226,9 @@ async def test_a_matching_failure_is_free(forge: Forge):
 # --- the size has to match ----------------------------------------------
 
 
-@pytest.mark.parametrize("size", [50, 54, 46, 55, 45])
+@pytest.mark.parametrize("size", [50, 54, 46, 60, 40])
 async def test_a_reprint_within_tolerance_is_free(forge: Forge, size):
-    """50g covers 45g to 55g inclusive, both edges included."""
+    """50g covers 40g to 60g inclusive, both edges included."""
     failure = await forge.fail(forge.first, 50)
 
     claimed, _ = await forge.claim(forge.first, size)
@@ -237,7 +237,7 @@ async def test_a_reprint_within_tolerance_is_free(forge: Forge, size):
     assert claimed.id == failure.id
 
 
-@pytest.mark.parametrize("size", [56, 44, 20, 95])
+@pytest.mark.parametrize("size", [61, 39, 20, 95])
 async def test_a_reprint_outside_tolerance_is_charged(forge: Forge, size):
     await forge.fail(forge.first, 50)
 
@@ -245,19 +245,33 @@ async def test_a_reprint_outside_tolerance_is_charged(forge: Forge, size):
 
     assert claimed is None
     assert reason is not None  # a charge is always explained
-    assert "within 10%" in reason
+    assert "within 10.0g" in reason
     # The refusal names both numbers, so the member can see what went wrong
     # rather than only that something did.
     assert "50.0g" in reason
     assert f"{Decimal(size):.1f}g" in reason
 
 
-async def test_the_tolerance_is_measured_against_the_failure(forge: Forge):
-    """A 10g failure covers 9g to 11g, not 10g plus a tenth of the reprint."""
-    await forge.fail(forge.first, 10)
+@pytest.mark.parametrize("failed,reprint", [(10, 20), (50, 60), (90, 100)])
+async def test_the_band_is_the_same_width_whatever_the_print(
+    forge: Forge, failed, reprint
+):
+    """A flat tolerance, not a proportion: 10 either way at any size."""
+    await forge.fail(forge.first, failed)
 
-    assert (await forge.claim(forge.first, 11))[0] is not None
-    assert (await forge.claim(forge.first, 12))[0] is None
+    claimed, _ = await forge.claim(forge.first, reprint)
+
+    assert claimed is not None
+
+
+@pytest.mark.parametrize("failed,reprint", [(10, 21), (50, 61), (90, 101)])
+async def test_one_unit_past_the_band_is_charged(forge: Forge, failed, reprint):
+    await forge.fail(forge.first, failed)
+
+    claimed, reason = await forge.claim(forge.first, reprint)
+
+    assert claimed is None
+    assert reason is not None  # a charge is always explained
 
 
 async def test_the_matching_failure_is_preferred_over_the_newest(forge: Forge):
@@ -405,6 +419,6 @@ async def test_another_members_failure_is_not_claimable(
 # --- the figure the form is told is the figure applied ------------------
 
 
-def test_the_tolerance_is_ten_percent():
+def test_the_tolerance_is_ten_units():
     """The usage form shows this number, so a change here is member-visible."""
-    assert TOLERANCE == Decimal("0.10")
+    assert TOLERANCE == Decimal("10")

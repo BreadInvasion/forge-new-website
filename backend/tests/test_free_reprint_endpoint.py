@@ -1,0 +1,290 @@
+"""The free reprint rule as a member actually meets it, over HTTP.
+
+test_free_reprint.py calls the rule directly. This file goes through the
+endpoints instead, so it covers the wiring the rule depends on and nothing
+else proves: that a limit set on a machine type survives the create request,
+that the usage form is told what the type offers, that a free reprint comes
+back costing nothing, and that a charged one comes back with its reason.
+"""
+
+from decimal import Decimal
+
+import pytest
+import pytest_asyncio
+from httpx import AsyncClient, codes
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from api.routes import volunteer_actions
+from models import User
+from models.machine import Machine
+from models.machine_group import MachineGroup
+from models.resource import Resource
+from models.resource_slot import ResourceSlot
+from models.semester import Semester
+from models.state import State
+from schemas.enums import SemesterType
+
+LIMIT = Decimal("100")
+
+
+@pytest.fixture(autouse=True)
+def no_failure_email(monkeypatch):
+    """Keep the failure email off the wire.
+
+    POST /fail notifies the member through Azure Communication Services, and
+    the dev settings carry a working connection string -- so without this the
+    suite really tries to email {RCSID}@rpi.edu, and these tests pass or fail
+    on whether that send happens to go through. Neither belongs in a test run.
+    The endpoint records the failure before it sends, so stubbing the send
+    leaves everything these tests are about untouched.
+    """
+
+    async def sent(*args, **kwargs):
+        return None
+
+    monkeypatch.setattr(volunteer_actions, "send_failure_email", sent)
+
+
+@pytest_asyncio.fixture
+async def forge_over_http(
+    session: AsyncSession, default_superuser: User
+) -> dict[str, str]:
+    """A resource, a slot and an active semester: what a usage needs to exist.
+
+    The machine type and machine are not made here. They are made through
+    their own endpoints in the test, because carrying the limit through the
+    create request is part of what is being checked.
+    """
+    resource = Resource(name="PLA", units="g", cost=Decimal("0.05"))
+    slot = ResourceSlot(
+        db_name="filament",
+        display_name="Filament",
+        valid_resources=[resource],
+        allow_own_material=True,
+        allow_empty=False,
+    )
+    semester = Semester(semester_type=SemesterType.FALL, calendar_year=2026)
+    # /machines/new resolves group_id and refuses the create when it finds
+    # nothing, so a machine cannot be made without a group.
+    group = MachineGroup(name="Printers")
+    session.add_all([resource, slot, semester, group])
+    await session.commit()
+
+    state = await session.scalar(select(State))
+    if state is None:
+        state = State()
+        session.add(state)
+    state.active_semester_id = semester.id
+    await session.commit()
+
+    return {
+        "resource_id": str(resource.id),
+        "slot_id": str(slot.id),
+        "group_id": str(group.id),
+    }
+
+
+async def make_machine(
+    client: AsyncClient, headers, forge: dict[str, str], limit
+) -> str:
+    """Create a type offering `limit`, and a machine of it. Returns machine id."""
+    created_type = await client.post(
+        "/machinetypes/new",
+        headers=headers,
+        json={
+            "name": "Prusa MK4",
+            "resource_slot_ids": [forge["slot_id"]],
+            "cost_per_hour": "0",
+            "free_reprint_limit": None if limit is None else str(limit),
+        },
+    )
+    assert created_type.status_code == codes.OK, created_type.text
+    type_id = created_type.json()["id"]
+
+    created_machine = await client.post(
+        "/machines/new",
+        headers=headers,
+        json={
+            "name": "Apollo",
+            "group_id": forge["group_id"],
+            "type_id": type_id,
+        },
+    )
+    assert created_machine.status_code == codes.OK, created_machine.text
+    return created_machine.json()["id"]
+
+
+async def log_usage(
+    client: AsyncClient, headers, machine_id, slot_id, resource_id, amount, **extra
+):
+    return await client.post(
+        f"/use/{machine_id}",
+        headers=headers,
+        json={
+            "resource_usages": {
+                slot_id: {
+                    "resource_id": resource_id,
+                    "amount": str(amount),
+                    "is_own_material": False,
+                }
+            },
+            "duration_seconds": 60,
+            **extra,
+        },
+    )
+
+
+async def fail_and_clear(client: AsyncClient, headers, machine_id):
+    """What a volunteer does: mark the print failed, then free the machine."""
+    failed = await client.post(
+        "/fail",
+        headers=headers,
+        json={
+            "machine_id": machine_id,
+            "error_message": "spaghetti",
+            "noticeable_fault": "layer shift",
+            "percentage": "40",
+        },
+    )
+    assert failed.status_code == codes.OK, failed.text
+    cleared = await client.post(f"/clear/{machine_id}", headers=headers)
+    assert cleared.status_code == codes.OK, cleared.text
+
+
+async def test_the_usage_form_is_told_what_the_type_offers(
+    client: AsyncClient, default_user_headers, forge_over_http
+):
+    machine_id = await make_machine(client, default_user_headers, forge_over_http, LIMIT)
+
+    schema = await client.get(f"/use/{machine_id}/schema", headers=default_user_headers)
+
+    assert schema.status_code == codes.OK, schema.text
+    body = schema.json()
+    assert Decimal(str(body["free_reprint_limit"])) == LIMIT
+    assert body["free_reprint_units"] == "g"
+    # The form prints this figure, so it has to be the one the rule applies.
+    assert Decimal(str(body["free_reprint_tolerance"])) == Decimal("10")
+
+
+async def test_a_type_with_no_limit_says_so_on_the_form(
+    client: AsyncClient, default_user_headers, forge_over_http
+):
+    machine_id = await make_machine(client, default_user_headers, forge_over_http, None)
+
+    schema = await client.get(f"/use/{machine_id}/schema", headers=default_user_headers)
+
+    assert schema.status_code == codes.OK, schema.text
+    assert schema.json()["free_reprint_limit"] is None
+
+
+async def test_a_matching_reprint_costs_nothing(
+    client: AsyncClient, default_user_headers, forge_over_http
+):
+    slot_id, resource_id = forge_over_http["slot_id"], forge_over_http["resource_id"]
+    machine_id = await make_machine(client, default_user_headers, forge_over_http, LIMIT)
+
+    first = await log_usage(
+        client, default_user_headers, machine_id, slot_id, resource_id, 50
+    )
+    assert first.status_code == codes.OK, first.text
+    assert Decimal(str(first.json()["cost"])) > 0
+
+    await fail_and_clear(client, default_user_headers, machine_id)
+
+    reprint = await log_usage(
+        client,
+        default_user_headers,
+        machine_id,
+        slot_id,
+        resource_id,
+        50,
+        is_reprint=True,
+    )
+
+    assert reprint.status_code == codes.OK, reprint.text
+    body = reprint.json()
+    assert body["free_reprint"] is True
+    assert Decimal(str(body["cost"])) == 0
+    assert body["reprint_note"] is None
+
+
+async def test_a_reprint_of_the_wrong_size_is_charged_with_its_reason(
+    client: AsyncClient, default_user_headers, forge_over_http
+):
+    slot_id, resource_id = forge_over_http["slot_id"], forge_over_http["resource_id"]
+    machine_id = await make_machine(client, default_user_headers, forge_over_http, LIMIT)
+
+    assert (
+        await log_usage(
+            client, default_user_headers, machine_id, slot_id, resource_id, 50
+        )
+    ).status_code == codes.OK
+    await fail_and_clear(client, default_user_headers, machine_id)
+
+    reprint = await log_usage(
+        client,
+        default_user_headers,
+        machine_id,
+        slot_id,
+        resource_id,
+        80,
+        is_reprint=True,
+    )
+
+    assert reprint.status_code == codes.OK, reprint.text
+    body = reprint.json()
+    assert body["free_reprint"] is False
+    assert Decimal(str(body["cost"])) > 0
+    # Charged, but not silently: the note carries both numbers.
+    assert "within 10.0g" in body["reprint_note"]
+    assert "50.0g" in body["reprint_note"]
+    assert "80.0g" in body["reprint_note"]
+
+
+async def test_a_reprint_with_nothing_failed_is_charged(
+    client: AsyncClient, default_user_headers, forge_over_http
+):
+    slot_id, resource_id = forge_over_http["slot_id"], forge_over_http["resource_id"]
+    machine_id = await make_machine(client, default_user_headers, forge_over_http, LIMIT)
+
+    reprint = await log_usage(
+        client,
+        default_user_headers,
+        machine_id,
+        slot_id,
+        resource_id,
+        50,
+        is_reprint=True,
+    )
+
+    assert reprint.status_code == codes.OK, reprint.text
+    body = reprint.json()
+    assert body["free_reprint"] is False
+    assert "no failed print left to claim" in body["reprint_note"]
+
+
+async def test_the_limit_can_be_edited_on_the_type(
+    client: AsyncClient, default_user_headers, forge_over_http, session: AsyncSession
+):
+    slot_id = forge_over_http["slot_id"]
+    machine_id = await make_machine(client, default_user_headers, forge_over_http, LIMIT)
+    machine = await session.scalar(
+        select(Machine).where(Machine.id == machine_id)
+    )
+    assert machine is not None
+
+    edited = await client.post(
+        f"/machinetypes/{machine.type_id}",
+        headers=default_user_headers,
+        json={
+            "name": "Prusa MK4",
+            "resource_slot_ids": [slot_id],
+            "cost_per_hour": "0",
+            "free_reprint_limit": "250",
+        },
+    )
+
+    assert edited.status_code == codes.OK, edited.text
+    schema = await client.get(f"/use/{machine_id}/schema", headers=default_user_headers)
+    assert Decimal(str(schema.json()["free_reprint_limit"])) == Decimal("250")

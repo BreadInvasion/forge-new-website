@@ -228,8 +228,9 @@ class MachineUsageSchema(BaseResponse):
     # than a wrong unit.
     free_reprint_units: str = ""
     # How far a reprint may differ in size from the print it replaces, as a
-    # fraction of that print. Sent rather than written into the form so the
-    # number the member is told cannot drift from the one the rule applies.
+    # flat amount in free_reprint_units. Sent rather than written into the
+    # form so the number the member is told cannot drift from the one the
+    # rule applies.
     free_reprint_tolerance: Decimal = Decimal(0)
 
 

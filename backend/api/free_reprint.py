@@ -18,8 +18,8 @@ A reprint is free when all of these hold:
     waive, because the Forge was not charging for the material anyway;
   * the member has a print of theirs that failed on that kind of machine, was
     on Forge material, and has not already earned a free reprint;
-  * the reprint is about the size of that failed print -- see TOLERANCE. A
-    free reprint replaces the print that failed, so running something else
+  * the reprint is within TOLERANCE of that failed print's size, either way.
+    A free reprint replaces the print that failed, so running something else
     entirely on the strength of a small failure is not what it is for.
 
 One free reprint per failed print. The reprint is linked to the failure it
@@ -64,12 +64,17 @@ ALREADY_CLAIMED = (
     "be used."
 )
 
-# How far a reprint may differ in size from the print it replaces, as a
-# fraction of that print. Exact equality would be unworkable: a reslice of the
-# same model lands a little either side of the original, and a member should
-# not lose the reprint over a gram. Measured against the failure rather than
-# the reprint, because the failure is the thing being matched.
-TOLERANCE = Decimal("0.10")
+# How far a reprint may differ in size from the print it replaces, as a flat
+# amount in the units the type's material is measured in -- grams on a
+# filament printer. Exact equality would be unworkable: a reslice of the same
+# model lands a little either side of the original, and a member should not
+# lose the reprint over a gram.
+#
+# A flat amount rather than a percentage, because it is the rule a volunteer
+# can apply in their head and a member can check at the machine. The cost is
+# at the small end, where the band is wide relative to the print: a 2g
+# failure covers a 12g reprint. That is accepted for the plainer rule.
+TOLERANCE = Decimal("10")
 
 
 def forge_material(
@@ -102,8 +107,12 @@ def amount(value: Decimal, unit: str) -> str:
 
 
 def matches(used: Decimal, failed_used: Decimal) -> bool:
-    """Whether a reprint of this size stands in for a failure of that size."""
-    return abs(used - failed_used) <= failed_used * TOLERANCE
+    """Whether a reprint of this size stands in for a failure of that size.
+
+    The band is the same width whatever the print: a failure of 50 covers 40
+    to 60, and one of 200 covers 190 to 210.
+    """
+    return abs(used - failed_used) <= TOLERANCE
 
 
 def unclaimed_failures(user_id: UUID, machine: Machine):
@@ -208,7 +217,7 @@ async def claim_free_reprint(
 
     return None, (
         CHARGED + f"a free reprint replaces the print that failed, so it has "
-        f"to be within {TOLERANCE:.0%} of that print's size. The nearest "
-        f"failed print of yours is {amount(*nearest)}, and this one is "
-        f"{amount(used, unit)}."
+        f"to be within {amount(TOLERANCE, unit)} of that print's size. The "
+        f"nearest failed print of yours is {amount(*nearest)}, and this one "
+        f"is {amount(used, unit)}."
     )

@@ -38,11 +38,23 @@ export const FailAMachineForm: React.FC = () => {
         }).catch(() => setInProgress({}));
     };
 
+    // The machines the backend would accept a failure for: in use, or cleared
+    // recently enough that the print they just ran can still be failed. Asking
+    // the backend keeps this list and its rule in one place.
+    const [failableIds, setFailableIds] = useState<Set<string>>(new Set());
+
+    const loadFailable = () => {
+        OmniAPI.getAll("failable-machines").then((ids: string[]) => {
+            setFailableIds(new Set(ids));
+        }).catch(() => setFailableIds(new Set()));
+    };
+
     useEffect(() => {
         loadInProgress();
+        loadFailable();
     }, []);
 
-    const failableMachines = machines.filter((machine) => machine.id in inProgress);
+    const failableMachines = machines.filter((machine) => failableIds.has(machine.id));
 
     const PERCENT_MARGIN = 25;
 
@@ -65,7 +77,15 @@ export const FailAMachineForm: React.FC = () => {
      */
     const isPastExpectedFinish = (): boolean => {
         const expected = scheduledPercent();
-        return expected !== null && expected >= 100;
+        if (expected !== null) return expected >= 100;
+
+        // No live usage to measure against. For a machine the backend will
+        // still accept a failure for, that means it has already been
+        // released, which only happens once its print finished long ago --
+        // the overnight job found in the morning, and the very case the
+        // percentage cannot be known for. So treat it as past its finish
+        // rather than demanding a number nobody can supply.
+        return failableIds.has(selectedMachineId);
     };
 
     const confirmLooksRight = (): boolean => {
@@ -132,7 +152,7 @@ export const FailAMachineForm: React.FC = () => {
             if (error?.response?.status !== 502) return;
         } finally {
             setIsSubmitting(false);
-            loadInProgress();
+            loadFailable();
         }
         
         // Clear form
@@ -164,7 +184,7 @@ export const FailAMachineForm: React.FC = () => {
                     onChange={(e) => handleSelectMachine(e.target.value)}
                     required
                 >
-                    <option className='styled-dropdown-placeholder' value="_" hidden>{failableMachines.length ? "Please Select a Machine" : "No machines are in use"}</option>
+                    <option className='styled-dropdown-placeholder' value="_" hidden>{failableMachines.length ? "Please Select a Machine" : "No machines can be failed right now"}</option>
                     {failableMachines.map((machine: Machine) => (
                         <option className='styled-dropdown-option' key={machine.id} value={machine.id}>{machine.name}</option>
                     ))}
