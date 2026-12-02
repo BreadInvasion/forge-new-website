@@ -16,7 +16,7 @@ from models.state import State
 from schemas.requests import MachineUsageRequest
 
 from ..deps import DBSession, PermittedUserChecker
-from ..free_reprint import ALREADY_CLAIMED, claim_free_reprint
+from ..free_reprint import ALREADY_CLAIMED, TOLERANCE, claim_free_reprint
 from models.user import User
 from schemas.enums import LogType, Permissions
 
@@ -75,6 +75,7 @@ async def get_usage_schema(
         type_name=machine.type.name,
         free_reprint_limit=machine.type.free_reprint_limit,
         free_reprint_units=units.pop() if len(units) == 1 else "",
+        free_reprint_tolerance=TOLERANCE,
         resource_slots=[
             ResourceSlotSchema.model_validate(
                 {

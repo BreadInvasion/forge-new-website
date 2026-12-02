@@ -17,15 +17,24 @@ A reprint is free when all of these hold:
   * the reprint is on Forge material -- bring your own and there is nothing to
     waive, because the Forge was not charging for the material anyway;
   * the member has a print of theirs that failed on that kind of machine, was
-    on Forge material, and has not already earned a free reprint.
+    on Forge material, and has not already earned a free reprint;
+  * the reprint is about the size of that failed print -- see TOLERANCE. A
+    free reprint replaces the print that failed, so running something else
+    entirely on the strength of a small failure is not what it is for.
 
 One free reprint per failed print. The reprint is linked to the failure it
 makes good, and that link is unique, so the same failure cannot be claimed
 twice.
 
 The member is not asked which failure they are claiming. Ticking the box is
-the whole of it and their most recent unclaimed failure is used, because the
-ordinary case is a print failing and being run again.
+the whole of it, and the most recent unclaimed failure that this reprint
+actually matches is used, because the ordinary case is a print failing and
+being run again.
+
+Entitlements accumulate: two paid prints that failed are two failures, and
+each can be made good once. What does not accumulate is a free reprint that
+itself failed -- it was never paid for, so there is nothing to make good, and
+that is where a run of them stops.
 
 Not qualifying is not an error. The usage is logged and charged like any other
 print, and the reason comes back with it, because whether a print counts is a
@@ -55,6 +64,13 @@ ALREADY_CLAIMED = (
     "be used."
 )
 
+# How far a reprint may differ in size from the print it replaces, as a
+# fraction of that print. Exact equality would be unworkable: a reslice of the
+# same model lands a little either side of the original, and a member should
+# not lose the reprint over a gram. Measured against the failure rather than
+# the reprint, because the failure is the thing being matched.
+TOLERANCE = Decimal("0.10")
+
 
 def forge_material(
     quantities: list[ResourceUsageQuantity],
@@ -83,6 +99,11 @@ def forge_material(
 def amount(value: Decimal, unit: str) -> str:
     """A material amount for a message, with its unit when there is one."""
     return f"{value:.1f}{unit}" if unit else f"{value:.1f}"
+
+
+def matches(used: Decimal, failed_used: Decimal) -> bool:
+    """Whether a reprint of this size stands in for a failure of that size."""
+    return abs(used - failed_used) <= failed_used * TOLERANCE
 
 
 def unclaimed_failures(user_id: UUID, machine: Machine):
@@ -161,15 +182,33 @@ async def claim_free_reprint(
         )
 
     # Newest first, so the failure claimed is the one the member most likely
-    # means. A failure on their own material is skipped rather than refused
-    # outright: it cost the Forge nothing, so there is nothing to make good,
-    # and an older failure of theirs may still qualify.
+    # means. A failure is skipped rather than refused outright when it was on
+    # their own material -- it cost the Forge nothing, so there is nothing to
+    # make good -- or when this reprint is the wrong size to stand in for it.
+    # Either way an older failure of theirs may still qualify.
+    #
+    # The nearest in size among those that were on Forge material is kept, so
+    # that a refusal over size can name a number the member can check their
+    # own against rather than just saying no.
+    nearest: tuple[Decimal, str] | None = None
     for candidate in candidates:
-        failed_used, _ = forge_material(candidate.resources_used)
-        if failed_used > 0:
+        failed_used, failed_unit = forge_material(candidate.resources_used)
+        if failed_used <= 0:
+            continue
+        if failed_unit == unit and matches(used, failed_used):
             return candidate, None
+        if nearest is None or abs(used - failed_used) < abs(used - nearest[0]):
+            nearest = (failed_used, failed_unit)
+
+    if nearest is None:
+        return None, (
+            CHARGED + "the prints of yours that failed were on your own "
+            "material, which a free reprint doesn't cover."
+        )
 
     return None, (
-        CHARGED + "the prints of yours that failed were on your own material, "
-        "which a free reprint doesn't cover."
+        CHARGED + f"a free reprint replaces the print that failed, so it has "
+        f"to be within {TOLERANCE:.0%} of that print's size. The nearest "
+        f"failed print of yours is {amount(*nearest)}, and this one is "
+        f"{amount(used, unit)}."
     )

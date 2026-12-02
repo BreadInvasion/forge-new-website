@@ -401,7 +401,7 @@ export const DynamicMachineForm: React.FC = () => {
                             charge lands. */}
                         <div className='reprint-note'>
                             {schema.free_reprint_limit != null
-                                ? `A failed print on a ${schema.type_name} earns one free reprint of up to ${Number(schema.free_reprint_limit)}${schema.free_reprint_units ?? ''}, on Forge material. Personal material isn't covered.`
+                                ? `A failed print on a ${schema.type_name} earns one free reprint of up to ${Number(schema.free_reprint_limit)}${schema.free_reprint_units ?? ''}, on Forge material, and the reprint has to be within ${Math.round(Number(schema.free_reprint_tolerance ?? 0) * 100)}% of the size of the print that failed. Personal material isn't covered.`
                                 : "This kind of machine doesn't offer a free reprint, so a reprint here is charged like any other print."}
                         </div>
                     </div>
