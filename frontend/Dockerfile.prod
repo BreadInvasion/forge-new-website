@@ -4,7 +4,11 @@ WORKDIR /app
 COPY package.json yarn.lock ./
 RUN yarn install --network-timeout 600000
 COPY . .
-# Calls vite directly: `yarn build` runs `tsc` first, and TypeScript isn't a dependency.
+# Calls vite directly rather than `yarn build`, which runs `tsc` first.
+# TypeScript is a dependency now, but the project has three pre-existing type
+# errors, so a real typecheck here would fail the image build. Fix those and
+# this should become `yarn build`: as it stands, production ships without
+# ever being typechecked.
 RUN yarn vite build
 
 FROM caddy:2-alpine

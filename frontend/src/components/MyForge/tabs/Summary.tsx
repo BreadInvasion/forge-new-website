@@ -268,7 +268,7 @@ const Summary: React.FC = () => {
                 <PageRuler src={rulerMask} color='var(--color-navy)' width={79} zIndex={2} />
                 <div className='dash-inner'>
                     <header className='dash-header'>
-                        <div>
+                        <div className='dash-header__titles'>
                             <h1 className='dash-title'>My Dashboard</h1>
                             <p className='dash-welcome'>Welcome back{user.first_name ? `, ${user.first_name}` : ''}!</p>
                         </div>
@@ -326,7 +326,7 @@ const Summary: React.FC = () => {
                                         </div>
                                     </div>
                                     {sessionState === 'failed' && (
-                                        <p className='dash-session-note'>Your print failed. Stop by the Forge to pick it up — if you used Forge filament, one reprint is free.</p>
+                                        <p className='dash-session-note'>Your print failed. You may want to stop by the Forge.</p>
                                     )}
                                     {sessionState === 'finished' && (
                                         <p className='dash-session-note'>Your print should be done. Pick it up so a volunteer can clear the machine.</p>
