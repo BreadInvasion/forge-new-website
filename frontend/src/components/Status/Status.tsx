@@ -12,7 +12,7 @@ import type { FilterGroupDef } from './components/Filter';
 
 import './styles/Status.scss';
 
-const STATUS_FILTERS = [
+export const STATUS_FILTERS = [
     'In Progress',
     'Completed',
     'Available',
@@ -60,7 +60,7 @@ const toMachines = (data: AllMachinesStatusResponse): MachineProps[] => {
  * same figure and the same boundary getStatusText uses to choose between
  * "In Use" and "Completed".
  */
-const matchesStatusFilter = (machine: MachineProps, filter: string) => {
+export const matchesStatusFilter = (machine: MachineProps, filter: string) => {
     const mode = getMode(machine);
     const progress = getProgress(machine.usage_start, machine.usage_duration);
     switch (filter) {
