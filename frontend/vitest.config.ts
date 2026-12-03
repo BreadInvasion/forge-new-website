@@ -10,14 +10,12 @@
  * the components import through that alias and render real SVG imports; the
  * server/proxy half of that config is irrelevant here.
  */
+import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import svgr from 'vite-plugin-svgr';
 import path from 'path';
 
-// A plain object rather than defineConfig from "vitest/config": the runner is
-// invoked through npx, so vitest is not resolvable from this directory when
-// the config itself is loaded. The shape is the same either way.
-export default {
+export default defineConfig({
     plugins: [
         svgr({
             svgrOptions: { exportType: 'named', ref: true, svgo: false, titleProp: true },
@@ -37,4 +35,4 @@ export default {
         css: false,
         include: ['tests/**/*.test.{ts,tsx}'],
     },
-};
+});
