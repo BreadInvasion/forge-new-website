@@ -20,6 +20,7 @@ from html import escape
 
 from azure.communication.email import EmailClient
 from fastapi import HTTPException, status
+from fastapi.concurrency import run_in_threadpool
 
 from core.config import settings
 
@@ -173,16 +174,30 @@ def render_email(
     return plain_text, "".join(parts)
 
 
-def send_message(email, subject, plain_text, html, error_detail):
-    """Hand one rendered message to Azure Communication Services.
+def _send_blocking(message):
+    """The synchronous Azure call, kept apart so it can be run off the loop.
 
-    Raises rather than returning a flag: a caller that believes a mail went out
-    when it did not is how a failure goes unnoticed.
+    Both the POST and the polling that follows it are blocking I/O: the SDK
+    here is the synchronous client, and begin_send().result() waits for the
+    service to accept the message.
     """
     client = EmailClient.from_connection_string(
         settings.AZURE_COMMUNICATION_CONNECTION_STRING
     )
+    return client.begin_send(message).result()
 
+
+async def send_message(email, subject, plain_text, html, error_detail):
+    """Hand one rendered message to Azure Communication Services.
+
+    Raises rather than returning a flag: a caller that believes a mail went out
+    when it did not is how a failure goes unnoticed.
+
+    Async because the send has to leave the event loop. Both callers are
+    async routes, so running a blocking poll inline stalled every other
+    request in the process until Azure answered -- a verification email could
+    hold up the whole API for as long as the service took.
+    """
     message = {
         "senderAddress": SENDER_ADDRESS,
         "recipients": {"to": [{"address": email}]},
@@ -193,8 +208,7 @@ def send_message(email, subject, plain_text, html, error_detail):
         },
     }
 
-    poller = client.begin_send(message)
-    result = poller.result()
+    result = await run_in_threadpool(_send_blocking, message)
 
     # .get, not [], on both keys. The generated client hands back
     # response.json() as a plain dict with no model behind it, and the service

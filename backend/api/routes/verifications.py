@@ -123,7 +123,7 @@ async def send_email(email, token, token_type, first_name=None):
         fine_print=(f"This link expires in {copy['expiry']}.", copy["ignore"]),
     )
 
-    send_message(email, copy["subject"], plain_text, html, copy["error_detail"])
+    await send_message(email, copy["subject"], plain_text, html, copy["error_detail"])
 
     return VerificationTokenResponse(token_type=token_type, success=True)
 

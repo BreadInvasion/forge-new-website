@@ -55,7 +55,7 @@ async def send_failure_email(
         ),
     )
 
-    send_message(
+    await send_message(
         email,
         "Your Machine Usage Failed",
         plain_text,
