@@ -195,7 +195,14 @@ def send_message(email, subject, plain_text, html, error_detail):
 
     poller = client.begin_send(message)
     result = poller.result()
-    if result["status"] != "Succeeded" or result["error"] is not None:
+
+    # .get, not [], on both keys. The generated client hands back
+    # response.json() as a plain dict with no model behind it, and the service
+    # only includes `error` when the send failed - so indexing it raised
+    # KeyError on the success path, after the mail had already gone out. A
+    # missing `status` likewise reads as "not Succeeded" and reports the
+    # failure, rather than throwing a different exception on the way.
+    if result.get("status") != "Succeeded" or result.get("error") is not None:
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail=error_detail,
