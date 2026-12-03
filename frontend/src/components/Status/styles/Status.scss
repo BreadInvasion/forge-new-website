@@ -308,6 +308,16 @@ $bp-mobile: 640px;
     border-color: var(--color-slate);
 }
 
+// Disabled is not maintenance: the machine is out of service by decision
+// rather than being worked on, and may stay that way. It keeps maintenance's
+// slate, since neither is a fault, but goes dashed. A fifth colour two shades
+// off the fourth would be a guessing game at a glance; a broken edge reads as
+// "not in service" on its own.
+.machine-card[data-mode='disabled'] {
+    border-style: dashed;
+    border-color: var(--color-slate);
+}
+
 // Only the grid cards are clickable; the sidebar renders the same card inert.
 button.machine-card {
     cursor: pointer;
@@ -416,6 +426,11 @@ button.machine-card {
 
     &[data-mode='maintenance'] {
         background-color: var(--color-slate);
+    }
+
+    // Lighter than maintenance's slate: out of service, not being attended to.
+    &[data-mode='disabled'] {
+        background-color: var(--color-light-blue);
     }
 }
 

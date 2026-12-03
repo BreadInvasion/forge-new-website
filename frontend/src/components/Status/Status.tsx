@@ -12,7 +12,14 @@ import type { FilterGroupDef } from './components/Filter';
 
 import './styles/Status.scss';
 
-const STATUS_FILTERS = ['In Progress', 'Completed', 'Available', 'Failed', 'Maintenance'];
+const STATUS_FILTERS = [
+    'In Progress',
+    'Completed',
+    'Available',
+    'Failed',
+    'Maintenance',
+    'Disabled',
+];
 
 /** Flatten the grouped response into cards, keeping each machine's group name. */
 const toMachines = (data: AllMachinesStatusResponse): MachineProps[] => {
@@ -46,11 +53,20 @@ const matchesStatusFilter = (machine: MachineProps, filter: string) => {
         case 'Completed':
             return !machine.failed && machine.in_use === true && progress === 100;
         case 'Available':
-            return !machine.in_use && !machine.failed && !machine.maintenance_mode;
+            // A disabled machine is not available, so it has to be excluded
+            // here too, not just given its own filter.
+            return (
+                !machine.in_use &&
+                !machine.failed &&
+                !machine.maintenance_mode &&
+                !machine.disabled
+            );
         case 'Failed':
             return machine.failed === true;
         case 'Maintenance':
             return machine.maintenance_mode === true;
+        case 'Disabled':
+            return machine.disabled === true;
         default:
             return true;
     }

@@ -50,10 +50,18 @@ export interface MachineProps {
     type?: string;
 }
 
-export type MachineMode = 'in_use' | 'failed' | 'maintenance' | 'available';
+export type MachineMode = 'in_use' | 'failed' | 'maintenance' | 'disabled' | 'available';
 
 export const getMode = (m: MachineProps): MachineMode => {
     if (m.failed) return 'failed';
+    // Disabled outranks in_use: the machine is out of service by decision, so
+    // that is what someone deciding whether to walk over needs to see, even if
+    // a usage record is still open against it.
+    //
+    // The rest of the app does not agree with itself on where this sits -
+    // Machines.tsx ranks disabled above maintenance, UseAMachine.tsx ranks
+    // maintenance above disabled. This follows the admin table.
+    if (m.disabled) return 'disabled';
     if (m.in_use) return 'in_use';
     if (m.maintenance_mode) return 'maintenance';
     return 'available';
@@ -72,6 +80,8 @@ export const getStatusText = (m: MachineProps): string => {
             return 'In Use';
         case 'maintenance':
             return 'Under Maintenance';
+        case 'disabled':
+            return 'Disabled';
         default:
             return 'Available';
     }
@@ -134,9 +144,10 @@ const MachineCard: React.FC<MachineCardProps> = ({
 
     const mode = getMode(machine);
     const progress = mode === 'available' ? 0 : getProgress(usage_start, usage_duration);
-    // A failed or in-maintenance machine shows a full bar in its own colour,
-    // since there is no meaningful proportion to report.
-    const fill = mode === 'failed' || mode === 'maintenance' ? 100 : progress;
+    // A machine that is failed, in maintenance or disabled shows a full bar in
+    // its own colour, since there is no meaningful proportion to report.
+    const fill =
+        mode === 'failed' || mode === 'maintenance' || mode === 'disabled' ? 100 : progress;
 
     const handleClear = async (event: React.MouseEvent<HTMLButtonElement>) => {
         event.stopPropagation();
