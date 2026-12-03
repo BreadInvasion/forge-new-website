@@ -1,11 +1,7 @@
-# This file determines who "owns" the various parts of the codebase
-# for the purposes of required approvals on merge requests.
-# Contact @breadinvasion to request changes.
-/.github/CODEOWNERS @breadinvasion
+# This Repository is a shared repo of The Forge.
+# There is no individual owner of this code but members of The Forge may work 
+# on this project if they speak to an active team member of this project. 
 
-# Currently, all PRs will require an approval from
-# @breadinvasion (mostly from an architectural
-# perspective, but also as a perspective from a
-# working engineer). This may change as we get
-# to a more stable state.
-* @breadinvasion
+# Currently all PR's require at least 1 code review from an active/former team
+# member who has worked on this project before. This may change if more 
+# people want to work on the website. 
