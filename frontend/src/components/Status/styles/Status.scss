@@ -274,6 +274,7 @@ $bp-mobile: 640px;
 }
 
 .machine-card {
+    position: relative;
     flex: 1 1 auto;
     display: flex;
     flex-direction: column;
@@ -319,27 +320,47 @@ $bp-mobile: 640px;
 }
 
 // Only the grid cards are clickable; the sidebar renders the same card inert.
-button.machine-card {
-    cursor: pointer;
+// The card is a div either way now, with the click target overlaid on top of
+// it, so hover and selection hang off this modifier and a data attribute
+// rather than off the button -- the button is inside the card, not around it.
+.machine-card--selectable {
     transition: background-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
 
     // Tint and lift rather than recolour the edge. The resting border is
     // already navy, so a navy hover border is a no-op -- that is why hover
     // looked dead. Leaving the edge alone also keeps it free to carry a
     // per-state colour without hover overriding it.
+    //
+    // The overlay covers the card, so the pointer is always over both: this
+    // still fires for every hover it used to.
     &:hover {
         background-color: var(--color-nav-highlight);
         transform: translateY(-1px);
     }
 
+    // Selection is the ring alone, for the same reason.
+    &[data-selected='true'] {
+        box-shadow: 0 0 0 1px var(--color-navy-mid), 0 3px 1px rgba(0, 0, 0, 0.25);
+    }
+}
+
+// The click target, covering the whole card and drawing nothing: the card
+// underneath is the visual, and this only has to take the click and the focus.
+// Sits above the card's content but below .machine-card__clear, which is a
+// sibling of the card with a z-index of its own.
+.machine-card__select {
+    position: absolute;
+    inset: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
+
+    // Drawn inside, because the card clips its overflow: an outline offset
+    // outwards would be cut off at the card's own edge.
     &:focus-visible {
         outline: 1px solid var(--color-navy);
-        outline-offset: 2px;
-    }
-
-    // Selection is the ring alone, for the same reason.
-    &[aria-pressed='true'] {
-        box-shadow: 0 0 0 1px var(--color-navy-mid), 0 3px 1px rgba(0, 0, 0, 0.25);
+        outline-offset: -3px;
     }
 }
 

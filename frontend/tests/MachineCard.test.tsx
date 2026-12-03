@@ -102,36 +102,92 @@ describe('the progress row', () => {
     });
 });
 
+describe('the progress bar', () => {
+    const running = machine({
+        in_use: true,
+        usage_start: new Date(Date.now() - 30 * 60_000),
+        usage_duration: 60 * 60,
+    });
+
+    it('reports the proportion for a running print', () => {
+        render(<MachineCard machine={running} />);
+        const now = Number(screen.getByRole('progressbar').getAttribute('aria-valuenow'));
+        expect(now).toBeGreaterThanOrEqual(49);
+        expect(now).toBeLessThanOrEqual(51);
+    });
+
+    it('claims no proportion for a state that has none', () => {
+        // These draw a full bar as a state marker, not as progress. A
+        // progressbar announcing 100% would tell a screen-reader user the
+        // print had finished.
+        for (const over of [{ failed: true }, { maintenance_mode: true }, { disabled: true }]) {
+            const { unmount } = render(<MachineCard machine={machine(over)} />);
+            expect(screen.queryByRole('progressbar')).toBeNull();
+            unmount();
+        }
+    });
+
+    it('still draws the bar full, in the colour of its own mode', () => {
+        const { container } = render(<MachineCard machine={machine({ failed: true })} />);
+        const fill = container.querySelector<HTMLElement>('.machine-card__progress-fill')!;
+        expect(fill.getAttribute('data-mode')).toBe('failed');
+        expect(fill.style.width).toBe('100%');
+    });
+});
+
 describe('selecting a card', () => {
-    it('is a button on the grid and inert in the sidebar', () => {
+    const selectButton = (c: HTMLElement) => c.querySelector('button.machine-card__select');
+
+    it('keeps the heading and the rows out of the button', () => {
+        // A button may only contain phrasing content, so the card itself
+        // cannot be one: that was invalid markup, and it flattened every row
+        // into a single run-on button name.
+        const { container } = render(<MachineCard machine={machine()} onSelect={() => {}} />);
+        expect(container.querySelector('button.machine-card')).toBeNull();
+        expect(container.querySelector('button h3')).toBeNull();
+        expect(container.querySelector('button dl')).toBeNull();
+        expect(container.querySelector('.machine-card > h3')).not.toBeNull();
+        expect(container.querySelector('.machine-card > dl')).not.toBeNull();
+    });
+
+    it('overlays a click target on the grid and none in the sidebar', () => {
         const { container, unmount } = render(
             <MachineCard machine={machine()} onSelect={() => {}} />,
         );
-        expect(container.querySelector('button.machine-card')).not.toBeNull();
+        expect(selectButton(container)).not.toBeNull();
+        expect(container.querySelector('.machine-card--selectable')).not.toBeNull();
         unmount();
 
         const inert = render(<MachineCard machine={machine()} />);
-        expect(inert.container.querySelector('button.machine-card')).toBeNull();
-        expect(inert.container.querySelector('div.machine-card')).not.toBeNull();
+        expect(selectButton(inert.container)).toBeNull();
+        // Without the modifier the card draws no hover and no ring.
+        expect(inert.container.querySelector('.machine-card--selectable')).toBeNull();
+    });
+
+    it('names the control after the machine it selects', () => {
+        render(<MachineCard machine={machine()} onSelect={() => {}} />);
+        expect(screen.getByRole('button', { name: 'Select Prusa MK4' })).toBeTruthy();
     });
 
     it('reports the machine that was clicked', () => {
         const onSelect = vi.fn();
         const m = machine();
         const { container } = render(<MachineCard machine={m} onSelect={onSelect} />);
-        fireEvent.click(container.querySelector('button.machine-card')!);
+        fireEvent.click(selectButton(container)!);
         expect(onSelect).toHaveBeenCalledWith(m);
     });
 
-    it('announces the selection through aria-pressed', () => {
+    it('announces the selection, and marks the card so it can draw the ring', () => {
         const { container, rerender } = render(
             <MachineCard machine={machine()} onSelect={() => {}} />,
         );
-        const card = () => container.querySelector('button.machine-card')!;
-        expect(card().getAttribute('aria-pressed')).toBe('false');
+        const card = () => container.querySelector('.machine-card')!;
+        expect(selectButton(container)!.getAttribute('aria-pressed')).toBe('false');
+        expect(card().getAttribute('data-selected')).toBe('false');
 
         rerender(<MachineCard machine={machine()} onSelect={() => {}} selected />);
-        expect(card().getAttribute('aria-pressed')).toBe('true');
+        expect(selectButton(container)!.getAttribute('aria-pressed')).toBe('true');
+        expect(card().getAttribute('data-selected')).toBe('true');
     });
 });
 
@@ -163,7 +219,8 @@ describe('clearing a machine', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
 
         await waitFor(() => expect(clear).toHaveBeenCalledWith('m1'));
-        await waitFor(() => expect(onCleared).toHaveBeenCalled());
+        // Passes the machine, so the page can tell whose panel to drop.
+        await waitFor(() => expect(onCleared).toHaveBeenCalledWith(failed));
     });
 
     it('does not tell the page to refetch when the clear failed', async () => {
@@ -187,5 +244,16 @@ describe('clearing a machine', () => {
         render(<MachineCard machine={failed} clearable onSelect={onSelect} />);
         fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
         expect(onSelect).not.toHaveBeenCalled();
+    });
+
+    it('leaves Clear reachable rather than buried under the overlay', () => {
+        // The overlay covers the card; Clear is a sibling of the card with a
+        // z-index of its own, so it has to stay outside.
+        const { container } = render(
+            <MachineCard machine={failed} clearable onSelect={() => {}} />,
+        );
+        const clearButton = screen.getByRole('button', { name: 'Clear' });
+        expect(container.querySelector('.machine-card')!.contains(clearButton)).toBe(false);
+        expect(clearButton.parentElement?.className).toBe('machine-card-wrap');
     });
 });

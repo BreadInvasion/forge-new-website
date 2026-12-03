@@ -97,7 +97,8 @@ interface MachineCardProps {
     selected?: boolean;
     /** "Clear machine" mode is on and the viewer may clear this one. */
     clearable?: boolean;
-    onCleared?: () => void;
+    /** Passes the cleared machine, so a caller can tell whose panel went stale. */
+    onCleared?: (machine: MachineProps) => void;
     /**
      * Adds a "Progress" row reading the percentage off the same figure the bar
      * draws. The grid cards leave it out, as the Figma does; the sidebar turns
@@ -157,7 +158,7 @@ const MachineCard: React.FC<MachineCardProps> = ({
         }
         try {
             await OmniAPI.clear(machine.id);
-            onCleared?.();
+            onCleared?.(machine);
         } catch (error) {
             console.error('Error clearing machine:', error);
             if (axios.isAxiosError(error)) {
@@ -173,6 +174,10 @@ const MachineCard: React.FC<MachineCardProps> = ({
             alert('Failed to clear the machine. Please try again.');
         }
     };
+
+    const barFill = (
+        <div className="machine-card__progress-fill" data-mode={mode} style={{ width: `${fill}%` }} />
+    );
 
     const body = (
         <>
@@ -199,38 +204,60 @@ const MachineCard: React.FC<MachineCardProps> = ({
                     />
                 )}
             </dl>
-            <div
-                className="machine-card__progress"
-                role="progressbar"
-                aria-valuenow={Math.round(fill)}
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-label={`${name} progress`}
-            >
+            {/*
+             * Only a running machine has a proportion to report. Failed,
+             * maintenance and disabled draw a full bar as a state marker, so
+             * a progressbar announcing 100% there would tell a screen-reader
+             * user the print had finished. In those modes the bar is
+             * decoration and carries no semantics at all.
+             */}
+            {mode === 'in_use' ? (
                 <div
-                    className="machine-card__progress-fill"
-                    data-mode={mode}
-                    style={{ width: `${fill}%` }}
-                />
-            </div>
+                    className="machine-card__progress"
+                    role="progressbar"
+                    aria-valuenow={Math.round(fill)}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-label={`${name} progress`}
+                >
+                    {barFill}
+                </div>
+            ) : (
+                <div className="machine-card__progress" aria-hidden="true">
+                    {barFill}
+                </div>
+            )}
         </>
     );
 
     return (
         <div className="machine-card-wrap">
-            {onSelect ? (
-                <button
-                    type="button"
-                    className="machine-card"
-                    data-mode={mode}
-                    aria-pressed={selected}
-                    onClick={() => onSelect(machine)}
-                >
-                    {body}
-                </button>
-            ) : (
-                <div className="machine-card" data-mode={mode}>{body}</div>
-            )}
+            <div
+                className={onSelect ? 'machine-card machine-card--selectable' : 'machine-card'}
+                data-mode={mode}
+                data-selected={selected}
+            >
+                {body}
+                {/*
+                 * The click target is an overlay covering the card, not the
+                 * card itself. A <button> may only contain phrasing content,
+                 * so wrapping the <h3> and the <dl> in one was invalid markup
+                 * and flattened the whole card into a single run-on button
+                 * name. This keeps the heading and the list as structure a
+                 * screen reader can walk, and gives the control a name of its
+                 * own. Hover and selection moved to classes on the card for
+                 * the same reason: they can no longer hang off the button.
+                 */}
+                {onSelect && (
+                    <button
+                        type="button"
+                        className="machine-card__select"
+                        aria-pressed={selected}
+                        aria-label={`Select ${name}`}
+                        onClick={() => onSelect(machine)}
+                    />
+                )}
+            </div>
             {clearable && (
                 <button type="button" className="machine-card__clear" onClick={handleClear}>
                     Clear
