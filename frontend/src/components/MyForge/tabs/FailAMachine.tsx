@@ -38,11 +38,24 @@ export const FailAMachineForm: React.FC = () => {
         }).catch(() => setInProgress({}));
     };
 
+    // The machines the backend would accept a failure for: the ones running a
+    // print that has not already been failed. Asking the backend keeps this
+    // list and its rule in one place, and means a machine drops off the form
+    // as soon as a volunteer clears it.
+    const [failableIds, setFailableIds] = useState<Set<string>>(new Set());
+
+    const loadFailable = () => {
+        OmniAPI.getAll("failable-machines").then((ids: string[]) => {
+            setFailableIds(new Set(ids));
+        }).catch(() => setFailableIds(new Set()));
+    };
+
     useEffect(() => {
         loadInProgress();
+        loadFailable();
     }, []);
 
-    const failableMachines = machines.filter((machine) => machine.id in inProgress);
+    const failableMachines = machines.filter((machine) => failableIds.has(machine.id));
 
     const PERCENT_MARGIN = 25;
 
@@ -65,7 +78,13 @@ export const FailAMachineForm: React.FC = () => {
      */
     const isPastExpectedFinish = (): boolean => {
         const expected = scheduledPercent();
-        return expected !== null && expected >= 100;
+        if (expected !== null) return expected >= 100;
+
+        // Only a machine still running a print can be failed, so anything on
+        // this form has a live usage to measure against. Reaching here means
+        // its start time or duration is missing, which says nothing about how
+        // far along the print got -- so do not claim it is past its finish.
+        return false;
     };
 
     const confirmLooksRight = (): boolean => {
@@ -132,7 +151,7 @@ export const FailAMachineForm: React.FC = () => {
             if (error?.response?.status !== 502) return;
         } finally {
             setIsSubmitting(false);
-            loadInProgress();
+            loadFailable();
         }
         
         // Clear form
@@ -164,7 +183,7 @@ export const FailAMachineForm: React.FC = () => {
                     onChange={(e) => handleSelectMachine(e.target.value)}
                     required
                 >
-                    <option className='styled-dropdown-placeholder' value="_" hidden>{failableMachines.length ? "Please Select a Machine" : "No machines are in use"}</option>
+                    <option className='styled-dropdown-placeholder' value="_" hidden>{failableMachines.length ? "Please Select a Machine" : "No machines can be failed right now"}</option>
                     {failableMachines.map((machine: Machine) => (
                         <option className='styled-dropdown-option' key={machine.id} value={machine.id}>{machine.name}</option>
                     ))}

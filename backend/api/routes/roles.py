@@ -11,7 +11,7 @@ from models.audit_log import AuditLog
 from schemas.enums import RESTRICTED_PERMISSIONS, Permissions, LogType
 from schemas.responses import CreateResponse, AuditLogModel, RoleInfo, RoleDetails
 from schemas.requests import RoleCreateRequest, RoleEditRequest, UserAddRoleRequest
-from ..deps import DBSession, PermittedUserChecker
+from ..deps import DBSession, Limit, Offset, PermittedUserChecker
 from ..utils import get_user_permissions
 from models.user import User
 
@@ -150,8 +150,8 @@ async def get_all_roles(
     current_user: Annotated[
         User, Depends(PermittedUserChecker({Permissions.CAN_SEE_ROLES}))
     ],
-    limit: int = 20,
-    offset: int = 0,
+    limit: Limit = 20,
+    offset: Offset = 0,
     order_by: Literal[
         "name",
         "priority",

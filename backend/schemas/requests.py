@@ -12,6 +12,37 @@ def check_RIN(RIN: str) -> str:
 
 RIN = Annotated[str, AfterValidator(check_RIN)]
 
+# --- Numbers a request may carry --------------------------------------------
+#
+# Named types, because the same bound applies in several places and the reason
+# for each is worth stating once. These all end up in money: a usage costs the
+# booked duration times an hourly rate, plus each material amount times its
+# unit price, and a member's semester_balance is a SUM over those costs,
+# computed on read in several places. A negative anywhere along that chain is
+# a credit nobody granted, so the door is where it is stopped.
+
+# The longest usage recorded so far is around forty-two hours, so a seven-day
+# ceiling refuses nonsense without refusing a genuinely long print. A duration
+# also decides when a machine comes free -- a usage ends at time_started plus
+# duration_seconds -- so an under-booked print both costs less than it should
+# and invites someone to clear a machine that is still running.
+BookedDuration = Annotated[int, Field(gt=0, le=604_800)]
+
+# A price per unit of material, or per hour on a machine. Zero is allowed: a
+# resource or a machine may genuinely be free to use.
+Price = Annotated[Decimal, Field(ge=0, max_digits=10, decimal_places=5)]
+
+# How much material a usage consumed. Zero is allowed, because a slot its type
+# marks allow_empty can be filled by a choice that consumes nothing. No
+# ceiling: the units differ from resource to resource -- grams, sheets, each
+# -- and no single number fits them all.
+MaterialAmount = Annotated[Decimal, Field(ge=0)]
+
+# Role priority orders roles against each other: the highest wins a permission
+# conflict and names the role a member is shown as. Nothing treats a negative
+# as meaningful and no role carries one.
+RolePriority = Annotated[int, Field(ge=0)]
+
 class BaseRequest(BaseModel):
     # may define additional fields or config shared across requests
     pass
@@ -111,14 +142,14 @@ class ResetPasswordRequest(BaseRequest):
 
 class ResourceUsage(BaseModel):
     resource_id: UUID4
-    amount: Decimal
+    amount: MaterialAmount
     is_own_material: bool
 
 
 class MachineUsageRequest(BaseRequest):
     # Map resource slot id to resource usage quantity details
     resource_usages: dict[UUID4, ResourceUsage]
-    duration_seconds: int
+    duration_seconds: BookedDuration
     as_org_id: Optional[UUID4] = None
     is_reprint: bool = False
 
@@ -130,14 +161,14 @@ class MachineGetTypeRequest(BaseRequest):
 class MachineUsageResource(BaseModel):
     slot_id: UUID4  # The slot being filled by this resource choice
     resource_id: UUID4  # The resource chosen to fill the slot
-    quantity: Decimal  # The amount of the resource being used (in whatever the chosen resource's units are)
+    quantity: MaterialAmount  # The amount of the resource being used (in whatever the chosen resource's units are)
     is_own_resource: bool  # The resource being used belongs to the user
 
 
 class MachineUseRequest(BaseRequest):
     machine_id: UUID4
 
-    duration: int  # Duration in minutes
+    duration: int = Field(gt=0)  # Duration in minutes
 
     resources: List[MachineUsageResource]
 
@@ -162,7 +193,7 @@ class MachineFailRequest(BaseRequest):
 class ResourceCreateRequest(BaseRequest):
     name: str
     units: str
-    cost: Decimal = Field(max_digits=10, decimal_places=5)
+    cost: Price
 
 
 class ResourceGetRequest(BaseRequest):
@@ -172,7 +203,7 @@ class ResourceGetRequest(BaseRequest):
 class ResourceEditRequest(BaseRequest):
     name: str
     units: str
-    cost: Decimal = Field(max_digits=10, decimal_places=5)
+    cost: Price
 
 
 class ResourceDeleteRequest(BaseRequest):
@@ -206,7 +237,24 @@ class ResourceSlotDeleteRequest(BaseRequest):
 class MachineTypeEditRequest(BaseRequest):
     name: str
     resource_slot_ids: list[UUID4]
-    cost_per_hour: Decimal = Field(max_digits=10, decimal_places=5)
+    cost_per_hour: Price
+    # How much material a free reprint on this kind of machine may use, in
+    # the units of its own material. Null means this kind of machine offers no
+    # free reprint, which is what the box being unticked sends.
+    #
+    # Required, unlike on the create request, and with no default: this
+    # endpoint replaces the type rather than patching it, so every field here
+    # is assigned whatever arrives. A default would make leaving this one out
+    # silently wipe the limit for every machine of the type, while leaving out
+    # any of the fields beside it is a 422. Stating it explicitly costs a
+    # client nothing -- it is already sending name, slots and cost -- and
+    # turns that one silent case into the same loud one.
+    #
+    # Annotated inside the Optional, not beside it: max_digits cannot be
+    # applied to a union, only to the Decimal itself.
+    free_reprint_limit: Optional[
+        Annotated[Decimal, Field(gt=0, max_digits=15, decimal_places=5)]
+    ]
 
 
 class MachineCreateRequest(BaseRequest):
@@ -240,7 +288,16 @@ class MachineGroupEditRequest(BaseRequest):
 class MachineTypeCreateRequest(BaseRequest):
     name: str
     resource_slot_ids: list[UUID4]
-    cost_per_hour: Decimal = Field(max_digits=10, decimal_places=5)
+    cost_per_hour: Price
+    # How much material a free reprint on this kind of machine may use, in
+    # the units of its own material. Left out, or null, means this kind of
+    # machine offers no free reprint, which is what the box being unticked
+    # sends.
+    # Annotated inside the Optional, not beside it: max_digits cannot be
+    # applied to a union, only to the Decimal itself.
+    free_reprint_limit: Optional[
+        Annotated[Decimal, Field(gt=0, max_digits=15, decimal_places=5)]
+    ] = None
 
 
 class GetChargeSheetsRequest(BaseRequest):
@@ -269,7 +326,7 @@ class RoleCreateRequest(BaseRequest):
 
     display_role: bool
 
-    priority: int
+    priority: RolePriority
 
 
 class RoleGetRequest(BaseRequest):
@@ -286,7 +343,7 @@ class RoleEditRequest(BaseRequest):
 
     display_role: bool
 
-    priority: int
+    priority: RolePriority
 
 
 class RoleDeleteRequest(BaseRequest):

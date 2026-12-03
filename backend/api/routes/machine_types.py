@@ -21,7 +21,7 @@ from schemas.responses import (
     ResourceSlotInfo,
 )
 
-from ..deps import DBSession, PermittedUserChecker
+from ..deps import DBSession, Limit, Offset, PermittedUserChecker
 from models.user import User
 from schemas.enums import LogType, Permissions
 
@@ -62,6 +62,7 @@ async def create_machine_type(
         name=request.name,
         resource_slots=resource_slots,
         cost_per_hour=request.cost_per_hour,
+        free_reprint_limit=request.free_reprint_limit,
     )
     session.add(new_machine_type)
     await session.commit()
@@ -140,6 +141,11 @@ async def get_machine_type(
             for slot in machine_type.resource_slots
             for resource in slot.valid_resources
         },
+        resource_units={
+            resource.units.strip()
+            for slot in machine_type.resource_slots
+            for resource in slot.valid_resources
+        },
         num_machines=num_machines,
         **machine_type.__dict__,
     )
@@ -151,8 +157,8 @@ async def get_all_machine_types(
     current_user: Annotated[
         User, Depends(PermittedUserChecker({Permissions.CAN_SEE_MACHINE_TYPES}))
     ],
-    limit: int = 20,
-    offset: int = 0,
+    limit: Limit = 20,
+    offset: Offset = 0,
     order_by: Literal["name", "num_machines", "slots"] = "name",
     descending: bool = False,
 ):
@@ -206,6 +212,11 @@ async def get_all_machine_types(
             },
             resource_names={
                 resource.name
+                for slot in machine_type.resource_slots
+                for resource in slot.valid_resources
+            },
+            resource_units={
+                resource.units.strip()
                 for slot in machine_type.resource_slots
                 for resource in slot.valid_resources
             },
@@ -265,11 +276,20 @@ async def edit_machine_type(
             if float(machine_type.cost_per_hour) != float(request.cost_per_hour)
             else None
         ),
+        # Compared as Decimal so 100 and 100.00000 are not logged as a change,
+        # and str so clearing the limit is recorded as "None" rather than
+        # dropping out of the log the way an unchanged field does.
+        "free_reprint_limit": (
+            str(request.free_reprint_limit)
+            if machine_type.free_reprint_limit != request.free_reprint_limit
+            else None
+        ),
     }
 
     machine_type.name = request.name
     machine_type.resource_slots = list(resource_slots)
     machine_type.cost_per_hour = Decimal(request.cost_per_hour)
+    machine_type.free_reprint_limit = request.free_reprint_limit
 
     audit_log = AuditLog(
         type=LogType.MACHINE_TYPE_EDITED,

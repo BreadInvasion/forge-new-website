@@ -9,7 +9,7 @@ from models.machine import Machine
 from models.machine_usage import MachineUsage
 from schemas.responses import UsageResponse
 
-from ..deps import DBSession, PermittedUserChecker
+from ..deps import DBSession, Limit, Offset, PermittedUserChecker
 from models.user import User
 
 router = APIRouter()
@@ -20,8 +20,8 @@ async def get_my_usages(
     current_user: Annotated[
         User, Depends(PermittedUserChecker(set()))
     ],
-    limit: int = 20,
-    offset: int = 0,
+    limit: Limit = 20,
+    offset: Offset = 0,
     order_by: Literal[
         "time_started",
         "cost",

@@ -8,7 +8,7 @@ from sqlalchemy.orm import selectinload, InstrumentedAttribute
 
 from models.state import State
 
-from ..deps import DBSession, PermittedUserChecker
+from ..deps import DBSession, Limit, Offset, PermittedUserChecker
 from ..utils import get_base_role, get_user_permissions, highest_priority_display_role
 
 from models.audit_log import AuditLog
@@ -199,8 +199,8 @@ async def get_all_users(
     current_user: Annotated[
         User, Depends(PermittedUserChecker({Permissions.CAN_SEE_USERS}))
     ],
-    limit: int = 20,
-    offset: int = 0,
+    limit: Limit = 20,
+    offset: Offset = 0,
     order_by: Literal[
         "RCSID",
         "RIN",
@@ -351,8 +351,8 @@ async def get_users_by_role(
     current_user: Annotated[
         User, Depends(PermittedUserChecker({Permissions.CAN_SEE_USERS}))
     ],
-    limit: int = 20,
-    offset: int = 0,
+    limit: Limit = 20,
+    offset: Offset = 0,
 ) -> list[UserNoHash]:
     """Get all users that have a given role."""
 

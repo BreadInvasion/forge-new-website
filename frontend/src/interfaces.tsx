@@ -85,6 +85,12 @@ export interface MachineType {
     cost_per_hour: number;
     resource_slot_ids: string[];
     resource_types: string[];
+    // How much material a free reprint on this kind of machine may use, in
+    // the type's own units. null means it offers no free reprint.
+    free_reprint_limit?: string | number | null;
+    // Units of the materials this type takes, so its free reprint limit can
+    // be labelled with the unit it is read in.
+    resource_units: string[];
 };
 
 export interface MachineGroup {
@@ -156,6 +162,9 @@ export interface ResourceSlot {
     db_name: string; // this NEEDS to be changed
     display_name: string;
     valid_resource_ids: string[];
+    // Units of the materials this slot accepts, so a type form can label its
+    // free reprint limit from the slots being picked.
+    resource_units?: string[];
     allow_own_material: boolean;
     allow_empty: boolean;
 };

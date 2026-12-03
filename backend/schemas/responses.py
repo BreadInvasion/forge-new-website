@@ -145,6 +145,10 @@ class ResourceSlotInfo(BaseModel):
     db_name: str
     display_name: str
     resource_names: set[str]
+    # Units of the materials this slot accepts, so a form picking slots for a
+    # machine type can label the type's free reprint limit before the type
+    # exists to be read back.
+    resource_units: set[str] = set()
     valid_resource_ids: list[UUID4]
     allow_own_material: bool
     allow_empty: bool
@@ -175,6 +179,12 @@ class MachineTypeInfo(BaseModel):
     resource_slot_names: set[str]
     resource_slot_ids: list[UUID4]
     cost_per_hour: Decimal
+    # How much material a free reprint on this kind of machine may use. None
+    # means it offers no free reprint.
+    free_reprint_limit: Optional[Decimal] = None
+    # Units of the materials this type of machine takes, so a free reprint
+    # limit entered against it can be labelled with the unit it is in.
+    resource_units: set[str] = set()
 
 
 class MachineTypeDetails(MachineTypeInfo):
@@ -208,6 +218,34 @@ class MachineUsageSchema(BaseResponse):
     resource_slots: list[ResourceSlotSchema]
 
     maintenance_mode: bool
+
+    # What a free reprint on this kind of machine covers, so the form can say
+    # so before the member ticks the box. None means it offers none. Taken
+    # from the machine's type, which is where the limit is set.
+    free_reprint_limit: Optional[Decimal] = None
+    # The unit free_reprint_limit is in, taken from the type's own resources.
+    # Empty when they disagree, which leaves the limit a bare number rather
+    # than a wrong unit.
+    free_reprint_units: str = ""
+    # How far a reprint may differ in size from the print it replaces, as a
+    # flat amount in free_reprint_units. Sent rather than written into the
+    # form so the number the member is told cannot drift from the one the
+    # rule applies.
+    free_reprint_tolerance: Decimal = Decimal(0)
+
+
+class MachineUsageResult(BaseResponse):
+    """The outcome of logging a usage.
+
+    reprint_note is set when the member ticked the reprint box and the reprint
+    did not qualify for a free one, and says why it was charged. Not
+    qualifying is not an error, so the charge has to be explained here in the
+    success path.
+    """
+
+    cost: Decimal
+    free_reprint: bool = False
+    reprint_note: Optional[str] = None
 
 
 class UsageResponse(BaseResponse):

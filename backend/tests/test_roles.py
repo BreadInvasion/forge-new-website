@@ -2,7 +2,7 @@ from typing import Dict
 from httpx import AsyncClient, codes
 from sqlalchemy import any_, select
 
-from ..main import app
+from main import app
 from models import Role, User
 from .conftest import default_user_headers
 from schemas.enums import Permissions

@@ -157,7 +157,8 @@ const aemenu = (props: AEMenuProps): [ReactNode, (state: boolean, role: Role | n
                                     id="role-priority"
                                     type="number"
                                     value={priority}
-                                    onChange={(e) => setPriority(Number(e.target.value) || 0)}
+                                    min={0}
+                                    onChange={(e) => setPriority(Math.max(0, Number(e.target.value) || 0))}
                                 />
 
                                 <label className="Label" htmlFor="display-role">Display role?</label>

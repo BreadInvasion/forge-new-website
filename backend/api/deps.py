@@ -3,7 +3,7 @@ from collections.abc import AsyncGenerator
 from typing import Annotated
 
 import jwt
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Query, status
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -26,6 +26,15 @@ async def get_session() -> AsyncGenerator[AsyncSession, None]:
 
 
 DBSession = Annotated[AsyncSession, Depends(get_session)]
+
+# Pagination, bounded where it enters rather than at each of the twenty call
+# sites. Postgres refuses a negative LIMIT or OFFSET outright -- "LIMIT must
+# not be negative" -- so without this a hand-written query string is a 500
+# where it should be a 422. Zero is left alone: LIMIT 0 is a legal way to ask
+# for none, and no upper bound is set here because that is a policy question
+# about page size rather than a question about negatives.
+Limit = Annotated[int, Query(ge=0)]
+Offset = Annotated[int, Query(ge=0)]
 
 
 async def get_current_user(

@@ -292,6 +292,16 @@
     margin-top: 1rem;
 }
 
+/* Spans both columns: the note belongs under the reprint checkbox and its
+   label, not squeezed into the narrow column the checkboxes sit in. */
+.usage-policies .reprint-note {
+    grid-column: 1 / -1;
+    margin-top: -0.5rem;
+    font-size: 0.8em;
+    text-align: left;
+    opacity: 0.85;
+}
+
 #status-text {
     font-size: 0.8em;
     max-width: 32rem;

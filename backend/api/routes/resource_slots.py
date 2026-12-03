@@ -19,7 +19,7 @@ from schemas.responses import (
     ResourceSlotDetails,
 )
 
-from ..deps import DBSession, PermittedUserChecker
+from ..deps import DBSession, Limit, Offset, PermittedUserChecker
 from models.user import User
 from schemas.enums import LogType, Permissions
 
@@ -119,6 +119,9 @@ async def get_resource_slot(
         audit_logs=[AuditLogModel.model_validate(log) for log in audit_logs],
         valid_resource_ids=[resource.id for resource in resource_slot.valid_resources],
         resource_names={resource.name for resource in resource_slot.valid_resources},
+        resource_units={
+            resource.units.strip() for resource in resource_slot.valid_resources
+        },
         **resource_slot.__dict__,
     )
 
@@ -129,8 +132,8 @@ async def get_all_resource_slots(
     current_user: Annotated[
         User, Depends(PermittedUserChecker({Permissions.CAN_SEE_RESOURCE_SLOTS}))
     ],
-    limit: int = 20,
-    offset: int = 0,
+    limit: Limit = 20,
+    offset: Offset = 0,
     order_by: Literal[
         "db_name",
         "display_name",
@@ -168,6 +171,9 @@ async def get_all_resource_slots(
             ],
             resource_names={
                 resource.name for resource in resource_slot.valid_resources
+            },
+            resource_units={
+                resource.units.strip() for resource in resource_slot.valid_resources
             },
             **resource_slot.__dict__,
         )
