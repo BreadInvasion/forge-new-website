@@ -5,6 +5,9 @@ endpoints instead, so it covers the wiring the rule depends on and nothing
 else proves: that a limit set on a machine type survives the create request,
 that the usage form is told what the type offers, that a free reprint comes
 back costing nothing, and that a charged one comes back with its reason.
+
+The bounds on a usage submission are checked here too, for the same reason:
+this is where the scaffolding for a real POST /use already lives.
 """
 
 from decimal import Decimal
@@ -18,6 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from api.routes import volunteer_actions
 from models import User
 from models.machine import Machine
+from models.machine_usage import MachineUsage
 from models.machine_group import MachineGroup
 from models.resource import Resource
 from models.resource_slot import ResourceSlot
@@ -345,3 +349,138 @@ async def test_editing_a_type_can_still_clear_the_limit(
     assert edited.status_code == codes.OK, edited.text
     schema = await client.get(f"/use/{machine_id}/schema", headers=default_user_headers)
     assert schema.json()["free_reprint_limit"] is None
+
+
+# --- What a usage submission is allowed to say -------------------------------
+#
+# The cost of a usage is the booked duration times an hourly rate, plus the
+# material amounts times their unit costs, and a semester balance is a SUM
+# over those costs. So these are not shape checks: a value that gets past
+# them lands in what a member owes.
+
+
+@pytest.mark.parametrize(
+    "duration",
+    [
+        pytest.param(-3600, id="an_hour_of_credit"),
+        pytest.param(-1, id="the_smallest_negative"),
+        pytest.param(0, id="no_time_at_all"),
+        pytest.param(604_801, id="a_second_over_a_week"),
+    ],
+)
+async def test_an_impossible_duration_is_refused(
+    client: AsyncClient, default_user_headers, forge_over_http, duration
+):
+    machine_id = await make_machine(client, default_user_headers, forge_over_http, LIMIT)
+
+    response = await log_usage(
+        client,
+        default_user_headers,
+        machine_id,
+        forge_over_http["slot_id"],
+        forge_over_http["resource_id"],
+        Decimal("10"),
+        duration_seconds=duration,
+    )
+
+    assert response.status_code == codes.UNPROCESSABLE_ENTITY, response.text
+
+
+async def test_a_week_long_print_is_allowed(
+    client: AsyncClient, default_user_headers, forge_over_http
+):
+    """The ceiling is a ceiling, not a limit one second below it.
+
+    Seven days exactly has to go through, or the bound is quietly stricter
+    than the number it states.
+    """
+    machine_id = await make_machine(client, default_user_headers, forge_over_http, LIMIT)
+
+    response = await log_usage(
+        client,
+        default_user_headers,
+        machine_id,
+        forge_over_http["slot_id"],
+        forge_over_http["resource_id"],
+        Decimal("10"),
+        duration_seconds=604_800,
+    )
+
+    assert response.status_code == codes.OK, response.text
+
+
+async def test_a_negative_material_amount_is_refused(
+    client: AsyncClient, default_user_headers, forge_over_http
+):
+    """The same hole by another door: amount is priced and added to the total."""
+    machine_id = await make_machine(client, default_user_headers, forge_over_http, LIMIT)
+
+    response = await log_usage(
+        client,
+        default_user_headers,
+        machine_id,
+        forge_over_http["slot_id"],
+        forge_over_http["resource_id"],
+        Decimal("-500"),
+    )
+
+    assert response.status_code == codes.UNPROCESSABLE_ENTITY, response.text
+
+
+async def test_using_none_of_a_resource_is_still_allowed(
+    client: AsyncClient, default_user_headers, forge_over_http
+):
+    """Zero is not the thing being refused -- a slot can consume nothing."""
+    machine_id = await make_machine(client, default_user_headers, forge_over_http, LIMIT)
+
+    response = await log_usage(
+        client,
+        default_user_headers,
+        machine_id,
+        forge_over_http["slot_id"],
+        forge_over_http["resource_id"],
+        Decimal("0"),
+    )
+
+    assert response.status_code == codes.OK, response.text
+
+
+async def test_a_refused_usage_bills_nothing_and_takes_no_machine(
+    client: AsyncClient,
+    default_user_headers,
+    forge_over_http,
+    session: AsyncSession,
+):
+    """The point of the bound, rather than the status code it answers with.
+
+    A refusal has to happen before anything is written: no usage row to sum
+    into the member's balance, and the machine still free for whoever wants
+    it. Checked for the negative duration because that is the value that
+    would have produced a credit.
+    """
+    machine_id = await make_machine(client, default_user_headers, forge_over_http, LIMIT)
+
+    refused = await log_usage(
+        client,
+        default_user_headers,
+        machine_id,
+        forge_over_http["slot_id"],
+        forge_over_http["resource_id"],
+        Decimal("10"),
+        duration_seconds=-36_000,
+    )
+    assert refused.status_code == codes.UNPROCESSABLE_ENTITY, refused.text
+
+    usages = (
+        await session.scalars(
+            select(MachineUsage).where(MachineUsage.machine_id == machine_id)
+        )
+    ).all()
+    assert usages == []
+
+    still_free = await session.scalar(
+        select(Machine.active_usage_id)
+        .where(Machine.id == machine_id)
+        .execution_options(populate_existing=True)
+    )
+    assert still_free is None

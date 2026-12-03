@@ -21,7 +21,7 @@ from schemas.responses import (
     ResourceSlotInfo,
 )
 
-from ..deps import DBSession, PermittedUserChecker
+from ..deps import DBSession, Limit, Offset, PermittedUserChecker
 from models.user import User
 from schemas.enums import LogType, Permissions
 
@@ -157,8 +157,8 @@ async def get_all_machine_types(
     current_user: Annotated[
         User, Depends(PermittedUserChecker({Permissions.CAN_SEE_MACHINE_TYPES}))
     ],
-    limit: int = 20,
-    offset: int = 0,
+    limit: Limit = 20,
+    offset: Offset = 0,
     order_by: Literal["name", "num_machines", "slots"] = "name",
     descending: bool = False,
 ):

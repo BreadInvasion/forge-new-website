@@ -41,7 +41,7 @@ export const FailAMachineForm: React.FC = () => {
     // The machines the backend would accept a failure for: the ones running a
     // print that has not already been failed. Asking the backend keeps this
     // list and its rule in one place, and means a machine drops off the form
-    // as soon as auto-clear releases it.
+    // as soon as a volunteer clears it.
     const [failableIds, setFailableIds] = useState<Set<string>>(new Set());
 
     const loadFailable = () => {

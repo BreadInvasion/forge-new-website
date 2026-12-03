@@ -19,7 +19,7 @@ from schemas.responses import (
     ResourceSlotDetails,
 )
 
-from ..deps import DBSession, PermittedUserChecker
+from ..deps import DBSession, Limit, Offset, PermittedUserChecker
 from models.user import User
 from schemas.enums import LogType, Permissions
 
@@ -132,8 +132,8 @@ async def get_all_resource_slots(
     current_user: Annotated[
         User, Depends(PermittedUserChecker({Permissions.CAN_SEE_RESOURCE_SLOTS}))
     ],
-    limit: int = 20,
-    offset: int = 0,
+    limit: Limit = 20,
+    offset: Offset = 0,
     order_by: Literal[
         "db_name",
         "display_name",

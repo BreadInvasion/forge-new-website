@@ -14,7 +14,7 @@ from models.machine_usage import MachineUsage
 from schemas.requests import MachineCreateRequest, MachineEditRequest
 from schemas.responses import AuditLogModel, CreateResponse, MachineDetails, MachineInfo
 
-from ..deps import DBSession, PermittedUserChecker
+from ..deps import DBSession, Limit, Offset, PermittedUserChecker
 from models.user import User
 from schemas.enums import LogType, Permissions
 
@@ -130,8 +130,8 @@ async def get_all_machines(
     current_user: Annotated[
         User, Depends(PermittedUserChecker({Permissions.CAN_SEE_MACHINES}))
     ],
-    limit: int = 20,
-    offset: int = 0,
+    limit: Limit = 20,
+    offset: Offset = 0,
     order_by: Literal[
         "name",
         "type",
