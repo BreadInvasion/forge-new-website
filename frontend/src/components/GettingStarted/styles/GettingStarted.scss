@@ -1,0 +1,686 @@
+// =============================================================================
+// Getting Started — Figma frame "New Member Page" (97:929)
+// =============================================================================
+// A hero, a rail of five numbered steps, then the five step sections the rail
+// points at. The frame alternates the section background (white, #eef2f8) and
+// the ruler colour (red, navy) down the page.
+//
+// The nav bar and footer in the frame are the site-wide ones App renders.
+// =============================================================================
+
+// PageRuler hides itself at exactly this width; above it the content has to
+// leave room for the strip down the left. --content-px already does that at
+// every width where the strip is drawn.
+$bp-ruler: 768px;
+$bp-wide: 1200px;
+$bp-mid: 900px;
+
+.gs-page {
+    display: flex;
+    flex-direction: column;
+    flex: 1 0 auto;
+}
+
+// -----------------------------------------------------------------------------
+// Step rail
+// -----------------------------------------------------------------------------
+
+.gs-steps {
+    position: relative;
+    background-color: var(--color-white);
+    // Figma draws this as a 1450x5 red rectangle sitting under the rail.
+    border-bottom: 5px solid var(--color-red);
+    padding: 6px var(--space-6);
+}
+
+.gs-steps__list {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-4) 30px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.gs-steps__link {
+    display: inline-flex;
+    align-items: center;
+    gap: 15px;
+    text-decoration: none;
+    border-radius: var(--radius-sm);
+    padding: 2px 4px;
+
+    &:hover .gs-steps__label,
+    &:focus-visible .gs-steps__label {
+        color: var(--color-red);
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--color-navy-mid);
+        outline-offset: 2px;
+    }
+}
+
+.gs-steps__number {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background-color: var(--color-red);
+    color: var(--color-white);
+    font-family: var(--font-display), 'Funnel Display', sans-serif;
+    font-weight: 700;
+    font-size: var(--text-xl);
+    line-height: 1;
+}
+
+.gs-steps__label {
+    font-family: var(--font-display), 'Funnel Display', sans-serif;
+    font-weight: 700;
+    font-size: 24px;
+    line-height: 1.25;
+    color: var(--color-navy);
+    white-space: nowrap;
+    transition: color 0.15s ease;
+}
+
+@media (max-width: #{$bp-wide}) {
+    .gs-steps__label { font-size: var(--text-lg); }
+    .gs-steps__number { width: 24px; height: 24px; font-size: var(--text-md); }
+    .gs-steps__list { gap: var(--space-3) var(--space-5); }
+}
+
+// -----------------------------------------------------------------------------
+// Section shell
+// -----------------------------------------------------------------------------
+
+.gs-section {
+    position: relative;
+    overflow: hidden;
+    padding: 50px var(--content-px-r) 72px var(--content-px);
+    // Anchored from the step rail, which would otherwise hide the heading
+    // under the fixed nav bar.
+    scroll-margin-top: var(--navbar-height);
+}
+
+.gs-section--white { background-color: var(--color-white); }
+.gs-section--light { background-color: var(--color-bg-light); }
+
+.gs-section__inner {
+    position: relative;
+    z-index: 1;
+}
+
+// Step 5 puts its card beside the heading rather than under it.
+.gs-section__inner--split {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 48px;
+    align-items: start;
+
+    .gs-section__header { margin-bottom: 0; }
+
+    @media (max-width: #{$bp-mid}) {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.gs-section__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-8);
+    margin-bottom: var(--space-10);
+
+    @media (max-width: #{$bp-mid}) {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: var(--space-5);
+    }
+}
+
+.gs-section__heading { max-width: 640px; }
+
+.gs-section__step {
+    margin: 0;
+    font-family: var(--font-display), 'Funnel Display', sans-serif;
+    font-weight: 700;
+    font-size: var(--text-md);
+    line-height: 1.25;
+    letter-spacing: 1.12px;
+    color: var(--color-red);
+}
+
+.gs-section__title {
+    margin: var(--space-3) 0 0;
+    font-family: var(--font-display), 'Funnel Display', sans-serif;
+    font-weight: 700;
+    font-size: var(--text-3xl);
+    line-height: 1.25;
+    color: var(--color-navy);
+}
+
+.gs-section__subtitle {
+    margin: var(--space-4) 0 0;
+    max-width: 572px;
+    font-family: var(--font-display), 'Funnel Display', sans-serif;
+    font-weight: 600;
+    font-size: var(--text-md);
+    line-height: 1.25;
+    letter-spacing: 1.12px;
+    color: var(--color-slate);
+}
+
+.gs-inline-link {
+    font-weight: 800;
+    color: var(--color-red);
+    text-decoration: none;
+
+    &:hover { text-decoration: underline; }
+}
+
+// The same red-on-navy button the membership bar uses.
+.gs-button {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    min-width: 257px;
+    height: 42px;
+    padding: 0 var(--space-4);
+    background-color: var(--color-red);
+    border: 2px solid var(--color-navy);
+    border-radius: var(--radius-md);
+    color: var(--color-white);
+    font-family: var(--font-display), 'Funnel Display', sans-serif;
+    font-weight: 600;
+    font-size: 24px;
+    line-height: 1;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: filter 0.15s ease, transform 0.15s ease;
+
+    &:hover { filter: brightness(1.1); }
+    &:active { transform: translateY(1px); }
+
+    &:focus-visible {
+        outline: 3px solid var(--color-navy-mid);
+        outline-offset: 2px;
+    }
+
+    @media (max-width: #{$bp-mid}) {
+        min-width: 0;
+        font-size: var(--text-xl);
+    }
+}
+
+// -----------------------------------------------------------------------------
+// Card grids
+// -----------------------------------------------------------------------------
+
+.gs-cards {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.gs-cards--files {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: var(--space-6);
+
+    @media (max-width: #{$bp-wide}) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    @media (max-width: #{$bp-ruler}) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+.gs-cards--materials {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 48px;
+
+    @media (max-width: #{$bp-mid}) { grid-template-columns: minmax(0, 1fr); gap: var(--space-6); }
+}
+
+.gs-cards--machines {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 48px;
+
+    @media (max-width: #{$bp-wide}) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-8); }
+    @media (max-width: #{$bp-ruler}) { grid-template-columns: minmax(0, 1fr); }
+}
+
+.gs-cards--find {
+    grid-template-columns: repeat(2, minmax(0, 426px));
+    gap: 73px;
+    justify-content: center;
+
+    @media (max-width: #{$bp-wide}) { gap: var(--space-8); }
+    @media (max-width: #{$bp-mid}) { grid-template-columns: minmax(0, 1fr); }
+}
+
+.gs-cards--register {
+    grid-template-columns: minmax(0, 350px);
+    justify-content: end;
+
+    @media (max-width: #{$bp-mid}) { justify-content: start; }
+}
+
+// -----------------------------------------------------------------------------
+// Step 1 — file type cards
+// -----------------------------------------------------------------------------
+
+.gs-file {
+    display: flex;
+    flex-direction: column;
+    min-height: 284px;
+    padding: 18px 16px 20px;
+    background-color: var(--color-white);
+    border: 1px solid var(--color-slate);
+    border-radius: var(--radius-sm);
+}
+
+.gs-file__ext {
+    margin: 0;
+    font-family: var(--font-display), 'Funnel Display', sans-serif;
+    font-weight: 700;
+    font-size: 24px;
+    line-height: 1.25;
+    letter-spacing: 1.68px;
+    color: var(--color-navy);
+}
+
+.gs-file__dot { color: var(--color-red); }
+
+.gs-file__body { margin-top: var(--space-8); }
+
+.gs-file__machines {
+    margin: 0;
+    font-family: var(--font-display), 'Funnel Display', sans-serif;
+    font-weight: 700;
+    font-size: var(--text-xl);
+    line-height: 1.25;
+    letter-spacing: 1.4px;
+    color: var(--color-slate);
+}
+
+.gs-file__desc {
+    margin: var(--space-2) 0 0;
+    font-family: var(--font-display), 'Funnel Display', sans-serif;
+    font-weight: 600;
+    font-size: 15px;
+    line-height: 1.25;
+    color: var(--color-slate);
+}
+
+// -----------------------------------------------------------------------------
+// Step 2 — material price cards
+// -----------------------------------------------------------------------------
+
+.gs-material {
+    min-height: 260px;
+    padding: 0 15px 15px;
+    border: 1px solid var(--color-navy-light);
+    border-radius: var(--radius-sm);
+}
+
+.gs-material__name {
+    margin: 26px 0 0;
+    padding: 0 11px;
+    font-family: var(--font-display), 'Funnel Display', sans-serif;
+    font-weight: 700;
+    font-size: 24px;
+    line-height: 1.25;
+    letter-spacing: 1.68px;
+    color: var(--color-navy);
+}
+
+.gs-material__rows { margin: var(--space-8) 0 0; }
+
+.gs-material__row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    min-height: 52px;
+    padding: 0 11px;
+    // Figma draws a rule above every row, the first one included.
+    border-top: 1px solid rgba(49, 81, 156, 0.8);
+}
+
+.gs-material__label {
+    font-family: var(--font-display), 'Funnel Display', sans-serif;
+    font-weight: 500;
+    font-size: var(--text-xl);
+    line-height: 1.25;
+    letter-spacing: 1.4px;
+    color: var(--color-slate);
+}
+
+.gs-material__price {
+    margin: 0;
+    letter-spacing: 1.26px;
+    text-align: right;
+    white-space: nowrap;
+}
+
+.gs-material__amount {
+    font-family: var(--font-display), 'Funnel Display', sans-serif;
+    font-weight: 700;
+    font-size: var(--text-lg);
+    line-height: 1.25;
+    color: var(--color-navy-mid);
+}
+
+.gs-material__unit {
+    font-family: var(--font-display), 'Funnel Display', sans-serif;
+    font-weight: 500;
+    font-size: 15px;
+    line-height: 1.25;
+    color: var(--color-slate);
+}
+
+// -----------------------------------------------------------------------------
+// Step 3 — machine cards
+// -----------------------------------------------------------------------------
+
+.gs-machine {
+    display: flex;
+    flex-direction: column;
+    min-height: 284px;
+    padding: 13px 22px 28px;
+    background-color: var(--color-white);
+    border: 1px solid var(--color-slate);
+    border-radius: var(--radius-sm);
+}
+
+.gs-machine__tag {
+    align-self: flex-start;
+    margin: 0;
+    padding: 0 10px;
+    height: 27px;
+    display: inline-flex;
+    align-items: center;
+    background-color: var(--color-light-blue);
+    border-radius: var(--radius-sm);
+    font-family: var(--font-display), 'Funnel Display', sans-serif;
+    font-weight: 700;
+    font-size: 15px;
+    line-height: 1.25;
+    letter-spacing: 1.05px;
+    color: var(--color-white);
+}
+
+.gs-machine__name {
+    margin: var(--space-1) 0 0;
+    font-family: var(--font-display), 'Funnel Display', sans-serif;
+    font-weight: 700;
+    font-size: 24px;
+    line-height: 1.25;
+    letter-spacing: 1.68px;
+    color: var(--color-navy);
+}
+
+.gs-machine__desc {
+    margin: var(--space-4) 0 0;
+    font-family: var(--font-display), 'Funnel Display', sans-serif;
+    font-weight: 600;
+    font-size: 15px;
+    line-height: 1.25;
+    letter-spacing: 1.05px;
+    color: var(--color-slate);
+}
+
+// "BEST FOR" and its chips sit on the card's floor, whatever the description
+// above them runs to.
+.gs-machine__best-label {
+    margin: auto 0 0;
+    padding-top: var(--space-6);
+    font-family: var(--font-display), 'Funnel Display', sans-serif;
+    font-weight: 600;
+    font-size: 15px;
+    line-height: 1.25;
+    letter-spacing: 1.05px;
+    color: var(--color-red);
+}
+
+.gs-machine__chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    margin: var(--space-2) 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.gs-chip {
+    display: inline-flex;
+    align-items: center;
+    height: 27px;
+    padding: 0 5px;
+    background-color: var(--color-red-muted);
+    border-radius: var(--radius-sm);
+    font-family: var(--font-display), 'Funnel Display', sans-serif;
+    font-weight: 600;
+    font-size: 15px;
+    line-height: 1.25;
+    letter-spacing: 1.05px;
+    color: var(--color-white);
+}
+
+// -----------------------------------------------------------------------------
+// Step 4 and 5 — panels with a gradient head
+// -----------------------------------------------------------------------------
+
+.gs-panel {
+    display: flex;
+    flex-direction: column;
+    min-height: 260px;
+    border: 1px solid var(--color-navy-light);
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+}
+
+.gs-panel__head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-5);
+    min-height: 84px;
+    padding: 0 var(--space-8);
+    background: linear-gradient(to right, var(--color-navy) 0%, var(--color-navy-light) 100%);
+}
+
+.gs-panel__title {
+    margin: 0;
+    font-family: var(--font-display), 'Funnel Display', sans-serif;
+    font-weight: 700;
+    font-size: 36px;
+    line-height: 1.25;
+    letter-spacing: 2.52px;
+    color: var(--color-white);
+}
+
+.gs-panel__pin {
+    width: 25px;
+    height: 34px;
+    flex: 0 0 auto;
+}
+
+.gs-panel__body { flex: 1 1 auto; }
+
+// Hours rows
+.gs-hours { margin: 0; }
+
+.gs-hours__row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    min-height: 52px;
+    padding: 0 var(--space-8);
+
+    & + & { border-top: 1px solid rgba(49, 81, 156, 0.8); }
+}
+
+.gs-hours__day {
+    font-family: var(--font-display), 'Funnel Display', sans-serif;
+    font-weight: 500;
+    font-size: var(--text-xl);
+    line-height: 1.25;
+    letter-spacing: 1.4px;
+    color: var(--color-slate);
+}
+
+.gs-hours__value {
+    margin: 0;
+    font-family: var(--font-display), 'Funnel Display', sans-serif;
+    font-weight: 700;
+    font-size: var(--text-lg);
+    line-height: 1.25;
+    letter-spacing: 1.26px;
+    text-align: right;
+    color: var(--color-navy-mid);
+}
+
+.gs-hours__link {
+    color: inherit;
+    text-decoration: none;
+
+    &:hover { text-decoration: underline; }
+}
+
+.gs-location {
+    margin: 0;
+    padding: var(--space-4) var(--space-8) var(--space-6);
+    font-family: var(--font-display), 'Funnel Display', sans-serif;
+    font-weight: 500;
+    font-size: var(--text-xl);
+    line-height: 1.25;
+    letter-spacing: 1.4px;
+    color: var(--color-slate);
+
+    strong {
+        font-weight: 700;
+        color: var(--color-red);
+    }
+}
+
+// -----------------------------------------------------------------------------
+// Step 5 — register card
+// -----------------------------------------------------------------------------
+
+.gs-panel--register {
+    min-height: 0;
+    background-color: var(--color-white);
+    border-color: var(--color-slate);
+    border-radius: 6px;
+}
+
+.gs-panel__title--sm {
+    font-size: var(--text-2xl);
+    letter-spacing: normal;
+}
+
+.gs-panel--register .gs-panel__head {
+    min-height: 0;
+    padding: var(--space-4) var(--space-5);
+}
+
+.gs-register {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 18px var(--space-5) var(--space-5);
+}
+
+.gs-register__lead {
+    margin: 0;
+    font-family: var(--font-body), 'Funnel Display', sans-serif;
+    font-weight: 500;
+    font-size: var(--text-base);
+    line-height: 20px;
+    color: var(--color-navy);
+
+    strong {
+        font-weight: 700;
+        color: var(--color-red);
+    }
+}
+
+.gs-register__benefits {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.gs-register__benefit {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-3);
+    font-family: var(--font-body), 'Funnel Display', sans-serif;
+    font-weight: 500;
+    font-size: var(--text-base);
+    line-height: 20px;
+    color: var(--color-navy);
+}
+
+.gs-register__check {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background-color: var(--color-red);
+    color: var(--color-white);
+    font-size: var(--text-sm);
+    font-weight: 700;
+    line-height: 1;
+}
+
+.gs-register__cta {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 14px 18px;
+    background-color: var(--color-red);
+    border-radius: 4px;
+    color: var(--color-white);
+    font-family: var(--font-body), 'Funnel Display', sans-serif;
+    font-weight: 700;
+    font-size: 15px;
+    line-height: 1.2;
+    text-decoration: none;
+    transition: filter 0.15s ease, transform 0.15s ease;
+
+    &:hover { filter: brightness(1.1); }
+    &:active { transform: translateY(1px); }
+
+    &:focus-visible {
+        outline: 3px solid var(--color-navy-mid);
+        outline-offset: 2px;
+    }
+}
+
+// -----------------------------------------------------------------------------
+// Narrow screens
+// -----------------------------------------------------------------------------
+
+@media (max-width: #{$bp-mid}) {
+    .gs-section {
+        padding-top: var(--space-8);
+        padding-bottom: var(--space-10);
+    }
+
+    .gs-section__title { font-size: 26px; }
+    .gs-panel__title { font-size: 28px; }
+    .gs-steps__link { padding: 2px; }
+}
