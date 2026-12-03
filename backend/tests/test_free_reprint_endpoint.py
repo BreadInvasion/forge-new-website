@@ -139,6 +139,27 @@ async def log_usage(
     )
 
 
+async def preview_usage(
+    client: AsyncClient, headers, machine_id, slot_id, resource_id, amount, **extra
+):
+    """What log_usage would come to, asked of /preview instead."""
+    return await client.post(
+        f"/use/{machine_id}/preview",
+        headers=headers,
+        json={
+            "resource_usages": {
+                slot_id: {
+                    "resource_id": resource_id,
+                    "amount": str(amount),
+                    "is_own_material": False,
+                }
+            },
+            "duration_seconds": 60,
+            **extra,
+        },
+    )
+
+
 async def fail_and_clear(client: AsyncClient, headers, machine_id):
     """What a volunteer does: mark the print failed, then free the machine."""
     failed = await client.post(
@@ -484,3 +505,185 @@ async def test_a_refused_usage_bills_nothing_and_takes_no_machine(
         .execution_options(populate_existing=True)
     )
     assert still_free is None
+
+
+# --- Previewing a usage ------------------------------------------------------
+#
+# The form asks what a submission would come to before making it, so a reprint
+# that does not qualify can be explained instead of charged. The answer has to
+# match what logging it would actually do, and asking must not itself cost the
+# member anything -- not the machine, not a usage row, and above all not the
+# failed print the reprint would have claimed.
+
+
+async def test_a_preview_logs_nothing_and_takes_no_machine(
+    client: AsyncClient, default_user_headers, forge_over_http, session: AsyncSession
+):
+    machine_id = await make_machine(client, default_user_headers, forge_over_http, LIMIT)
+
+    quote = await preview_usage(
+        client,
+        default_user_headers,
+        machine_id,
+        forge_over_http["slot_id"],
+        forge_over_http["resource_id"],
+        Decimal("50"),
+    )
+
+    assert quote.status_code == codes.OK, quote.text
+    usages = (
+        await session.scalars(
+            select(MachineUsage).where(MachineUsage.machine_id == machine_id)
+        )
+    ).all()
+    assert usages == []
+    still_free = await session.scalar(
+        select(Machine.active_usage_id)
+        .where(Machine.id == machine_id)
+        .execution_options(populate_existing=True)
+    )
+    assert still_free is None
+
+
+async def test_a_preview_says_why_a_reprint_would_be_charged(
+    client: AsyncClient, default_user_headers, forge_over_http
+):
+    """The size rule, previewed: a 50g failure does not cover a 10g reprint."""
+    machine_id = await make_machine(client, default_user_headers, forge_over_http, LIMIT)
+    first = await log_usage(
+        client,
+        default_user_headers,
+        machine_id,
+        forge_over_http["slot_id"],
+        forge_over_http["resource_id"],
+        Decimal("50"),
+    )
+    assert first.status_code == codes.OK, first.text
+    await fail_and_clear(client, default_user_headers, machine_id)
+
+    quote = await preview_usage(
+        client,
+        default_user_headers,
+        machine_id,
+        forge_over_http["slot_id"],
+        forge_over_http["resource_id"],
+        Decimal("10"),
+        is_reprint=True,
+    )
+
+    assert quote.status_code == codes.OK, quote.text
+    body = quote.json()
+    assert body["free_reprint"] is False
+    assert "50.0g" in body["reprint_note"]
+    # And it says what it says for the right reason: the failure is still
+    # there to be claimed, so this is the size rule and not an empty pool.
+    assert "unclaimed" in body["reprint_note"]
+
+
+async def test_previewing_a_free_reprint_does_not_spend_the_failure(
+    client: AsyncClient, default_user_headers, forge_over_http
+):
+    """The one that would hurt most to get wrong.
+
+    A preview that claimed the failure would answer "free" and then leave the
+    real submission to be charged, having silently used up the thing it was
+    reporting on. So: preview twice, then actually log it, and the free
+    reprint must still be there at the end.
+    """
+    machine_id = await make_machine(client, default_user_headers, forge_over_http, LIMIT)
+    first = await log_usage(
+        client,
+        default_user_headers,
+        machine_id,
+        forge_over_http["slot_id"],
+        forge_over_http["resource_id"],
+        Decimal("50"),
+    )
+    assert first.status_code == codes.OK, first.text
+    await fail_and_clear(client, default_user_headers, machine_id)
+
+    for _ in range(2):
+        quote = await preview_usage(
+            client,
+            default_user_headers,
+            machine_id,
+            forge_over_http["slot_id"],
+            forge_over_http["resource_id"],
+            Decimal("50"),
+            is_reprint=True,
+        )
+        assert quote.status_code == codes.OK, quote.text
+        assert quote.json()["free_reprint"] is True
+        # Numerically, because a free reprint sets the cost to a plain zero
+        # while a charged one carries Decimal places -- "0" and "0.00000" are
+        # the same bill and the test should not care which spelling it gets.
+        assert Decimal(quote.json()["cost"]) == 0
+
+    logged = await log_usage(
+        client,
+        default_user_headers,
+        machine_id,
+        forge_over_http["slot_id"],
+        forge_over_http["resource_id"],
+        Decimal("50"),
+        is_reprint=True,
+    )
+
+    assert logged.status_code == codes.OK, logged.text
+    assert logged.json()["free_reprint"] is True
+    assert Decimal(logged.json()["cost"]) == 0
+
+
+async def test_a_preview_refuses_what_a_submission_would_refuse(
+    client: AsyncClient, default_user_headers, forge_over_http
+):
+    """A machine already running something cannot be previewed onto either."""
+    machine_id = await make_machine(client, default_user_headers, forge_over_http, LIMIT)
+    running = await log_usage(
+        client,
+        default_user_headers,
+        machine_id,
+        forge_over_http["slot_id"],
+        forge_over_http["resource_id"],
+        Decimal("10"),
+    )
+    assert running.status_code == codes.OK, running.text
+
+    quote = await preview_usage(
+        client,
+        default_user_headers,
+        machine_id,
+        forge_over_http["slot_id"],
+        forge_over_http["resource_id"],
+        Decimal("10"),
+    )
+
+    assert quote.status_code == codes.CONFLICT, quote.text
+
+
+async def test_a_preview_quotes_the_same_cost_that_gets_charged(
+    client: AsyncClient, default_user_headers, forge_over_http
+):
+    """The whole point of sharing price_usage: the quote is the bill."""
+    machine_id = await make_machine(client, default_user_headers, forge_over_http, LIMIT)
+
+    quote = await preview_usage(
+        client,
+        default_user_headers,
+        machine_id,
+        forge_over_http["slot_id"],
+        forge_over_http["resource_id"],
+        Decimal("40"),
+    )
+    logged = await log_usage(
+        client,
+        default_user_headers,
+        machine_id,
+        forge_over_http["slot_id"],
+        forge_over_http["resource_id"],
+        Decimal("40"),
+    )
+
+    assert quote.status_code == codes.OK, quote.text
+    assert logged.status_code == codes.OK, logged.text
+    assert quote.json()["cost"] == logged.json()["cost"]

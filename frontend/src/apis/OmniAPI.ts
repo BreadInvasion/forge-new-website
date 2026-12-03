@@ -96,6 +96,25 @@ export const OmniAPI = {
 
         return response.data;
     },
+    // What a usage would come to, without logging it. Same body as use(),
+    // same answer shape; the backend runs the identical checks and pricing
+    // and writes nothing. The form asks before submitting so a reprint that
+    // does not qualify can be explained before it is charged.
+    previewUse: async (machine_id: string, data: Record<string, any>) => {
+        const response = await api.request({
+            url: `/use/${machine_id}/preview`,
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${localStorage.getItem("authToken")}`,
+            },
+            data: data,
+        });
+        if (response.status != 200) throw response.data;
+
+        return response.data;
+    },
+
     use: async (machine_id: string, data: Record<string, any>) => {
         const response = await api.request({
             url: `/use/${machine_id}`,

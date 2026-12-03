@@ -215,9 +215,16 @@ async def claim_free_reprint(
             "material, which a free reprint doesn't cover."
         )
 
+    # "still unclaimed" rather than just "nearest", because a member reading
+    # this knows what they have had fail. Naming a small print as their
+    # nearest when a matching one failed last week reads as the rule being
+    # broken, when what actually happened is that the matching failure has
+    # already had its free reprint. Saying so is the difference between a
+    # refusal they can check and one they will bring to a volunteer.
     return None, (
         CHARGED + f"a free reprint replaces the print that failed, so it has "
         f"to be within {amount(TOLERANCE, unit)} of that print's size. The "
-        f"nearest failed print of yours is {amount(*nearest)}, and this one "
-        f"is {amount(used, unit)}."
+        f"nearest failed print of yours still unclaimed is {amount(*nearest)}, "
+        f"and this one is {amount(used, unit)}. Any closer failure of yours "
+        f"has already had its free reprint."
     )

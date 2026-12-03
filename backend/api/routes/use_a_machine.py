@@ -1,3 +1,4 @@
+from dataclasses import dataclass
 from decimal import Decimal
 from typing import Annotated
 from uuid import UUID
@@ -12,6 +13,7 @@ from models.machine import Machine
 from models.machine_type import MachineType
 from models.resource_slot import ResourceSlot
 from models.resource_usage_quantity import ResourceUsageQuantity
+from models.semester import Semester
 from models.state import State
 from schemas.requests import MachineUsageRequest
 
@@ -22,6 +24,7 @@ from schemas.enums import LogType, Permissions
 
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 router = APIRouter()
@@ -93,16 +96,36 @@ async def get_usage_schema(
     )
 
 
-@router.post("/use/{machine_id}")
-async def use_a_machine(
+@dataclass
+class PricedUsage:
+    """What a submission would come to, worked out without writing anything."""
+
+    machine: Machine
+    semester: Semester | None
+    quantities: list[ResourceUsageQuantity]
+    total_cost: Decimal
+    reprint_of: MachineUsage | None
+    reprint_note: str | None
+
+
+async def price_usage(
     machine_id: UUID,
     request: MachineUsageRequest,
-    session: DBSession,
-    current_user: Annotated[
-        User, Depends(PermittedUserChecker({Permissions.CAN_USE_MACHINES}))
-    ],
-) -> MachineUsageResult:
-    """Log a machine usage for the provided machine ID."""
+    session: AsyncSession,
+    current_user: User,
+) -> PricedUsage:
+    """Check a submission and work out what it costs. Writes nothing.
+
+    Logging a usage and previewing one have to agree about every part of this
+    -- which machines may be used, which slots are required, what the material
+    comes to, and whether a free reprint is owed -- so they ask the same
+    function rather than keeping two copies of the rules. A preview that
+    priced a print its own way would drift from the charge eventually, and a
+    preview that disagrees with the bill is worse than none.
+
+    Raises the same 404s, 409s and 400s a submission would, so a caller that
+    cannot log a usage cannot preview one either.
+    """
 
     machine = await session.scalar(
         select(Machine)
@@ -246,6 +269,66 @@ async def use_a_machine(
         )
         if reprint_of is not None:
             total_cost = 0
+
+    return PricedUsage(
+        machine=machine,
+        semester=current_semester,
+        quantities=resource_usage_quantities,
+        total_cost=total_cost,
+        reprint_of=reprint_of,
+        reprint_note=reprint_note,
+    )
+
+
+@router.post("/use/{machine_id}/preview")
+async def preview_a_machine_usage(
+    machine_id: UUID,
+    request: MachineUsageRequest,
+    session: DBSession,
+    current_user: Annotated[
+        User, Depends(PermittedUserChecker({Permissions.CAN_USE_MACHINES}))
+    ],
+) -> MachineUsageResult:
+    """What this submission would come to, with nothing logged and nothing charged.
+
+    Ticking the reprint box is a claim about a print that failed, and whether
+    it holds depends on the size of what is being run now -- which the form
+    cannot work out on its own. Without this the member found out by being
+    charged: the usage was already logged and the machine already taken by
+    the time the reason reached the screen. Asking first turns that into a
+    question they can answer.
+    """
+
+    priced = await price_usage(machine_id, request, session, current_user)
+    # price_usage writes nothing today. The rollback is here so that a preview
+    # still cannot leave a usage behind if that ever stops being true.
+    await session.rollback()
+
+    return MachineUsageResult(
+        cost=priced.total_cost,
+        free_reprint=priced.reprint_of is not None,
+        reprint_note=priced.reprint_note,
+    )
+
+
+@router.post("/use/{machine_id}")
+async def use_a_machine(
+    machine_id: UUID,
+    request: MachineUsageRequest,
+    session: DBSession,
+    current_user: Annotated[
+        User, Depends(PermittedUserChecker({Permissions.CAN_USE_MACHINES}))
+    ],
+) -> MachineUsageResult:
+    """Log a machine usage for the provided machine ID."""
+
+    priced = await price_usage(machine_id, request, session, current_user)
+    machine = priced.machine
+    current_semester = priced.semester
+    resource_usage_quantities = priced.quantities
+    total_cost = priced.total_cost
+    reprint_of = priced.reprint_of
+    reprint_note = priced.reprint_note
 
     machine_usage = MachineUsage(
         machine=machine,

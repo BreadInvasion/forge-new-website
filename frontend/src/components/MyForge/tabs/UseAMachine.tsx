@@ -59,6 +59,10 @@ export const DynamicMachineForm: React.FC = () => {
     const [resourceUsageForm, setResourceUsageForm] = useState<ReactNode>(null);
     const [page, setPage] = useState<number>(1);
     const [status, setStatus] = useState<{ text: string; type: "error" | "success" | "warning" | "" }>({ text: "", type: "" });
+    // Set when a reprint has been previewed and will not be free: holds the
+    // reason, and turns the next submit into a confirmation. Null means
+    // nothing has been quoted, so a submit previews first.
+    const [confirmCharge, setConfirmCharge] = useState<string | null>(null);
     const navigate = useNavigate();
     const { hasPermission } = useAuth();
     // Disabled machines are only listed for machine editors / superusers, and can't be selected by anyone
@@ -151,6 +155,13 @@ export const DynamicMachineForm: React.FC = () => {
         return Number.isFinite(n) ? n : 0;
     };
 
+    // A quote is only good for the numbers it was given. Touch the material,
+    // the duration, the machine or the reprint box and the confirmation has
+    // to be earned again, so nobody can be charged against a stale answer.
+    useEffect(() => {
+        setConfirmCharge(null);
+    }, [slotValues, formData.hours, formData.minutes, formData.reprint, selectedMachineId]);
+
     /**
      * Handle Form Submission
      */
@@ -187,6 +198,25 @@ export const DynamicMachineForm: React.FC = () => {
         console.log("Usage Data:", usageData);
 
         try {
+            // Ticking the reprint box is a claim, and whether it holds depends
+            // on the size of this print against the failed one. Ask before
+            // logging anything, so a member whose reprint does not qualify is
+            // told why and gets to decide -- rather than reading the reason
+            // off a charge that has already landed and a machine already
+            // taken. Only the charged answer stops here; a free one carries
+            // straight on.
+            if (formData.reprint && confirmCharge === null) {
+                const quote = await OmniAPI.previewUse(selectedMachineId, usageData);
+                if (!quote?.free_reprint && quote?.reprint_note) {
+                    setConfirmCharge(quote.reprint_note);
+                    updateStatus(
+                        `${quote.reprint_note} Nothing has been logged. Submit again to run it as a normal paid print, or go back and change it.`,
+                        "warning",
+                    );
+                    return;
+                }
+            }
+
             const response = await OmniAPI.use(selectedMachineId, usageData);
             console.log("Usage Response:", response);
 
@@ -215,6 +245,8 @@ export const DynamicMachineForm: React.FC = () => {
                 updateStatus("This machine is disabled and can't be used.", "error");
             } else if (error.status == 409) {
                 updateStatus("This machine is already in use. Please clear it before submitting a new usage.", "error");
+            } else if (error.status == 400 && /just claimed by another/i.test(detail)) {
+                updateStatus(detail, "warning");
             } else if (error.status == 404) {
                 updateStatus("The selected machine does not exist.", "error");
             } else if (error.status == 403) {
@@ -411,7 +443,7 @@ export const DynamicMachineForm: React.FC = () => {
                 <div className="pagination-buttons">
                     <button type="button" onClick={() => {clearStatus(); setPage(page - 1)}} disabled={page === 1}>Back</button>
                     {page !== 4 && <button type="button" onClick={() => handlePageChange(page + 1)} disabled={page === 4}>Next</button>}
-                    {page == 4 && <button type="submit">Submit</button>}
+                    {page == 4 && <button type="submit">{confirmCharge ? "Submit as a paid print" : "Submit"}</button>}
                 </div>
 
             </form>

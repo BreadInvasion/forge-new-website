@@ -16,8 +16,18 @@ class ResourceSlotAssociation(Base):
     resource_slot_id: Mapped[UUID] = mapped_column(
         DB_UUID(as_uuid=True), ForeignKey("resource_slots.id"), primary_key=True
     )
+    # ON DELETE CASCADE here matches the database, which has carried it since
+    # 2026102705_remove_brand_and_color. Declaring it keeps `alembic check`
+    # quiet: without it autogenerate reads the models as wanting a plain key
+    # and writes "drop the cascade" into the next unrelated migration.
+    #
+    # On a join table the cascade is what you want anyway -- deleting a
+    # resource should take its slot rows with it, and the delete endpoint
+    # refuses while any slot still lists the resource.
     resource_id: Mapped[UUID] = mapped_column(
-        DB_UUID(as_uuid=True), ForeignKey("resources.id"), primary_key=True
+        DB_UUID(as_uuid=True),
+        ForeignKey("resources.id", onupdate="CASCADE", ondelete="CASCADE"),
+        primary_key=True,
     )
 
 
