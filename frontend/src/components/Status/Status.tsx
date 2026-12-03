@@ -81,6 +81,18 @@ export const matchesStatusFilter = (machine: MachineProps, filter: string) => {
     }
 };
 
+/**
+ * The selection that survives clearing `cleared`.
+ *
+ * Only the cleared machine's own panel has gone stale. This used to drop the
+ * selection outright, so clearing one machine blanked the sidebar for a
+ * different one the viewer was reading.
+ */
+export const selectionAfterClear = (
+    prev: MachineProps | null,
+    cleared: MachineProps,
+): MachineProps | null => (prev && prev.id === cleared.id ? null : prev);
+
 const StatusPage: React.FC = () => {
     const [machines, setMachines] = useState<MachineProps[]>([]);
     // Distinct from "no machines": until the first response lands, an empty
@@ -151,10 +163,13 @@ const StatusPage: React.FC = () => {
     );
 
     // Clearing a machine changes what every panel should show, so refetch.
-    const handleCleared = useCallback(() => {
-        setSelectedMachine(null);
-        load();
-    }, [load, setSelectedMachine]);
+    const handleCleared = useCallback(
+        (cleared: MachineProps) => {
+            setSelectedMachine((prev) => selectionAfterClear(prev, cleared));
+            load();
+        },
+        [load, setSelectedMachine],
+    );
 
     return (
         <div className="status-page">

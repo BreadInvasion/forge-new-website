@@ -18,7 +18,11 @@ import {
     type MachineProps,
 } from '../src/components/Status/MachineCard';
 import { getUpNext, UP_NEXT_WINDOW_MS } from '../src/components/Status/components/UpNext';
-import { matchesStatusFilter, STATUS_FILTERS } from '../src/components/Status/Status';
+import {
+    matchesStatusFilter,
+    selectionAfterClear,
+    STATUS_FILTERS,
+} from '../src/components/Status/Status';
 
 const machine = (over: Partial<MachineProps> = {}): MachineProps => ({
     id: over.name ?? 'id',
@@ -190,6 +194,30 @@ describe('matchesStatusFilter', () => {
         const m = machine({ ...usage(10, 60), maintenance_mode: true });
         expect(getStatusText(m)).toBe('In Use');
         expect(matchesStatusFilter(m, 'Maintenance')).toBe(false);
+    });
+});
+
+describe('selectionAfterClear', () => {
+    const a = machine({ name: 'a' });
+    const b = machine({ name: 'b' });
+
+    it('drops the selection when the cleared machine was the selected one', () => {
+        expect(selectionAfterClear(a, a)).toBeNull();
+    });
+
+    it('keeps a different card selected', () => {
+        // Clearing machine A used to blank the sidebar for machine B.
+        expect(selectionAfterClear(b, a)).toBe(b);
+    });
+
+    it('copes with nothing selected', () => {
+        expect(selectionAfterClear(null, a)).toBeNull();
+    });
+
+    it('matches on id rather than identity', () => {
+        // The grid rebuilds its MachineProps on every refetch, so the
+        // selected object is never the same reference as the card's.
+        expect(selectionAfterClear({ ...a }, { ...a })).toBeNull();
     });
 });
 

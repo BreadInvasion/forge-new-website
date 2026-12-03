@@ -326,7 +326,7 @@ const Summary: React.FC = () => {
                                         </div>
                                     </div>
                                     {sessionState === 'failed' && (
-                                        <p className='dash-session-note'>Your print failed. You may want to stop by the Forge</p>
+                                        <p className='dash-session-note'>Your print failed. You may want to stop by the Forge.</p>
                                     )}
                                     {sessionState === 'finished' && (
                                         <p className='dash-session-note'>Your print should be done. Pick it up so a volunteer can clear the machine.</p>
