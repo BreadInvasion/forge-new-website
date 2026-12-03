@@ -3,7 +3,7 @@ import { OmniAPI } from 'src/apis/OmniAPI';
 import rulerMask from 'src/assets/img/ruler-mask-tile.svg?url';
 import type { AllMachinesStatusResponse, MachineStatus } from 'src/interfaces';
 import PageRuler from '../shared/PageRuler';
-import MachineCard, { getProgress, type MachineProps } from './MachineCard';
+import MachineCard, { getMode, getProgress, type MachineProps } from './MachineCard';
 import { SelectedMachineProvider, useSelectedMachine } from './SelectedMachineContext';
 import Highlight from './components/Highlight';
 import Toolbar from './components/Toolbar';
@@ -45,28 +45,37 @@ const toMachines = (data: AllMachinesStatusResponse): MachineProps[] => {
     ];
 };
 
+/**
+ * Every case asks getMode, deliberately.
+ *
+ * These used to read the raw flags, which let a filter and the card it
+ * selects disagree: the flags are not mutually exclusive, so a machine with
+ * both `disabled` and an open usage matched "In Progress" while its card
+ * read "Disabled", and one in maintenance mid-print matched "Maintenance"
+ * while its card read "In Use". getMode is what decides the label, so it has
+ * to be what decides the filter too, or the grid shows cards that contradict
+ * the filter the viewer picked.
+ *
+ * In Progress and Completed split the one mode that has a proportion, on the
+ * same figure and the same boundary getStatusText uses to choose between
+ * "In Use" and "Completed".
+ */
 const matchesStatusFilter = (machine: MachineProps, filter: string) => {
+    const mode = getMode(machine);
     const progress = getProgress(machine.usage_start, machine.usage_duration);
     switch (filter) {
         case 'In Progress':
-            return !machine.failed && machine.in_use === true && progress < 100;
+            return mode === 'in_use' && progress < 100;
         case 'Completed':
-            return !machine.failed && machine.in_use === true && progress === 100;
+            return mode === 'in_use' && progress === 100;
         case 'Available':
-            // A disabled machine is not available, so it has to be excluded
-            // here too, not just given its own filter.
-            return (
-                !machine.in_use &&
-                !machine.failed &&
-                !machine.maintenance_mode &&
-                !machine.disabled
-            );
+            return mode === 'available';
         case 'Failed':
-            return machine.failed === true;
+            return mode === 'failed';
         case 'Maintenance':
-            return machine.maintenance_mode === true;
+            return mode === 'maintenance';
         case 'Disabled':
-            return machine.disabled === true;
+            return mode === 'disabled';
         default:
             return true;
     }
