@@ -2,7 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import locPin from 'src/assets/img/loc-pin.svg?url';
 import StepSection from '../components/StepSection';
-import { HOURS_ROWS } from '../content';
+import { FIND_US_SUBTITLE, HOURS_ROWS, LOCATION } from '../../shared/forgeLocation';
 
 const FindUs: React.FC = () => (
     <StepSection
@@ -11,7 +11,7 @@ const FindUs: React.FC = () => (
         tone="light"
         rulerColor="var(--color-navy-mid)"
         title="Where to Find Us"
-        subtitle={"We're on campus and easy to find. Look for the makerspace signs on the second floor of the DCC."}
+        subtitle={FIND_US_SUBTITLE}
     >
         <div className="gs-cards gs-cards--find">
             <section className="gs-panel" aria-labelledby="find-us-hours">
@@ -39,9 +39,10 @@ const FindUs: React.FC = () => (
                 </header>
                 <div className="gs-panel__body">
                     <p className="gs-location">
-                        We are located in the basement of the{' '}
-                        <strong>Center of Industrial Innovation</strong> building in{' '}
-                        <strong>room CII2037A</strong>
+                        {LOCATION.before}
+                        <strong>{LOCATION.building}</strong>
+                        {LOCATION.between}
+                        <strong>{LOCATION.room}</strong>
                     </p>
                 </div>
             </section>

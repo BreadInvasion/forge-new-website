@@ -16,6 +16,7 @@ const Hamburger: React.FC<HamburgerProps> = ({ showAdmin = false }) => {
                 <NavMenu.Link className='link' href="/getting-started">Create</NavMenu.Link>
                 <NavMenu.Link className='link' href="/status">Status</NavMenu.Link>
                 <NavMenu.Link className='link' href="/hours">Hours</NavMenu.Link>
+                <NavMenu.Link className='link' href="/faq">FAQ</NavMenu.Link>
                 <NavMenu.Link className='link' href="/faq/etiquette">Etiquette</NavMenu.Link>
                 <NavMenu.Link className='link' href="/faq/materials">Materials</NavMenu.Link>
                 <NavMenu.Link className='link' href="/faq/about">About Us</NavMenu.Link>

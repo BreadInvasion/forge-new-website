@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import StepSection from '../components/StepSection';
-import { REGISTER_BENEFITS } from '../content';
+import { DISCORD_INVITE, REGISTER_BENEFITS, REGISTER_LEAD } from '../content';
 
 const Register: React.FC = () => (
     <StepSection
@@ -10,10 +10,8 @@ const Register: React.FC = () => (
         tone="white"
         rulerColor="var(--color-red)"
         layout="split"
-        title="Register"
-        // The frame repeats step 3's subtitle here, which reads as a copy-paste
-        // slip rather than the intended copy. Left as drawn.
-        subtitle={"Find the right tool for your project. Not sure? Ask a volunteer — we're always on-site to help."}
+        title="Register for a Forge Account"
+        subtitle={REGISTER_LEAD}
     >
         <div className="gs-cards gs-cards--register">
             <section className="gs-panel gs-panel--register" aria-labelledby="register-card">
@@ -36,7 +34,19 @@ const Register: React.FC = () => (
                         ))}
                     </ul>
 
-                    <Link className="gs-register__cta" to="/register">Create an Account</Link>
+                    <div className="gs-register__actions">
+                        <Link className="gs-register__cta" to="/register">
+                            Create an Account
+                        </Link>
+                        <a
+                            className="gs-register__cta gs-register__cta--discord"
+                            href={DISCORD_INVITE}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                        >
+                            Join our Discord
+                        </a>
+                    </div>
                 </div>
             </section>
         </div>

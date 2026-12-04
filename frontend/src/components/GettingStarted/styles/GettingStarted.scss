@@ -102,18 +102,38 @@ $bp-mid: 900px;
 .gs-section {
     position: relative;
     overflow: hidden;
-    padding: 50px var(--content-px-r) 72px var(--content-px);
+    padding: 50px 0 72px;
     // Anchored from the step rail, which would otherwise hide the heading
     // under the fixed nav bar.
     scroll-margin-top: var(--navbar-height);
+
+    // The site's line pattern. background-position carries the tile's phase
+    // across the band boundaries, so the bands do not each restart it.
+    &::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background-image: url('../../../assets/img/background.svg');
+        background-repeat: repeat;
+        background-size: 122px 140px;
+        background-position: 0 var(--pattern-y, 0);
+        opacity: 0.03;
+        pointer-events: none;
+    }
 }
 
 .gs-section--white { background-color: var(--color-white); }
 .gs-section--light { background-color: var(--color-bg-light); }
 
+// The band runs the full width; its content stops at the frame's 1440 and
+// centres, so the page does not keep spreading on a wide monitor.
 .gs-section__inner {
     position: relative;
     z-index: 1;
+    box-sizing: border-box;
+    max-width: var(--max-width);
+    margin: 0 auto;
+    padding: 0 var(--content-px-r) 0 var(--content-px);
 }
 
 // Step 5 puts its card beside the heading rather than under it.
@@ -218,6 +238,17 @@ $bp-mid: 900px;
         min-width: 0;
         font-size: var(--text-xl);
     }
+
+    // Under the price cards rather than opposite the heading, as the original
+    // draws it: sized to its own text and aligned with the cards' left edge.
+    &--under {
+        align-self: flex-start;
+        min-width: 0;
+        margin-top: var(--space-6);
+        gap: var(--space-2);
+        padding: 0 var(--space-6);
+        font-size: var(--text-2xl);
+    }
 }
 
 // -----------------------------------------------------------------------------
@@ -237,13 +268,6 @@ $bp-mid: 900px;
 
     @media (max-width: #{$bp-wide}) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     @media (max-width: #{$bp-ruler}) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-
-.gs-cards--materials {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 48px;
-
-    @media (max-width: #{$bp-mid}) { grid-template-columns: minmax(0, 1fr); gap: var(--space-6); }
 }
 
 .gs-cards--machines {
@@ -296,13 +320,13 @@ $bp-mid: 900px;
 
 .gs-file__dot { color: var(--color-red); }
 
-.gs-file__body { margin-top: var(--space-8); }
+.gs-file__body { margin-top: var(--space-6); }
 
 .gs-file__machines {
     margin: 0;
     font-family: var(--font-display), 'Funnel Display', sans-serif;
     font-weight: 700;
-    font-size: var(--text-xl);
+    font-size: var(--text-lg);
     line-height: 1.25;
     letter-spacing: 1.4px;
     color: var(--color-slate);
@@ -312,75 +336,8 @@ $bp-mid: 900px;
     margin: var(--space-2) 0 0;
     font-family: var(--font-display), 'Funnel Display', sans-serif;
     font-weight: 600;
-    font-size: 15px;
-    line-height: 1.25;
-    color: var(--color-slate);
-}
-
-// -----------------------------------------------------------------------------
-// Step 2 — material price cards
-// -----------------------------------------------------------------------------
-
-.gs-material {
-    min-height: 260px;
-    padding: 0 15px 15px;
-    border: 1px solid var(--color-navy-light);
-    border-radius: var(--radius-sm);
-}
-
-.gs-material__name {
-    margin: 26px 0 0;
-    padding: 0 11px;
-    font-family: var(--font-display), 'Funnel Display', sans-serif;
-    font-weight: 700;
-    font-size: 24px;
-    line-height: 1.25;
-    letter-spacing: 1.68px;
-    color: var(--color-navy);
-}
-
-.gs-material__rows { margin: var(--space-8) 0 0; }
-
-.gs-material__row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-3);
-    min-height: 52px;
-    padding: 0 11px;
-    // Figma draws a rule above every row, the first one included.
-    border-top: 1px solid rgba(49, 81, 156, 0.8);
-}
-
-.gs-material__label {
-    font-family: var(--font-display), 'Funnel Display', sans-serif;
-    font-weight: 500;
-    font-size: var(--text-xl);
-    line-height: 1.25;
-    letter-spacing: 1.4px;
-    color: var(--color-slate);
-}
-
-.gs-material__price {
-    margin: 0;
-    letter-spacing: 1.26px;
-    text-align: right;
-    white-space: nowrap;
-}
-
-.gs-material__amount {
-    font-family: var(--font-display), 'Funnel Display', sans-serif;
-    font-weight: 700;
-    font-size: var(--text-lg);
-    line-height: 1.25;
-    color: var(--color-navy-mid);
-}
-
-.gs-material__unit {
-    font-family: var(--font-display), 'Funnel Display', sans-serif;
-    font-weight: 500;
-    font-size: 15px;
-    line-height: 1.25;
+    font-size: var(--text-base);
+    line-height: 1.35;
     color: var(--color-slate);
 }
 
@@ -646,6 +603,16 @@ $bp-mid: 900px;
     line-height: 1;
 }
 
+.gs-register__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+
+    > * {
+        flex: 1 1 auto;
+    }
+}
+
 .gs-register__cta {
     display: flex;
     align-items: center;
@@ -667,6 +634,12 @@ $bp-mid: 900px;
     &:focus-visible {
         outline: 3px solid var(--color-navy-mid);
         outline-offset: 2px;
+    }
+
+    &--discord {
+        background-color: #5865f2;
+
+        &:hover { background-color: #4752c4; }
     }
 }
 

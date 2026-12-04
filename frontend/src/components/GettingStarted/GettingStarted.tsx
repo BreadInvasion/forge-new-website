@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useLayoutEffect, useRef } from 'react';
 import styled from 'styled-components';
 import rulerMask from 'src/assets/img/ruler-mask-tile.svg?url';
 import HeroBanner from '../shared/HeroBanner';
@@ -61,8 +61,20 @@ const Subtitle = styled.p`
 `;
 
 export default function GettingStarted() {
+    const pageRef = useRef<HTMLDivElement>(null);
+
+    // Each band tiles the pattern from its own top, which would break the
+    // tiling at every boundary; offsetting by the band's own Y re-joins it.
+    useLayoutEffect(() => {
+        const page = pageRef.current;
+        if (!page) return;
+        page.querySelectorAll<HTMLElement>('.gs-section').forEach((band) => {
+            band.style.setProperty('--pattern-y', `-${band.offsetTop}px`);
+        });
+    }, []);
+
     return (
-        <div className="gs-page">
+        <div className="gs-page" ref={pageRef}>
             <Hero
                 variant="hero"
                 imageSrc={HERO_IMAGE}

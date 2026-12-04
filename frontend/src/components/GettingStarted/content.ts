@@ -67,47 +67,6 @@ export const FILE_TYPES: FileTypeDef[] = [
 ];
 
 // -----------------------------------------------------------------------------
-// Step 2 — materials and pricing
-// -----------------------------------------------------------------------------
-
-export interface PriceRow {
-    name: string;
-    amount: string;
-    unit: string;
-}
-
-export interface MaterialGroup {
-    name: string;
-    rows: PriceRow[];
-}
-
-export const MATERIALS: MaterialGroup[] = [
-    {
-        name: 'Filament',
-        rows: [
-            { name: 'PLA', amount: '$0.06', unit: '/gram' },
-            { name: 'PETG', amount: '$0.09', unit: '/gram' },
-            { name: 'TPU', amount: '$0.09', unit: '/gram' },
-        ],
-    },
-    {
-        name: 'Resin',
-        rows: [
-            { name: 'Clear', amount: '$0.18', unit: '/mL' },
-            { name: 'Grey', amount: '$0.18', unit: '/mL' },
-        ],
-    },
-    {
-        name: 'Vinyl',
-        rows: [
-            { name: 'Standard', amount: '$0.20', unit: '/in' },
-            { name: 'Holographic', amount: '$0.20', unit: '/in' },
-            { name: 'Ink', amount: '$2.00', unit: '/cc' },
-        ],
-    },
-];
-
-// -----------------------------------------------------------------------------
 // Step 3 — machines
 // -----------------------------------------------------------------------------
 
@@ -149,22 +108,17 @@ export const MACHINES: MachineDef[] = [
 // Step 4 — where to find us
 // -----------------------------------------------------------------------------
 
-export interface HoursRow {
-    day: string;
-    value: string;
-    /** Set when the value is a link rather than plain text. */
-    href?: string;
-}
 
-export const HOURS_ROWS: HoursRow[] = [
-    { day: 'Monday - Friday', value: '9am - 6 pm' },
-    { day: 'Saturday', value: 'Closed' },
-    { day: 'Sunday', value: 'Check the Calendar', href: '/hours' },
-];
 
 // -----------------------------------------------------------------------------
 // Step 5 — register
 // -----------------------------------------------------------------------------
+
+export const REGISTER_LEAD =
+    'Create your account before you come by — it only takes a minute and lets us '
+    + 'link your machine usage, charges, and reservations to your RCSID.';
+
+export const DISCORD_INVITE = 'https://discord.com/invite/ZxUXDH3Me';
 
 export const REGISTER_BENEFITS: string[] = [
     'Track your usage and semester balance in one place.',
