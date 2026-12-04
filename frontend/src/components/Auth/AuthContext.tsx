@@ -271,33 +271,34 @@ const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
                         <AlertDialog.Title className="AlertDialogTitle">
                             Your session will expire soon
                         </AlertDialog.Title>
-                        <AlertDialog.Description className="AlertDialogDescription">
-                            {`You have less than ${LOGOUT_TIME_WARNING} minutes remaining. Would you like to stay
-                            logged in?`}
-                        </AlertDialog.Description>
-                        <div style={{ display: "flex", gap: 25, justifyContent: "flex-end" }}>
-                            {/* 
-                                "Cancel" = STAY LOGGED IN
-                                Radix will call "onOpenChange(false)" automatically. 
-                            */}
-                            <AlertDialog.Cancel asChild>
-                                <button className="Button" onClick={(e) => {
-                                    stayLoggedIn();
-                                    e.preventDefault();
-                                }}>
-                                    Stay Logged In
-                                </button>
-                            </AlertDialog.Cancel>
+                        <div className="AlertDialogBody">
+                            <AlertDialog.Description className="AlertDialogDescription">
+                                {`You have less than ${LOGOUT_TIME_WARNING} minutes remaining. `
+                                    + `Would you like to stay logged in?`}
+                            </AlertDialog.Description>
+                            <div className="AlertDialogActions">
+                                {/*
+                                    "Cancel" = STAY LOGGED IN
+                                    Radix will call "onOpenChange(false)" automatically.
+                                */}
+                                <AlertDialog.Cancel asChild>
+                                    <button className="Button" onClick={(e) => {
+                                        stayLoggedIn();
+                                        e.preventDefault();
+                                    }}>
+                                        Stay Logged In
+                                    </button>
+                                </AlertDialog.Cancel>
 
-
-                            <AlertDialog.Action asChild>
-                                <button className="Button red" onClick={(e) => {
-                                    confirmLogout();
-                                    e.preventDefault();
-                                }}>
-                                    Log Out
-                                </button>
-                            </AlertDialog.Action>
+                                <AlertDialog.Action asChild>
+                                    <button className="Button red" onClick={(e) => {
+                                        confirmLogout();
+                                        e.preventDefault();
+                                    }}>
+                                        Log Out
+                                    </button>
+                                </AlertDialog.Action>
+                            </div>
                         </div>
                     </AlertDialog.Content>
                 </AlertDialog.Portal>

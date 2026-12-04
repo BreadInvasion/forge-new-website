@@ -1,77 +1,64 @@
-import { MixerHorizontalIcon, Cross2Icon } from "@radix-ui/react-icons";
-import * as Popover from "@radix-ui/react-popover";
-import {
-    ToolButton,
-    PopoverContent,
-    FilterSection,
-    FilterSectionTitle,
-    FilterSectionSeparator,
-    FilterGroup,
-    FilterItem,
-    FilterX,
-    PopoverClose,
-} from "./FilterComponents";
+import React from 'react';
+import * as Popover from '@radix-ui/react-popover';
+import { MixerHorizontalIcon, Cross2Icon } from '@radix-ui/react-icons';
 
-
+export interface FilterGroupDef {
+    name: string;
+    value: string[];
+}
 
 interface FilterProps {
-    filters: {name: string, value: string[]}[];
+    filters: FilterGroupDef[];
     activeFilters: string[];
-    handleDeleteFilter: (e: React.MouseEvent, value: string) => void;
-    handleFilterClick: (value: string) => void;
+    toggleFilter: (value: string) => void;
 }
 
-const Filter: React.FC<FilterProps> = ({
-    filters, 
-    activeFilters, 
-    handleDeleteFilter,
-    handleFilterClick
-}) => {
-
-    
-    return (
-        <Popover.Root>
-            <Popover.Trigger asChild>
-                <ToolButton aria-label="Filter machines" data-tooltip="Filter machines">
-                    <MixerHorizontalIcon />
-                </ToolButton>
-            </Popover.Trigger>
-            <Popover.Portal>
-                <PopoverContent>
-                    {filters.map((filter, index) => (
-                        <FilterSection key={index}>
-                            <FilterSectionTitle>{filter.name}</FilterSectionTitle>
-                            <FilterSectionSeparator orientation="horizontal" />
-                            <FilterGroup>
-                                {filter.value.map((value, index) => {
-                                    const isActive = activeFilters.includes(value);
-
-                                    return (
-                                        <FilterItem
-                                            key={index}
-                                            onClick={() => handleFilterClick(value)}
-                                            data-state={isActive ? "active" : undefined}
-                                        >
-                                            {isActive && (
-                                                <FilterX onClick={(e) => handleDeleteFilter(e, value)}>
-                                                    <Cross2Icon />
-                                                </FilterX>
-                                            )}
-                                            {value}
-                                        </FilterItem>
-                                    );
-                                })}
-                            </FilterGroup>
-                        </FilterSection>
-                    ))}
-                    <PopoverClose asChild>
-                        <Cross2Icon />
-                    </PopoverClose>
-                    <Popover.Arrow />
-                </PopoverContent>
-            </Popover.Portal>
-        </Popover.Root>
-    );
-}
+const Filter: React.FC<FilterProps> = ({ filters, activeFilters, toggleFilter }) => (
+    <Popover.Root>
+        <Popover.Trigger asChild>
+            <button
+                type="button"
+                className="status-tool"
+                title="Filter machines"
+                aria-label="Filter machines"
+            >
+                <MixerHorizontalIcon />
+            </button>
+        </Popover.Trigger>
+        <Popover.Portal>
+            <Popover.Content className="status-filter-popover" sideOffset={8} collisionPadding={12}>
+                {filters.map((group) => (
+                    <div className="status-filter-popover__section" key={group.name}>
+                        <h3 className="status-filter-popover__title">{group.name}</h3>
+                        <div className="status-filter-popover__group">
+                            {group.value.length === 0 ? (
+                                <p className="status-filter-popover__empty">None available.</p>
+                            ) : (
+                                group.value.map((value) => (
+                                    <button
+                                        type="button"
+                                        key={value}
+                                        className="status-filter-chip"
+                                        aria-pressed={activeFilters.includes(value)}
+                                        onClick={() => toggleFilter(value)}
+                                    >
+                                        {value}
+                                    </button>
+                                ))
+                            )}
+                        </div>
+                    </div>
+                ))}
+                <Popover.Close
+                    className="status-filter-popover__close"
+                    aria-label="Close filter menu"
+                >
+                    <Cross2Icon />
+                </Popover.Close>
+                <Popover.Arrow className="status-filter-popover__arrow" />
+            </Popover.Content>
+        </Popover.Portal>
+    </Popover.Root>
+);
 
 export default Filter;

@@ -38,6 +38,9 @@ export const defaultUser: User = {
 };
 
 export interface UserCharge {
+    // These are the fields of UserChargeResponse, which the get_charges
+    // endpoint returns; there is no id, so the table keys rows by RCS ID.
+    RCSID: string;
     RIN: string;
     first_name: string;
     last_name: string;
@@ -48,9 +51,15 @@ export interface UserCharge {
 export interface Machine {
     id: string;
     name: string;
-    group: string;
+    // Canonical fields returned by the backend's MachineInfo schema.
+    group_name?: string | null;
+    type_name?: string;
+    // Legacy aliases — some client-side code (e.g. Status.tsx, Summary.tsx)
+    // builds Machine objects and populates these directly. Kept optional so
+    // both shapes type-check.
+    group?: string;
+    type?: string;
     group_id: string;
-    type: string;
     type_id: string;
     in_use: boolean;
     usage_start?: Date;
@@ -80,17 +89,23 @@ export const emptyMachine: Machine = {
 export interface MachineType {
     id: string;
     name: string;
-    resource_slots: number;
-    count: number;
     cost_per_hour: number;
     resource_slot_ids: string[];
-    resource_types: string[];
     // How much material a free reprint on this kind of machine may use, in
     // the type's own units. null means it offers no free reprint.
     free_reprint_limit?: string | number | null;
     // Units of the materials this type takes, so its free reprint limit can
     // be labelled with the unit it is read in.
     resource_units: string[];
+    // Populated by the /machinetypes endpoint (MachineTypeInfo schema).
+    num_machines?: number;
+    resource_slot_names?: string[];
+    resource_names?: string[];
+    // Legacy aliases retained so older code paths that read these fields
+    // don't break while we migrate. Prefer the canonical fields above.
+    count?: number;
+    resource_types?: string[];
+    resource_slots?: number;
 };
 
 export interface MachineGroup {
@@ -104,7 +119,11 @@ export interface MachineUsage {
     time_started: Date
     duration: number
     machine_name: string
+    machine_type_name?: string | null
     cost: number
+    failed?: boolean
+    failed_at?: string | null
+    // The usages table replaces the boolean with a Yes/No string for display.
     is_reprint?: boolean | string
 };
 
@@ -125,10 +144,12 @@ export interface MachineStatus{
     usage_start: Date;
     usage_duration: number;
     user_id: string;
+    user_name?: string;
     maintenance_mode: boolean;
     disabled: boolean;
     failed: boolean;
     failed_at: Date;
+    percent_completed?: number;
 }
 
 export interface MachineStatusGroup{
@@ -165,6 +186,7 @@ export interface ResourceSlot {
     // Units of the materials this slot accepts, so a type form can label its
     // free reprint limit from the slots being picked.
     resource_units?: string[];
+    resource_names?: string[];
     allow_own_material: boolean;
     allow_empty: boolean;
 };

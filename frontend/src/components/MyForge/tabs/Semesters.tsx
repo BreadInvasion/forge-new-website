@@ -1,5 +1,5 @@
 import React, { ReactNode, useState } from 'react';
-import Table, { DeleteItem, TableHead, ITEMS_PER_PAGE } from '../components/Table';
+import Table, { DeleteItem, TableHead, useFullList } from '../components/Table';
 import { OmniAPI } from 'src/apis/OmniAPI';
 import { UserPermission } from 'src/enums';
 import useAuth from '../../Auth/useAuth';
@@ -132,34 +132,29 @@ const Semesters: React.FC = () => {
     const canEdit = hasPermission(UserPermission.CAN_EDIT_SEMESTERS);
     const canOfficer = hasPermission(UserPermission.CAN_CHANGE_SEMESTER);
 
-    const [data, setData] = useState<Semester[]>([]);
+    const { data, loading, loadingMore, error, truncated, refresh: refreshPage } = useFullList<Semester>('semesters');
     const [currentSemester, setCurrentSemester] = useState<Semester | null>(null);
     const columns: (keyof Semester)[] = data.length > 0 ? (Object.keys(data[0]) as (keyof Semester)[]).filter((key) => key !== 'id') : [];
-    const [currentPage, setCurrentPage] = useState(1);
-
-    const fetchPage = (page: number) => {
-        const offset = (page - 1) * ITEMS_PER_PAGE;
-        OmniAPI.getAll('semesters', { limit: ITEMS_PER_PAGE, offset }).then((data) => {
-            setData(data);
-            setCurrentPage(page);
-        });
-    };
 
     React.useEffect(() => {
-        fetchPage(1);
         if (canOfficer) {
             OmniAPI.get('semesters', 'current').then((sem) => setCurrentSemester(sem)).catch(() => setCurrentSemester(null));
         }
     }, []);
 
-    const refreshPage = () => fetchPage(currentPage);
+    const semesterName = (sem: Semester) => {
+        const type = typeof sem.semester_type === 'number'
+            ? sem.semester_type
+            : SEMESTER_TYPE_REVERSE[sem.semester_type as string];
+        return `${SEMESTER_TYPE_MAP[type]} ${sem.calendar_year}`;
+    };
 
-    const onDelete = (index_local: number, index_real: number) => {
+    const onDelete = (semesterToDelete: Semester) => {
         if (!canDelete) {
             alert('You do not have the permissions to delete semesters');
             return;
         }
-        DeleteItem('semesters', data[index_real], refreshPage);
+        DeleteItem('semesters', semesterToDelete, refreshPage);
     };
 
     let [semester, setSemester]: [Semester | null, (semester: any) => void] = useState(null);
@@ -199,22 +194,39 @@ const Semesters: React.FC = () => {
     };
 
     return (
-        <div className='tab-column-cover align-center'>
+        <div className='tab-column-cover align-center admin-semesters'>
             <TableHead
                 heading="Semesters"
                 type="semesters"
-                aemenu={ae}
+                aemenu={
+                    <div className="admin-semesters__actions">
+                        {canOfficer && (
+                            <>
+                                <button type="button" className="admin-btn admin-btn--outline" onClick={() => setShowAdvanceDialog(true)}>
+                                    Advance Semester
+                                </button>
+                                <button type="button" className="admin-btn admin-btn--outline" onClick={() => setShowSetDialog(true)}>
+                                    Set Semester
+                                </button>
+                            </>
+                        )}
+                        {ae}
+                    </div>
+                }
             />
             {canOfficer && (
-                <div className="current-semester-label">
-                    Current Semester: {currentSemester ? `${SEMESTER_TYPE_MAP[typeof currentSemester.semester_type === 'number' ? currentSemester.semester_type : SEMESTER_TYPE_REVERSE[currentSemester.semester_type as string]]} ${currentSemester.calendar_year}` : 'None'}
+                <div className="admin-semesters__current">
+                    <p className="admin-semesters__eyebrow">CURRENT SEMESTER</p>
+                    <p className="admin-semesters__name">
+                        {currentSemester ? semesterName(currentSemester) : <span className="admin-muted">None set</span>}
+                    </p>
+                    <p className="admin-semesters__note">
+                        Usages and balances are recorded against this semester.
+                    </p>
                 </div>
             )}
             {canOfficer && (
-                <div className="semester-actions-row">
-                    <button className="Button OfficerBtn" onClick={() => setShowAdvanceDialog(true)}>
-                        Advance Semester
-                    </button>
+                <div className="admin-semesters__dialogs">
                     <Dialog.Root open={showAdvanceDialog} onOpenChange={setShowAdvanceDialog}>
                         <Dialog.Portal>
                             <Dialog.Overlay className="DialogOverlay" />
@@ -222,16 +234,13 @@ const Semesters: React.FC = () => {
                                 <Dialog.Title className="DialogTitle">Are you sure?</Dialog.Title>
                                 <div className="advance-warning">This will advance to the next semester. This action cannot be undone.</div>
                                 <div className="dialog-actions">
-                                    <button className="Button CancelBtn" onClick={() => setShowAdvanceDialog(false)}>Cancel</button>
-                                    <button className="Button SaveBtn" onClick={handleAdvanceSemester}>Confirm</button>
+                                    <button type="button" className="admin-btn admin-btn--outline" onClick={() => setShowAdvanceDialog(false)}>Cancel</button>
+                                    <button type="button" className="admin-btn" onClick={handleAdvanceSemester}>Confirm</button>
                                 </div>
                             </Dialog.Content>
                         </Dialog.Portal>
                     </Dialog.Root>
 
-                    <button className="Button OfficerBtn" onClick={() => setShowSetDialog(true)}>
-                        Set Semester
-                    </button>
                     <Dialog.Root open={showSetDialog} onOpenChange={setShowSetDialog}>
                         <Dialog.Portal>
                             <Dialog.Overlay className="DialogOverlay" />
@@ -242,16 +251,14 @@ const Semesters: React.FC = () => {
                                     <select id="set-semester-id" className="Input" value={setSemesterId} onChange={e => { setSetSemesterId(e.target.value); setSetSemesterError(""); }}>
                                         <option value="">Select a semester</option>
                                         {data.map((sem) => (
-                                            <option key={sem.id} value={sem.id}>
-                                                {SEMESTER_TYPE_MAP[typeof sem.semester_type === 'number' ? sem.semester_type : SEMESTER_TYPE_REVERSE[sem.semester_type as string]]} {sem.calendar_year}
-                                            </option>
+                                            <option key={sem.id} value={sem.id}>{semesterName(sem)}</option>
                                         ))}
                                     </select>
-                                    {setSemesterError && <div className="set-semester-error">{setSemesterError}</div>}
+                                    {setSemesterError && <div className="set-semester-error" role="alert">{setSemesterError}</div>}
                                 </div>
                                 <div className="dialog-actions">
-                                    <button className="Button CancelBtn" onClick={() => { setShowSetDialog(false); setSetSemesterError(""); }}>Cancel</button>
-                                    <button className="Button SaveBtn" onClick={handleSetSemester}>Confirm</button>
+                                    <button type="button" className="admin-btn admin-btn--outline" onClick={() => { setShowSetDialog(false); setSetSemesterError(""); }}>Cancel</button>
+                                    <button type="button" className="admin-btn" onClick={handleSetSemester}>Confirm</button>
                                 </div>
                             </Dialog.Content>
                         </Dialog.Portal>
@@ -261,13 +268,18 @@ const Semesters: React.FC = () => {
             <Table<Semester>
                 columns={columns}
                 data={data}
+                loading={loading}
+                loadingMore={loadingMore}
+                error={error}
+                truncated={truncated}
+                rowKey={(s) => s.id}
+                itemNoun="semesters"
+                searchLabel="Search semesters"
+                searchPlaceholder="Search semesters…"
                 onDelete={onDelete}
                 onEdit={(e) => { setOpen(true, e); }}
                 canEdit={canEdit}
                 canDelete={canDelete}
-                currentPage={currentPage}
-                onPageChange={fetchPage}
-                resourceType="semesters"
             />
         </div>
     );

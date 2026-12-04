@@ -5,11 +5,11 @@ import secrets
 from datetime import datetime, timedelta, timezone
 from typing import Annotated
 
-from azure.communication.email import EmailClient
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select, func
 
 from core.config import settings
+from core.emails import render_email, send_message
 from models.auth_token import AuthToken
 from models.user import User
 from core.security import get_password_hash
@@ -58,8 +58,6 @@ async def create_token(
     return VerificationTokenResponse(token_type=tokenType, success=True)
 
 
-SENDER_ADDRESS = "DoNotReply@notifications.rpiforge.dev"
-
 # Per-token-type copy. The wording matters as much as the markup here: a bare
 # link with no sender, no context and no "ignore this if it wasn't you" line is
 # what makes a legitimate transactional email read as phishing.
@@ -100,88 +98,6 @@ _EMAIL_CONTENT = {
 }
 
 
-def _render_email(copy, url, first_name):
-    """Build the plain-text and HTML bodies for a token email.
-
-    Kept deliberately plain: a white card on the light background, one red
-    call to action, and small grey fine print. Colours come from the tokens in
-    styles/globals.scss (--color-navy #111c36, --color-red #a51c1c,
-    --color-slate #64748b, --color-bg-light #eef2f8, --color-border #e0e7f0,
-    --color-divider #e2e8f0) so it sits with the rest of the new UI without
-    trying to be a landing page.
-
-    Styles are inline and the layout is a table because clients strip <style>
-    blocks and Outlook renders through Word. There are no remote images:
-    blocked images make a message look more suspicious, not less.
-    """
-    greeting = f"Hi {first_name}," if first_name else "Hi,"
-
-    plain_text = (
-        f"{greeting}\n\n"
-        f"{copy['lede'][0].upper()}{copy['lede'][1:]}\n\n"
-        f"{copy['action']}:\n"
-        f"{url}\n\n"
-        f"This link expires in {copy['expiry']}.\n\n"
-        f"{copy['ignore']}\n\n"
-        "--\n"
-        "The Forge - Rensselaer Polytechnic Institute\n"
-        "This is an automated message; replies to this address aren't monitored."
-    )
-
-    # Funnel Display is the new UI's body font. Most clients ignore the
-    # stylesheet link, so the rules keep a Helvetica/Arial fallback.
-    font = "'Funnel Display','Helvetica Neue',Helvetica,Arial,sans-serif"
-
-    html = (
-        '<!DOCTYPE html><html><head>'
-        '<meta charset="utf-8">'
-        '<meta name="viewport" content="width=device-width,initial-scale=1">'
-        '<link href="https://fonts.googleapis.com/css2?family=Funnel+Display:wght@300..800'
-        '&display=swap" rel="stylesheet">'
-        '</head>'
-        f'<body bgcolor="#eef2f8" style="margin:0;padding:0;background-color:#eef2f8;font-family:{font};">'
-        '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"'
-        ' bgcolor="#eef2f8" style="background-color:#eef2f8;padding:32px 12px;">'
-        '<tr><td align="center">'
-        '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"'
-        ' bgcolor="#ffffff" style="max-width:520px;background-color:#ffffff;'
-        'border:1px solid #e0e7f0;border-radius:10px;">'
-        '<tr><td style="padding:30px 32px;">'
-
-        f'<div style="font-family:{font};font-size:14px;font-weight:700;color:#111c36;'
-        'padding-bottom:22px;">The Forge</div>'
-
-        f'<h1 style="margin:0 0 14px;font-family:{font};font-weight:700;font-size:20px;'
-        f'line-height:1.3;color:#111c36;">{copy["heading"]}</h1>'
-
-        f'<p style="margin:0 0 22px;font-family:{font};font-size:15px;line-height:1.55;'
-        f'color:#3f4a60;">{greeting} {copy["lede"]}</p>'
-
-        f'<div style="margin:0 0 22px;"><a href="{url}"'
-        f' style="display:inline-block;background-color:#a51c1c;color:#ffffff;text-decoration:none;'
-        f'font-family:{font};font-size:15px;font-weight:600;padding:11px 22px;'
-        f'border-radius:8px;">{copy["action"]}</a></div>'
-
-        f'<p style="margin:0 0 20px;font-family:{font};font-size:12px;line-height:1.5;'
-        'color:#64748b;word-break:break-all;">Or paste this link into your browser:<br>'
-        f'<a href="{url}" style="color:#2d4a80;">{url}</a></p>'
-
-        '<div style="height:1px;line-height:1px;font-size:0;background-color:#e2e8f0;'
-        'margin:0 0 18px;">&nbsp;</div>'
-
-        f'<p style="margin:0 0 6px;font-family:{font};font-size:12px;line-height:1.5;'
-        f'color:#64748b;">This link expires in {copy["expiry"]}. {copy["ignore"]}</p>'
-
-        f'<p style="margin:0;font-family:{font};font-size:12px;line-height:1.5;color:#8d9bb0;">'
-        "The Forge, RPI. Automated message — replies aren't monitored."
-        '</p>'
-
-        '</td></tr></table></td></tr></table></body></html>'
-    )
-
-    return plain_text, html
-
-
 async def send_email(email, token, token_type, first_name=None):
     copy = _EMAIL_CONTENT.get(token_type)
     if copy is None:
@@ -193,30 +109,19 @@ async def send_email(email, token, token_type, first_name=None):
             detail=f"No email template for token type {token_type}.",
         )
 
-    client = EmailClient.from_connection_string(
-        settings.AZURE_COMMUNICATION_CONNECTION_STRING
+    url = f"{settings.BACKEND_CORS_ORIGINS[0]}{copy['path']}/{token}"
+    plain_text, html = render_email(
+        heading=copy["heading"],
+        lede=copy["lede"],
+        first_name=first_name,
+        action=copy["action"],
+        url=url,
+        # Two lines in plain text, one paragraph in the HTML - which is what
+        # the shared renderer does with a sequence here.
+        fine_print=(f"This link expires in {copy['expiry']}.", copy["ignore"]),
     )
 
-    url = f"{settings.BACKEND_CORS_ORIGINS[0]}{copy['path']}/{token}"
-    plain_text, html = _render_email(copy, url, first_name)
-
-    message = {
-        "senderAddress": SENDER_ADDRESS,
-        "recipients": {"to": [{"address": email}]},
-        "content": {
-            "subject": copy["subject"],
-            "plainText": plain_text,
-            "html": html,
-        },
-    }
-
-    poller = client.begin_send(message)
-    result = poller.result()
-    if result["status"] != "Succeeded" or result["error"] is not None:
-        raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=copy["error_detail"],
-        )
+    await send_message(email, copy["subject"], plain_text, html, copy["error_detail"])
 
     return VerificationTokenResponse(token_type=token_type, success=True)
 

@@ -17,8 +17,7 @@
         "paths": {
             "src/*": ["src/*"]
         },
-        "typeRoots": ["node_modules/@types", "src/types"],
-        "types": [],
+        "types": ["vite/client"],
     },
     "include": ["src", "src/svg.d.ts"],
 }

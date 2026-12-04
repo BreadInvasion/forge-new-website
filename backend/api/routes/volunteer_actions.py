@@ -1,13 +1,12 @@
 import logging
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
-from azure.communication.email import EmailClient
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import UUID4
 from sqlalchemy import select, update
 from sqlalchemy.orm import selectinload
 
-from core.config import settings
+from core.emails import render_email, send_message
 from models.audit_log import AuditLog
 from models.machine import Machine
 from models.machine_usage import MachineUsage
@@ -20,47 +19,49 @@ from ..deps import DBSession, PermittedUserChecker
 router = APIRouter()
 
 
-async def send_failure_email(email, machine_name, percentage, error_message, noticeable_fault):
-    client = EmailClient.from_connection_string(
-        settings.AZURE_COMMUNICATION_CONNECTION_STRING
-    )
-
+async def send_failure_email(
+    email,
+    machine_name,
+    percentage,
+    error_message,
+    noticeable_fault,
+    first_name=None,
+):
     # A print found past its expected finish time gives no reliable signal of
     # where it actually failed, so the volunteer may not have supplied a
     # percentage. Claiming a number we cannot know would be worse than silence.
     if percentage is None:
-        opening = f"Unfortunately, your machine usage on {machine_name} has failed."
+        lede = f"unfortunately, your machine usage on {machine_name} has failed."
     else:
-        opening = (
-            f"Unfortunately, your machine usage on {machine_name} "
+        lede = (
+            f"unfortunately, your machine usage on {machine_name} "
             f"has failed at {percentage}%."
         )
 
+    plain_text, html = render_email(
+        heading="Your machine usage failed",
+        lede=lede,
+        first_name=first_name,
+        # The reason and the faults are what the reader will want to quote at
+        # whoever they ask about it, so they get their own rows rather than
+        # being buried in a sentence. Both are typed by a volunteer, which is
+        # why the renderer escapes every value it is given.
+        details=(
+            ("Reason given", error_message or "No reason given"),
+            ("Noticeable faults", noticeable_fault or "None reported"),
+        ),
+        closing=(
+            "You may want to stop by the Forge soon."
+        ),
+    )
 
-    message = {
-        "senderAddress": "DoNotReply@notifications.rpiforge.dev",
-        "recipients": {
-            "to": [{"address": email}]
-        },
-        "content": {
-            "subject": "Your Machine Usage Failed",
-            "plainText": (
-                opening + "\n\n"
-                f"Reason given: {error_message or 'No reason given'}\n"
-                f"Noticeable faults: {noticeable_fault or 'None reported'}\n\n"
-                "You may want to stop by the Forge soon. If you used Forge filament, one reprint is free."
-            ),
-        },
-    }
-
-    poller = client.begin_send(message)
-    result = poller.result()
-
-    if result["status"] != "Succeeded" or result["error"] is not None:
-        raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            detail="Failed to send machine usage failure email.",
-        )
+    await send_message(
+        email,
+        "Your Machine Usage Failed",
+        plain_text,
+        html,
+        "Failed to send machine usage failure email.",
+    )
 
 
 @router.post("/clear/{machine_id}")
@@ -299,6 +300,7 @@ async def fail_machine(
             request.percentage,
             request.error_message,
             request.noticeable_fault,
+            first_name=usage.user.first_name,
         )
     except Exception:
         logging.exception("Failed to send machine failure email")

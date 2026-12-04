@@ -1,13 +1,12 @@
-import React, { ReactNode, useState } from 'react';
-import Table, { DeleteItem, ITEMS_PER_PAGE } from '../components/Table';
+import React, { useMemo, ReactNode, useState } from 'react';
+import Table, { DeleteItem, ColumnDef, formatCell, useFullList } from '../components/Table';
 import { TableHead } from '../components/Table';
 
 import '../styles/TabStyles.scss';
 import { emptyMachine, MachineType, ResourceSlot } from 'src/interfaces';
 
-import { Cross2Icon, PlusIcon } from "@radix-ui/react-icons";
-import * as Dialog from '@radix-ui/react-dialog';
-import ResourceSlots from './ResourceSlots';
+import { PlusIcon } from "@radix-ui/react-icons";
+import { AdminCheck, AdminCheckList, AdminField, AdminFormDialog, AdminFormHeading, errorMessage } from '../../Admin/AdminForm';
 import { OmniAPI } from 'src/apis/OmniAPI';
 import { UserPermission } from 'src/enums';
 import useAuth from '../../Auth/useAuth';
@@ -21,224 +20,138 @@ interface aemenuprops {
 }
 
 const aemenu = (props: aemenuprops): [ReactNode, (state: boolean, mach: MachineType | null) => void] => {
-    let { isDialogOpen, setIsDialogOpen, machineType, setMachineType, refresh} = props;
+    const { isDialogOpen, setIsDialogOpen, machineType, setMachineType, refresh } = props;
 
     const { hasPermission } = useAuth();
     const canCreate = hasPermission(UserPermission.CAN_CREATE_MACHINE_TYPES);
     const canEdit = hasPermission(UserPermission.CAN_EDIT_MACHINE_TYPES);
     const canSeeTables = hasPermission(UserPermission.CAN_SEE_TABLES);
-        
+
     const [name, setName] = useState("");
-    const [resourceSlots, setResourceSlots] = useState<ResourceSlot[]>([]);
-
-    React.useEffect(() => {
-        OmniAPI.getAll("resourceslots").then(rs =>{
-            setResourceSlots(rs);
-        });
-    }, []);
-
+    const [cost, setCost] = useState<number | "">(0);
+    const [offersFreeReprint, setOffersFreeReprint] = useState(false);
+    const [freeReprintLimit, setFreeReprintLimit] = useState("");
+    const [resourceSlots, setResourceSlots] = useState<ResourceSlot[] | null>(null);
     const [resourceSlotIDS, setResourceSlotIDS] = useState<string[]>([]);
-    const [cost, setCost] = useState<number>(0.0);
-
-    // Kept as a string rather than a number so the field can be empty while
-    // it is being typed in, instead of snapping to 0.
-    const [offersFreeReprint, setOffersFreeReprint] = useState<boolean>(false);
-    const [freeReprintLimit, setFreeReprintLimit] = useState<string>("");
-
-    // The unit the limit will be read in, taken from the materials of the
-    // slots currently ticked rather than from the saved type, so it is right
-    // while a new type is still being filled in. Blank when no slot is
-    // picked yet, or when the picked ones disagree, which leaves the limit a
-    // bare number rather than a wrong unit.
-    const freeReprintUnits = React.useMemo(() => {
-        const units = new Set(
-            resourceSlots
-                .filter(slot => resourceSlotIDS.includes(slot.id))
-                .flatMap(slot => slot.resource_units ?? [])
-                .map(unit => unit.trim())
-                .filter(unit => unit !== "")
-        );
+    const freeReprintUnits = useMemo(() => {
+        const units = new Set((resourceSlots ?? [])
+            .filter((slot) => resourceSlotIDS.includes(slot.id))
+            .flatMap((slot) => slot.resource_units ?? [])
+            .map((unit) => unit.trim())
+            .filter(Boolean));
         return units.size === 1 ? [...units][0] : "";
     }, [resourceSlots, resourceSlotIDS]);
-    const handleCheckboxChange = (value: string) => {
-        setResourceSlotIDS(prev =>
-            prev.includes(value)
-            ? prev.filter(item => item !== value) // remove
-            : [...prev, value] // add
-        );
-    };
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState("");
 
-    const handleOpenChange = (open: boolean) => {
-        if (!open) setOpenExtra(false, null);
+    // Only load the resource slot list once the form is actually opened
+    React.useEffect(() => {
+        if (!isDialogOpen || resourceSlots !== null) return;
+        OmniAPI.getEvery("resourceslots").then(setResourceSlots).catch(() => setResourceSlots([]));
+    }, [isDialogOpen]);
+
+    const toggleSlot = (id: string) => {
+        setResourceSlotIDS(prev => prev.includes(id) ? prev.filter(item => item !== id) : [...prev, id]);
     };
 
     const setOpenExtra = (state: boolean, mach: MachineType | null) => {
+        setError("");
         setMachineType(mach);
-        if (mach != null) {
-            setName(mach.name);
-            setResourceSlotIDS(mach.resource_slot_ids);
-            setCost(mach.cost_per_hour);
-            setOffersFreeReprint(mach.free_reprint_limit != null);
-            setFreeReprintLimit(mach.free_reprint_limit != null ? String(Number(mach.free_reprint_limit)) : "");
-        } else {
-            setName("");
-            setResourceSlotIDS([]);
-            setCost(0);
-            setOffersFreeReprint(false);
-            setFreeReprintLimit("");
-        }
+        setName(mach?.name ?? "");
+        setResourceSlotIDS(mach?.resource_slot_ids ?? []);
+        setCost(mach?.cost_per_hour != null ? Number(mach.cost_per_hour) : 0);
+        setOffersFreeReprint(mach?.free_reprint_limit != null);
+        setFreeReprintLimit(mach?.free_reprint_limit == null ? "" : String(mach.free_reprint_limit));
         if (isDialogOpen != state) setIsDialogOpen(state);
     };
 
-    /**
-     * The limit to send, or an error to show instead. A type that offers a
-     * free reprint has to say how much it covers: saving the tick on its own
-     * would record a type that offers a reprint of no size at all.
-     */
-    function freeReprintLimitToSend(): { limit: number | null } | { error: string } {
-        if (!offersFreeReprint) return { limit: null };
-
+    const save = async () => {
+        if (machineType == null ? !canCreate : !canEdit) {
+            setError("You do not have the permissions to do this.");
+            return;
+        }
+        if (!name.trim() || cost === "") {
+            setError("Name and hourly cost must be filled in.");
+            return;
+        }
         const limit = Number(freeReprintLimit);
-        if (freeReprintLimit.trim() === "" || !Number.isFinite(limit) || limit <= 0) {
-            return { error: "Enter how much material a free reprint covers, as a number greater than 0." };
-        }
-        return { limit };
-    }
-
-    function create() {
-        if (!canCreate) {
-            alert("You do not have the permissions to create machine types");
+        if (offersFreeReprint && (!Number.isFinite(limit) || limit <= 0)) {
+            setError("Enter a free reprint limit greater than zero.");
             return;
         }
-        if (!name || cost == null) {
-            alert("All fields must be populated!");
-            return;
-        }
-
-        const freeReprint = freeReprintLimitToSend();
-        if ("error" in freeReprint) {
-            alert(freeReprint.error);
-            return;
-        }
-
-        OmniAPI.create("machinetypes", {
-            name,
-            resource_slot_ids: resourceSlots
-                .filter(r => resourceSlotIDS.includes(r.id))
-                .map(r => r.id),
-            cost_per_hour: cost.toString(),
-            free_reprint_limit: freeReprint.limit,
-        }).then(() => {
+        setBusy(true);
+        setError("");
+        try {
+            const body = {
+                name: name.trim(),
+                resource_slot_ids: resourceSlotIDS,
+                cost_per_hour: String(cost),
+                free_reprint_limit: offersFreeReprint ? freeReprintLimit : null,
+            };
+            if (machineType) await OmniAPI.edit("machinetypes", machineType.id, body);
+            else await OmniAPI.create("machinetypes", body);
             refresh();
             setOpenExtra(false, null);
-        });
-    }
-
-    function edit() {
-        if (!machineType) return;
-        if (!canEdit) {
-            alert("You do not have the permissions to edit machine types");
-            return;
+        } catch (err) {
+            setError(errorMessage(err, "Could not save the machine type."));
+        } finally {
+            setBusy(false);
         }
-        if (!name || cost == null) {
-            alert("All fields must be populated!");
-            return;
-        }
+    };
 
-        const freeReprint = freeReprintLimitToSend();
-        if ("error" in freeReprint) {
-            alert(freeReprint.error);
-            return;
-        }
-
-        OmniAPI.edit("machinetypes", machineType.id, {
-            name,
-            resource_slot_ids: resourceSlots
-                .filter(r => resourceSlotIDS.includes(r.id))
-                .map(r => r.id),
-            cost_per_hour: cost.toString(),
-            free_reprint_limit: freeReprint.limit,
-        }).then(() => {
-            refresh();
-            setOpenExtra(false, null);
-        });
-    }
-
-    if (!canSeeTables || (!canCreate && !canEdit)) return [<></>, () => {}]; 
+    if (!canSeeTables || (!canCreate && !canEdit)) return [<></>, () => {}];
     return [(
-        <Dialog.Root open={isDialogOpen} onOpenChange={handleOpenChange}>
-            {canCreate && (
-                <button className="addbtn" onClick={() => { setOpenExtra(true, null); }}><PlusIcon /></button>
+        <AdminFormDialog
+            open={isDialogOpen}
+            onOpenChange={(open) => { if (!open) setOpenExtra(false, null); }}
+            title={machineType == null ? "Adding a Machine Type" : "Editing a Machine Type"}
+            onSubmit={save}
+            busy={busy}
+            error={error}
+            trigger={canCreate && (
+                <button className="addbtn" aria-label="Add a machine type" onClick={() => setOpenExtra(true, null)}><PlusIcon /></button>
             )}
-            {(canCreate || canEdit) && (
-                <Dialog.Portal>
-                    <div className='AEdiv'>
-                        <Dialog.Overlay className="DialogOverlay" />
-                        <Dialog.Content className="DialogContent">
-                            <Dialog.Close asChild>
-                                <button className="IconButton" aria-label="Close">
-                                    <Cross2Icon />
-                                </button>
-                            </Dialog.Close>
-                            <Dialog.Title className="DialogTitle">{machineType == null ? "Adding" : "Editing"}  Machine Type</Dialog.Title>
-                            <fieldset className="Fieldset">
-                                <label className="Label" htmlFor="name">Name</label>
-                                <input className="Input" id="name" value={name} onChange={e => setName(e.target.value)} maxLength={100} />
-
-                                <label className="Label" htmlFor="resourceSlots">Resource Slots</label>
-                                {resourceSlots.map(resourceSlot => (
-                                    <div className="checkbox-labels" key={resourceSlot.id}>
-                                        <input
-                                            className='styled-checkbox'
-                                            type="checkbox"
-                                            checked={resourceSlotIDS.includes(resourceSlot.id)}
-                                            onChange={() => handleCheckboxChange(resourceSlot.id)}
-                                        />
-                                        <label htmlFor='checkbox-layer-shift' className='checkbox-label'>
-                                            {resourceSlot.display_name}
-                                        </label>
-                                    </div>
-                                ))}
-
-                                <label className="Label" htmlFor="cost">Cost</label>
-                                <input className="Input" placeholder={cost + ""} id="cost" type="number" value={cost} min={0} pattern="[0-9]*" onChange={e => setCost(Math.max(0, e.target.valueAsNumber))} />
-
-                                <div className="checkbox-labels">
-                                    <label className="Label" htmlFor="freeReprint">Offers a Free Reprint</label>
-                                    <input
-                                        className="Checkbox"
-                                        type="checkbox"
-                                        id="freeReprint"
-                                        checked={offersFreeReprint}
-                                        onChange={(e) => setOffersFreeReprint(e.target.checked)}
-                                    />
-                                </div>
-
-                                {offersFreeReprint && <>
-                                    <label className="Label" htmlFor="freeReprintLimit">
-                                        {freeReprintUnits
-                                            ? `Free Reprint Limit (${freeReprintUnits})`
-                                            : "Free Reprint Limit (in this type's own units)"}
-                                    </label>
-                                    <input
-                                        className="Input"
-                                        id="freeReprintLimit"
-                                        type="number"
-                                        inputMode="decimal"
-                                        min="0"
-                                        step="any"
-                                        placeholder={freeReprintUnits ? `e.g. 100${freeReprintUnits}` : "Amount"}
-                                        value={freeReprintLimit}
-                                        onChange={(e) => setFreeReprintLimit(e.target.value)}
-                                    />
-                                </>}
-                            </fieldset>
-                            <button className="Button SaveBtn" onClick={machineType == null ? create : edit}>Save</button>
-                        </Dialog.Content>
-                    </div>
-                </Dialog.Portal>
+        >
+            <AdminField label="Machine Type Name" htmlFor="type-name">
+                <input id="type-name" value={name} onChange={e => setName(e.target.value)} maxLength={100} required />
+            </AdminField>
+            <AdminField label="Hourly Usage Cost" htmlFor="type-cost">
+                <input
+                    id="type-cost"
+                    type="number"
+                    inputMode="decimal"
+                    min={0}
+                    step="any"
+                    value={cost}
+                    onChange={e => setCost(e.target.value === "" ? "" : Math.max(0, Number(e.target.value)))}
+                    required
+                />
+            </AdminField>
+            <AdminFormHeading>Resources</AdminFormHeading>
+            <AdminCheckList empty={resourceSlots === null ? "Loading…" : "No resource slots yet."}>
+                {(resourceSlots ?? []).map((slot) => (
+                    <AdminCheck
+                        key={slot.id}
+                        id={`type-slot-${slot.id}`}
+                        label={slot.display_name}
+                        checked={resourceSlotIDS.includes(slot.id)}
+                        onChange={() => toggleSlot(slot.id)}
+                    />
+                ))}
+            </AdminCheckList>
+            <AdminCheck
+                id="type-free-reprint"
+                label="Offers a Free Reprint"
+                checked={offersFreeReprint}
+                onChange={() => setOffersFreeReprint(!offersFreeReprint)}
+            />
+            {offersFreeReprint && (
+                <AdminField label={freeReprintUnits ? `Free Reprint Limit (${freeReprintUnits})` : "Free Reprint Limit"} htmlFor="type-reprint-limit">
+                    <input id="type-reprint-limit" type="number" inputMode="decimal" min={0} step="any"
+                        value={freeReprintLimit} onChange={(e) => setFreeReprintLimit(e.target.value)} required />
+                </AdminField>
             )}
-        </Dialog.Root>
+        </AdminFormDialog>
     ), setOpenExtra];
 };
 
@@ -247,30 +160,21 @@ const MachineTypes: React.FC = () => {
     const canDelete = hasPermission(UserPermission.CAN_DELETE_MACHINE_TYPES);
     const canEdit = hasPermission(UserPermission.CAN_EDIT_MACHINE_TYPES);
 
-    const [data, setData] = React.useState<MachineType[]>([]);
-    const columns: (keyof MachineType)[] = data.length > 0 ? (Object.keys(data[0]) as (keyof MachineType)[]).filter( (key) => !key.includes('_id') && key !== 'id' ) : [];
-    const [currentPage, setCurrentPage] = React.useState<number>(1);
-    
-    const fetchPage = (page: number) => {
-        const offset = (page - 1) * ITEMS_PER_PAGE;
-        OmniAPI.getAll("machinetypes", { limit: ITEMS_PER_PAGE, offset }).then( (mt) => {
-            setData(mt);
-            setCurrentPage(page);
-        });
-    };
+    const { data, loading, loadingMore, error, truncated, refresh: refreshPage } = useFullList<MachineType>("machinetypes");
 
-    React.useEffect(() => {
-        fetchPage(1);
-    }, []);
+    const columnDefs: ColumnDef<MachineType>[] = useMemo(() => [
+        { key: 'name', label: 'Name', render: (t) => t.name },
+        { key: 'machines', label: 'Machines', render: (t) => String(t.num_machines ?? 0), sortValue: (t) => Number(t.num_machines ?? 0) },
+        { key: 'slots', label: 'Resource Slots', render: (t) => formatCell(t.resource_slot_names) },
+        { key: 'cost', label: 'Cost / Hour', render: (t) => `$${Number(t.cost_per_hour).toFixed(2)}`, sortValue: (t) => Number(t.cost_per_hour) },
+    ], []);
 
-    const refreshPage = () => fetchPage(currentPage);
-
-    const onDelete = (index_local: number) => {
+    const onDelete = (typeToDelete: MachineType) => {
         if (!canDelete) {
             alert("You do not have the permissions to delete machine types");
             return;
         }
-        DeleteItem("machinetypes", data[index_local], refreshPage);
+        DeleteItem("machinetypes", typeToDelete, refreshPage);
     };
 
     const [machineType, setMachineType] = useState<MachineType | null>(null);
@@ -285,15 +189,20 @@ const MachineTypes: React.FC = () => {
                 aemenu={ae}
             />
             <Table<MachineType>
-                columns={columns}
+                columnDefs={columnDefs}
+                loading={loading}
+                loadingMore={loadingMore}
+                error={error}
+                truncated={truncated}
                 data={data}
+                rowKey={(t) => t.id}
+                itemNoun="machine types"
+                searchLabel="Search machine types"
+                searchPlaceholder="Search name or resource slot…"
                 onDelete={onDelete}
                 onEdit={(e) => setOpen(true, e)}
                 canEdit={canEdit}
                 canDelete={canDelete}
-                currentPage={currentPage}
-                onPageChange={(p) => fetchPage(p)}
-                resourceType={"machinetypes"}
             />
         </div>
     );

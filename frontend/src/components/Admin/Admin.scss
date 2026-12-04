@@ -1,0 +1,618 @@
+.admin-page {
+    position: relative;
+    flex: 1 0 auto;
+    display: flex;
+    align-items: stretch;
+    min-height: 600px;
+    border-top: 4px solid var(--color-red);
+    background-color: var(--color-white);
+    font-family: 'Funnel Display', sans-serif;
+
+    &::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background-image: url('../../assets/img/background.svg');
+        background-repeat: repeat;
+        background-size: 181.73px 209.63px;
+        opacity: 0.06;
+        pointer-events: none;
+    }
+
+    &--empty {
+        align-items: center;
+        justify-content: center;
+        color: var(--color-navy);
+        font-size: 20px;
+    }
+}
+
+.admin-nav {
+    position: relative;
+    z-index: 1;
+    flex: 0 0 253px;
+    background-color: var(--color-white);
+    border-right: 1px solid var(--color-border);
+
+    ul {
+        list-style: none;
+        margin: 0;
+        padding: 0 0 24px;
+    }
+
+    li + li {
+        margin-top: 0;
+    }
+}
+
+.admin-nav__link {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 35px;
+    padding: 0 16px 0 35px;
+    color: var(--color-navy);
+    font-weight: 700;
+    font-size: 20px;
+    line-height: normal;
+    text-decoration: none;
+    white-space: nowrap;
+
+    &:hover {
+        background-color: var(--color-bg-light);
+    }
+
+    &.is-active {
+        background-color: rgba(204, 27, 27, 0.1);
+    }
+
+    &:focus-visible {
+        outline: 3px solid var(--color-navy-mid);
+        outline-offset: -3px;
+    }
+}
+
+.admin-nav__dot {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background-color: var(--color-navy-mid);
+}
+
+.admin-content {
+    position: relative;
+    z-index: 1;
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 43px clamp(16px, 5vw, 72px) 48px 35px;
+
+    .admin-loading {
+        color: var(--color-table-text);
+        font-size: 18px;
+    }
+
+    .tab-column-cover {
+        height: auto;
+        max-width: 1080px;
+        padding: 8px 0 39px;
+        align-items: stretch;
+        background-color: var(--color-white);
+        border: 1px solid var(--color-navy-mid);
+        border-radius: 10px;
+        overflow: hidden;
+    }
+
+    .table-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        min-height: 43px;
+        padding: 0 31px 0 30px;
+
+        * {
+            display: revert;
+        }
+
+        h2 {
+            float: none;
+            margin: 0;
+            font-family: 'Funnel Display', sans-serif;
+            font-weight: 600;
+            font-size: 32px;
+            line-height: normal;
+            color: var(--color-navy);
+        }
+
+        .addbtn {
+            float: none;
+            flex: none;
+            width: 25px;
+            height: 25px;
+            padding: 0;
+            border: none;
+            border-radius: 2px;
+            background: url('../../assets/img/icon-add.svg') center / 25px 25px no-repeat;
+            cursor: pointer;
+
+            svg {
+                display: none;
+            }
+
+            &:hover {
+                scale: 1;
+                filter: brightness(1.15);
+                background-color: transparent;
+            }
+
+            &:focus-visible {
+                outline: 3px solid var(--color-navy-mid);
+                outline-offset: 2px;
+            }
+        }
+    }
+
+    .table-container {
+        margin-top: 0;
+        padding: 0;
+        max-height: none;
+
+        table {
+            width: 100%;
+            border: none;
+            border-radius: 0;
+            border-collapse: collapse;
+        }
+
+        th {
+            height: 45px;
+            padding: 0 12px;
+            text-align: left;
+            white-space: nowrap;
+            background-color: var(--color-navy);
+            color: var(--color-white);
+            border: none;
+            font-family: 'Funnel Display', sans-serif;
+            font-weight: 600;
+            font-size: 20px;
+            text-transform: uppercase;
+        }
+
+        th:first-of-type,
+        td:first-of-type {
+            padding-left: 30px;
+        }
+
+        th:last-of-type {
+            border-radius: 0;
+        }
+
+        td {
+            height: 41px;
+            padding: 0 12px;
+            border: none;
+            border-bottom: 1px solid var(--color-border);
+            color: var(--color-table-text);
+            font-family: 'Funnel Display', sans-serif;
+            font-weight: 700;
+            font-size: 16px;
+        }
+
+        tr:nth-child(even),
+        tr:hover {
+            background-color: transparent;
+        }
+
+        tbody tr:hover {
+            background-color: var(--color-bg-light);
+        }
+
+        tr:last-of-type td {
+            border-bottom: 1px solid var(--color-border);
+            border-radius: 0;
+        }
+
+        td.icon {
+            width: 1%;
+            padding-right: 28px;
+            text-align: right;
+            white-space: nowrap;
+
+            .edit,
+            .trash {
+                display: inline-flex;
+                width: 18px;
+                height: 18px;
+                margin: 0 0 0 10px;
+                vertical-align: middle;
+                opacity: 1;
+                cursor: pointer;
+
+                img {
+                    display: block;
+                    width: 18px;
+                    height: 18px;
+                }
+
+                &:hover {
+                    filter: brightness(0.85);
+                }
+
+                &:focus-visible {
+                    outline: 2px solid var(--color-navy-mid);
+                    outline-offset: 2px;
+                }
+            }
+        }
+    }
+
+    .pagination-container {
+        padding: 16px 30px 0;
+    }
+}
+
+@media (max-width: 900px) {
+    .admin-page {
+        flex-direction: column;
+    }
+
+    .admin-nav {
+        flex: none;
+        border-right: none;
+        border-bottom: 1px solid var(--color-border);
+        overflow-x: auto;
+
+        ul {
+            display: flex;
+            padding: 0;
+        }
+
+        li {
+            flex: none;
+        }
+    }
+
+    .admin-nav__link {
+        padding: 0 16px;
+        font-size: 17px;
+    }
+
+    .admin-content {
+        padding: 24px 16px 40px;
+
+        .table-head h2 {
+            font-size: 26px;
+        }
+    }
+}
+
+.admin-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 34px;
+    padding: 0 14px;
+    background-color: var(--color-red);
+    border: 2px solid var(--color-navy);
+    border-radius: 6px;
+    color: var(--color-white);
+    font-family: 'Funnel Display', sans-serif;
+    font-weight: 600;
+    font-size: 16px;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: filter 150ms ease;
+
+    &:hover {
+        filter: brightness(1.1);
+    }
+
+    &:disabled {
+        opacity: 0.55;
+        cursor: not-allowed;
+        filter: none;
+    }
+
+    &:focus-visible {
+        outline: 3px solid var(--color-navy-mid);
+        outline-offset: 2px;
+    }
+
+    &--outline {
+        background-color: var(--color-white);
+        color: var(--color-navy);
+    }
+}
+
+.admin-content .admin-semesters {
+    .table-head {
+        flex-wrap: wrap;
+    }
+
+    .admin-semesters__actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px;
+    }
+
+    .admin-semesters__current {
+        margin: 12px 30px 22px;
+        padding: 18px 22px;
+        background-color: var(--color-bg-light);
+        border: 0.5px solid var(--color-black);
+        border-left: 6px solid var(--color-red);
+        border-radius: 5px;
+    }
+
+    .admin-semesters__eyebrow {
+        margin: 0;
+        font-weight: 600;
+        font-size: 14px;
+        letter-spacing: 0.07em;
+        color: var(--color-red);
+    }
+
+    .admin-semesters__name {
+        margin: 4px 0 2px;
+        font-weight: 700;
+        font-size: 32px;
+        line-height: 1.2;
+        color: var(--color-navy);
+    }
+
+    .admin-semesters__note {
+        margin: 0;
+        font-size: 14px;
+        color: var(--color-slate);
+    }
+
+    .admin-semesters__status {
+        margin: 8px 30px 0;
+        font-size: 16px;
+        color: var(--color-table-text);
+
+        &--error {
+            color: var(--color-red);
+        }
+    }
+
+    tr.is-current td {
+        background-color: rgba(204, 27, 27, 0.06);
+    }
+
+    .admin-badge {
+        display: inline-flex;
+        align-items: center;
+        height: 22px;
+        padding: 0 10px;
+        border-radius: 5px;
+        background-color: var(--color-navy-mid);
+        color: var(--color-white);
+        font-size: 14px;
+        font-weight: 600;
+        letter-spacing: 0.05em;
+    }
+
+    .admin-muted {
+        color: var(--color-slate);
+        font-weight: 400;
+    }
+
+    @media (max-width: 600px) {
+        .admin-semesters__current {
+            margin: 10px 16px 18px;
+        }
+
+        .admin-semesters__name {
+            font-size: 26px;
+        }
+    }
+}
+
+.admin-table-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 16px;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 0 30px 16px;
+    font-family: 'Funnel Display', sans-serif;
+
+    label {
+        font-weight: 700;
+        font-size: 20px;
+        color: var(--color-black);
+    }
+
+    select {
+        box-sizing: border-box;
+        flex: 0 1 300px;
+        min-width: 0;
+        height: 40px;
+        padding: 0 10px;
+        background-color: var(--color-white);
+        border: 2px solid var(--color-black);
+        border-radius: 5px;
+        font-family: inherit;
+        font-size: 16px;
+    }
+
+    .admin-btn {
+        gap: 6px;
+        height: 40px;
+        margin-left: auto;
+    }
+
+    @media (max-width: 600px) {
+        padding: 0 16px 16px;
+
+        select {
+            flex: 1 1 100%;
+        }
+
+        .admin-btn {
+            width: 100%;
+            margin-left: 0;
+        }
+    }
+}
+
+@mixin stacked-table-rows {
+    thead {
+        display: none;
+    }
+
+    table,
+    tbody,
+    tr,
+    td {
+        display: block;
+        width: 100%;
+    }
+
+    tr {
+        position: relative;
+        padding: 10px 16px;
+        border-bottom: 1px solid var(--color-border);
+    }
+
+    table.has-actions tr {
+        padding-right: 64px;
+    }
+
+    td,
+    th:first-of-type,
+    td:first-of-type {
+        display: grid;
+        grid-template-columns: 110px minmax(0, 1fr);
+        gap: 8px;
+        height: auto;
+        padding: 3px 0;
+        border: none;
+        font-size: 15px;
+    }
+
+    td::before {
+        content: attr(data-label);
+        font-weight: 700;
+        font-size: 13px;
+        text-transform: uppercase;
+        color: var(--color-navy);
+    }
+
+    tr:last-of-type td {
+        border-bottom: none;
+    }
+
+    td.icon {
+        position: absolute;
+        top: 10px;
+        right: 12px;
+        display: block;
+        width: auto;
+        padding: 0;
+
+        &::before {
+            content: none;
+        }
+    }
+}
+
+// Admin tables: text wraps inside the card instead of each cell or the whole table scrolling
+.admin-content {
+    .table-container {
+        overflow: visible;
+
+        table {
+            table-layout: auto;
+        }
+
+        th,
+        td {
+            max-width: none;
+        }
+
+        td {
+            height: auto;
+            padding-top: 10px;
+            padding-bottom: 10px;
+            white-space: normal;
+            overflow-wrap: break-word;
+            vertical-align: middle;
+        }
+
+        .cell-content {
+            overflow: visible;
+            white-space: normal;
+        }
+
+        tr.is-clickable {
+            cursor: pointer;
+
+            &:focus-visible {
+                outline: 3px solid var(--color-navy-mid);
+                outline-offset: -3px;
+            }
+        }
+
+        table.is-loading tbody {
+            opacity: 0.5;
+            transition: opacity 150ms ease;
+        }
+    }
+
+    .cell-stack {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+
+        small {
+            font-weight: 600;
+            font-size: 13px;
+            color: var(--color-slate);
+        }
+    }
+
+    .table-message {
+        margin: 24px 30px;
+        font-family: 'Funnel Display', sans-serif;
+        font-size: 16px;
+        font-style: italic;
+        color: var(--color-slate);
+
+        &--error {
+            font-style: normal;
+            color: var(--color-red);
+        }
+
+        // Rows are on screen but the list behind them is incomplete, so this
+        // sits above the table rather than replacing it.
+        &--partial {
+            margin: 0 30px 16px;
+            font-style: normal;
+            color: var(--color-navy-mid);
+        }
+    }
+
+    // Phones: each row becomes a small card of "Label: value" lines
+    @media (max-width: 700px) {
+        .table-container {
+            @include stacked-table-rows;
+        }
+    }
+
+    // Wide tables (like Users) stack sooner so they never need sideways scrolling
+    .table-container.is-compact th {
+        font-size: 16px;
+    }
+
+    @media (max-width: 1200px) {
+        .table-container.is-compact {
+            @include stacked-table-rows;
+        }
+    }
+}

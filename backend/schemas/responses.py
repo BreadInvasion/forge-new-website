@@ -35,6 +35,7 @@ class BasicUserResponse(BaseResponse):
 
 
 class UserChargeResponse(BaseResponse):
+    RCSID: str
     RIN: str
     first_name: str
     last_name: str
@@ -253,7 +254,10 @@ class UsageResponse(BaseResponse):
     time_started: datetime
     duration: int
     machine_name: str
+    machine_type_name: str | None = None
     cost: Decimal
+    failed: bool = False
+    failed_at: Optional[datetime] = None
     is_reprint: bool = False
 
 
