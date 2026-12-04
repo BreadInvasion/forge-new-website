@@ -1,4 +1,5 @@
 import React, { useMemo, useEffect, useState } from 'react';
+import { showAlert, showConfirm } from 'src/components/shared/SiteDialogs';
 import { PlusIcon } from '@radix-ui/react-icons';
 import { AdminField, AdminFormDialog, errorMessage } from '../../Admin/AdminForm';
 
@@ -106,9 +107,9 @@ const UserRoles: React.FC = () => {
         fetchUsersForSelectedRole();
     }, [canSeeUsers, canSeeRoles, selectedRoleId]);
 
-    const onDelete = (activeUser: RoleUserRow) => {
+    const onDelete = async (activeUser: RoleUserRow) => {
         if (!canChangeUserRoles) {
-            alert('You do not have permissions to change user roles');
+            showAlert('You do not have permissions to change user roles');
             return;
         }
 
@@ -117,7 +118,11 @@ const UserRoles: React.FC = () => {
         const role = allRoles.find((item) => item.id === selectedRoleId);
         if (role?.permissions.length === MEMBER_PERMISSIONS.length
             && MEMBER_PERMISSIONS.every((permission) => role.permissions.includes(permission))
-            && !window.confirm(`Remove ${role.name} from ${activeUser.first_name} ${activeUser.last_name}? If this is their only role, they will lose all permissions.`)) {
+            && !(await showConfirm(
+                `Remove ${role.name} from ${activeUser.first_name} ${activeUser.last_name}? If this is their only role, they will lose all permissions.`,
+                'Remove member role',
+                'Remove Role',
+            ))) {
             return;
         }
 
@@ -128,7 +133,7 @@ const UserRoles: React.FC = () => {
         }).then(() => {
             fetchUsersForSelectedRole();
         }).catch((err) => {
-            alert(errorMessage(err, 'Failed to remove role from user.'));
+            showAlert(errorMessage(err, 'Failed to remove role from user.'));
         });
     };
 

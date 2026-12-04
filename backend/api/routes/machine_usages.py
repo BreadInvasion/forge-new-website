@@ -3,7 +3,7 @@
 from typing import Annotated, Literal
 from fastapi import APIRouter, Depends
 from sqlalchemy import select
-from sqlalchemy.orm import InstrumentedAttribute, selectinload
+from sqlalchemy.orm import InstrumentedAttribute, contains_eager, joinedload
 
 from models.machine import Machine
 from models.machine_usage import MachineUsage
@@ -45,8 +45,8 @@ async def get_my_usages(
         await session.scalars(
             select(MachineUsage)
             .join(MachineUsage.machine)
-            .options(selectinload(MachineUsage.machine).selectinload(Machine.type))
-            .options(selectinload(MachineUsage.semester))
+            .options(contains_eager(MachineUsage.machine).joinedload(Machine.type))
+            .options(joinedload(MachineUsage.semester))
             .where(MachineUsage.user_id == current_user.id)
             .order_by(order_determinant)
             .offset(offset)
@@ -58,7 +58,7 @@ async def get_my_usages(
         UsageResponse(
             machine_name=usage.machine.name,
             machine_type_name=usage.machine.type.name if usage.machine.type else None,
-            semester=f"{usage.semester.semester_type} {usage.semester.calendar_year}" if usage.semester else None,
+            semester=f"{usage.semester.semester_type.name.title()} {usage.semester.calendar_year}" if usage.semester else None,
             time_started=usage.time_started,
             duration=usage.duration_seconds,
             cost=usage.cost,
@@ -71,7 +71,7 @@ async def get_my_usages(
 
 
 @router.get("/usages/current/me")
-async def get_my_usages(
+async def get_my_current_usages(
     session: DBSession,
     current_user: Annotated[
         User, Depends(PermittedUserChecker(set()))
@@ -83,8 +83,8 @@ async def get_my_usages(
         await session.scalars(
             select(MachineUsage)
             .join(MachineUsage.machine)
-            .options(selectinload(MachineUsage.machine).selectinload(Machine.type))
-            .options(selectinload(MachineUsage.semester))
+            .options(contains_eager(MachineUsage.machine).joinedload(Machine.type))
+            .options(joinedload(MachineUsage.semester))
             .where(MachineUsage.user_id == current_user.id)
             .where(Machine.active_usage)
         )
@@ -94,7 +94,7 @@ async def get_my_usages(
         UsageResponse(
             machine_name=usage.machine.name,
             machine_type_name=usage.machine.type.name if usage.machine.type else None,
-            semester=f"{usage.semester.semester_type} {usage.semester.calendar_year}" if usage.semester else None,
+            semester=f"{usage.semester.semester_type.name.title()} {usage.semester.calendar_year}" if usage.semester else None,
             time_started=usage.time_started,
             duration=usage.duration_seconds,
             cost=usage.cost,

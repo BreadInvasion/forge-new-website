@@ -1,4 +1,5 @@
 import React, { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { showAlert, showConfirm } from 'src/components/shared/SiteDialogs';
 
 import '../styles/Table.scss';
 import { CaretSortIcon, ChevronDownIcon, ChevronUpIcon, Cross2Icon, MagnifyingGlassIcon } from '@radix-ui/react-icons';
@@ -281,13 +282,13 @@ interface TableHeadProps {
 }
 
 // calls the api to delete an item from the database. type parameter is the backend type not frontend
-export function DeleteItem(type: string, obj: any, onSuccess: () => void) {
+export async function DeleteItem(type: string, obj: any, onSuccess: () => void) {
     const label = obj?.name ?? obj?.display_name ?? obj?.RCSID ?? 'this item';
-    if (!confirm(`Really delete ${label}?`)) return;
+    if (!(await showConfirm(`Delete ${label}?`, 'Delete item', 'Delete'))) return;
     OmniAPI.delete(type, obj.id)
         .then(() => {
             onSuccess();
-        }).catch(e => alert("Failed to delete " + type + ": " + e.response?.data?.detail));
+        }).catch(e => showAlert("Failed to delete " + type + ": " + e.response?.data?.detail));
 }
 
 export function TableHead(props: TableHeadProps) {

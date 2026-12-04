@@ -2,6 +2,7 @@ import * as React from "react";
 import * as Accordion from "@radix-ui/react-accordion";
 import classNames from "classnames";
 import { ChevronDownIcon } from "@radix-ui/react-icons";
+import { FORGE_LOCATION } from "../shared/forgeLocation";
 import "./styles.css";
 
 type AccordionTriggerProps = React.ComponentPropsWithoutRef<
@@ -108,7 +109,7 @@ const AccordionDemo: React.FC = () => {
           value: "item-3",
           title: "Where is The Forge located?",
           content:
-            "The Forge is located in the second floor of Low building. To reach The Forge, take the Low elevator down to floor 2 and follow the signs to The Forge.",
+            FORGE_LOCATION,
         },
         {
           value: "item-4",

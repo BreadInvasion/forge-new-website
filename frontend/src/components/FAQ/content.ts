@@ -1,5 +1,7 @@
 // Copy for /faq, lifted from the Learn page on master (components/Learn/Wiki.tsx).
 
+import { FORGE_LOCATION } from '../shared/forgeLocation';
+
 export interface QuestionDef {
     title: string;
     content: string;
@@ -56,7 +58,7 @@ export const SECTIONS: FaqSectionDef[] = [
             },
             {
                 title: "Where is The Forge located?",
-                content: "The Forge is located in the second floor of Low building. To reach The Forge, take the Low elevator down to floor 2 and follow the signs to The Forge.",
+                content: FORGE_LOCATION,
             },
             {
                 title:

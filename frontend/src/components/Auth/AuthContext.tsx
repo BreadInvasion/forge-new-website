@@ -2,6 +2,7 @@ import React, {
     createContext,
     useState,
     useEffect,
+    useRef,
     ReactNode,
     useCallback,
 } from "react";
@@ -27,6 +28,12 @@ interface AuthContextType {
 
 const LOGOUT_TIME_LIMIT = 5;    // minutes user can stay logged in
 const LOGOUT_TIME_WARNING = 2;  // minutes before loguot when warning will show
+
+export function storeSessionToken(token: string, expiresAt: number) {
+    localStorage.setItem('authToken', token);
+    localStorage.setItem('token_expiration', String(expiresAt));
+    localStorage.setItem('token_refresh_after', String(Date.now() + 60_000));
+}
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
@@ -80,6 +87,7 @@ const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
         setDefaultUser();
         localStorage.removeItem("authToken");
         localStorage.removeItem("token_expiration");
+        localStorage.removeItem("token_refresh_after");
         localStorage.removeItem("user");
         setAuth(false);
     }, [setDefaultUser]);
@@ -89,27 +97,38 @@ const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
     // -------------------------
     //       REFRESH HELPER
     // -------------------------
-    const refreshToken = useCallback(async () => {
-        try {
-            const response = await AuthAPI.refresh();
-
-            if (response.status === 200) {
-                const result = await response.data;
-
-                const token = result.access_token;
-                const expiration = Math.floor(Date.now() / 1000) + LOGOUT_TIME_LIMIT * 60; 
-
-                setAuth(true);
-                localStorage.setItem('authToken', token);
-                localStorage.setItem('token_expiration', expiration.toString() || '0');
-            } else {
-                console.error('Failed to refresh token:', response.status);
-                logout();
-            }
-        } catch (error) {
-            console.error('Error:', error);
-            logout();
+    const pendingRefresh = useRef<{ token: string; request: Promise<void> } | null>(null);
+    const refreshToken = useCallback(() => {
+        const currentToken = localStorage.getItem("authToken");
+        if (!currentToken) return;
+        if (pendingRefresh.current?.token === currentToken) {
+            return pendingRefresh.current.request;
         }
+
+        const request = (async () => {
+            try {
+                const response = await AuthAPI.refresh();
+                if (localStorage.getItem("authToken") !== currentToken) return;
+
+                if (response.status === 200) {
+                    const expiration = Math.floor(Date.now() / 1000) + LOGOUT_TIME_LIMIT * 60;
+                    storeSessionToken(response.data.access_token, expiration);
+                    setAuth(true);
+                } else {
+                    logout();
+                }
+            } catch (error) {
+                if (localStorage.getItem("authToken") === currentToken) {
+                    console.error('Could not refresh the session:', error);
+                    logout();
+                }
+            } finally {
+                if (pendingRefresh.current?.token === currentToken) pendingRefresh.current = null;
+            }
+        })();
+
+        pendingRefresh.current = { token: currentToken, request };
+        return request;
     }, [logout]);
 
 
@@ -127,13 +146,17 @@ const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
         if (!tokenExp) return;
 
         const timeLeft = Number(tokenExp) * 1000 - Date.now();
+        const refreshAfter = localStorage.getItem("token_refresh_after");
 
-        // if token is over a minute old, refresh
-        if (timeLeft < (LOGOUT_TIME_LIMIT - 1) * 60 * 1000) {
+        // Older sessions may lack a refresh timestamp.
+        const shouldRefresh = refreshAfter === null
+            ? timeLeft < (LOGOUT_TIME_LIMIT - 1) * 60 * 1000
+            : Date.now() >= Number(refreshAfter);
+        if (timeLeft > 0 && shouldRefresh) {
             await refreshToken();
         }
 
-    }, [showWarningDialog, refreshToken]);
+    }, [isAuthenticated, showWarningDialog, refreshToken]);
 
     // Attach activity listeners (mousemove, click, keydown)
     useEffect(() => {

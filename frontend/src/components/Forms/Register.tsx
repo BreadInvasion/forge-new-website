@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { showAlert } from 'src/components/shared/SiteDialogs';
 import styled from 'styled-components';
 import Majors from '../../data/sorted_majors.json';
 import AuthLayout, {
@@ -88,54 +89,54 @@ export default function Register() {
 
         //Check RIN 9 digits, no characters, no special characters
         if (!/^\d{9}$/.test(formValues["rin"])) {
-            alert("RIN must be 9 digits");
+            showAlert("RIN must be 9 digits");
             return;
         }
 
         //Check RIN starts with 662
         if (!/^662\d{6}$/.test(formValues["rin"])) {
-            alert("RIN must start with 662");
+            showAlert("RIN must start with 662");
             return;
         }
 
         //Check if there is any special characters in RCSID
         if (/[^a-zA-Z0-9]/.test(formValues["rcsid"])) {
-            alert("RCSID must not contain special characters");
+            showAlert("RCSID must not contain special characters");
             return;
         }
 
         //Check first/last name not empty 
         if (formValues["first-name"] === "" || formValues["last-name"] === "") {
-            alert("First and last name cannot be empty");
+            showAlert("First and last name cannot be empty");
             return;
         }
 
         //Check Password matches Confirm Password
         if (formValues["password"] !== formValues["confirm-password"]) {
-            alert("Passwords do not match");
+            showAlert("Passwords do not match");
             return;
         }
 
         if (formValues["rcsid"].length < 1){
-            alert("Please enter your RCS ID");
+            showAlert("Please enter your RCS ID");
             return;
         }
 
         //Check Password length
         if (formValues["password"].length < 5) {
-            alert("Password must be at least 5 characters");
+            showAlert("Password must be at least 5 characters");
             return;
         }
 
         //Check if major is selected
         if (!formValues["major"] || formValues["major"] === "Select a major") {
-            alert("Please select a major");
+            showAlert("Please select a major");
             return;
         }
 
         //Check if bursar acknowledgement is checked
         if (!formValues["bursar-acknowledgement"]) {
-            alert("Please acknowledge the bursar charge");
+            showAlert("Please acknowledge the bursar charge");
             return;
         }
 
@@ -156,14 +157,14 @@ export default function Register() {
 
             const result = await OmniAPI.signup(signupData);
             console.log('Registration successful');
-            alert('Registration successful: A verification email has been sent to your RPI email. (It may be in spam)');
+            showAlert('Registration successful: A verification email has been sent to your RPI email. (It may be in spam)');
             navigate('/login');
         } catch (error) {
             console.log('Registration unsuccessful');
             if (axios.isAxiosError(error) && error.status == 409) {
-                alert('Registration failed: An account with this RCSID or RIN already exists.');
+                showAlert('Registration failed: An account with this RCSID or RIN already exists.');
             } else {
-                alert('Registration failed: ' + (error instanceof Error ? error.message : String(error)));
+                showAlert('Registration failed: ' + (error instanceof Error ? error.message : String(error)));
             }
         } finally {
             setIsSubmitting(false);

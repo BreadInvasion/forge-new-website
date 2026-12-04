@@ -1,4 +1,5 @@
 import React, { useMemo, ReactNode, useState } from 'react';
+import { showAlert } from 'src/components/shared/SiteDialogs';
 import { OmniAPI } from 'src/apis/OmniAPI';
 import Table, { DeleteItem, TableHead, ColumnDef, formatCell, useFullList } from '../components/Table';
 import { Role } from 'src/interfaces';
@@ -182,7 +183,7 @@ const Roles: React.FC = () => {
 
     const onDelete = (roleToDelete: Role) => {
         if (!canDelete) {
-            alert('You do not have the permissions to delete roles');
+            showAlert('You do not have the permissions to delete roles');
             return;
         }
         DeleteItem('roles', roleToDelete, refreshPage);
@@ -194,7 +195,7 @@ const Roles: React.FC = () => {
 
     const onEdit = (activeRole: Role) => {
         if (!canEdit) {
-            alert('You do not have the permissions to edit roles');
+            showAlert('You do not have the permissions to edit roles');
             return;
         }
         setOpen(true, activeRole);

@@ -1,4 +1,5 @@
 import React, { useMemo, ReactNode, useState } from 'react';
+import { showAlert } from 'src/components/shared/SiteDialogs';
 import Table, { DeleteItem, TableHead, ColumnDef, formatCell, useFullList } from '../components/Table';
 import { Machine, MachineGroup, MachineType } from 'src/interfaces';
 
@@ -150,7 +151,7 @@ const MachineGroups: React.FC = () => {
 
     const onDelete = (groupToDelete: MachineGroup) => {
         if (!canDelete) {
-            alert("You do not have the permissions to delete machine groups");
+            showAlert("You do not have the permissions to delete machine groups");
             return;
         }
         DeleteItem("machinegroups", groupToDelete, refreshPage);

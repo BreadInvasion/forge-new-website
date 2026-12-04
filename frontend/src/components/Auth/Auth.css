@@ -1,4 +1,4 @@
-/* The session-expiry dialog, in the site's own card language. */
+/* Shared styling for session prompts, alerts, and confirmations. */
 
 .AlertDialogOverlay {
     position: fixed;
@@ -61,6 +61,31 @@
     flex-wrap: wrap;
     gap: var(--space-3);
     justify-content: flex-end;
+}
+
+.SiteDialogOverlay {
+    z-index: 10000;
+}
+
+.SiteDialogContent {
+    z-index: 10001;
+    max-height: calc(100dvh - 2rem);
+    overflow: auto;
+}
+
+.SiteDialogContent .AlertDialogDescription {
+    overflow-wrap: anywhere;
+    white-space: pre-line;
+}
+
+.AlertDialogContent.SiteDialogContent .Button {
+    min-height: 44px;
+}
+
+@media (max-width: 480px) {
+    .SiteDialogContent .AlertDialogActions .Button {
+        flex: 1 1 120px;
+    }
 }
 
 /* Scoped on purpose: MyForge uses .Button too. */

@@ -209,7 +209,7 @@ export const DynamicMachineForm: React.FC = () => {
             } else if (error.status == 409 && /disabled/i.test(detail)) {
                 updateStatus("This machine is disabled and can't be used.", "error");
             } else if (error.status == 409) {
-                updateStatus("This machine is already in use. Please clear it before submitting a new usage.", "error");
+                updateStatus("This machine is already in use. Choose another machine or try again when it’s available.", "error");
             } else if (error.status == 400 && /just claimed by another/i.test(detail)) {
                 setConfirmCharge(false);
                 updateStatus(detail, "warning");

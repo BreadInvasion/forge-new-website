@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { showAlert, showConfirm } from 'src/components/shared/SiteDialogs';
 import { AdminField, AdminFormDialog } from '../AdminForm';
 import { OmniAPI } from 'src/apis/OmniAPI';
 import { Semester } from 'src/interfaces';
@@ -124,11 +125,11 @@ const SemestersAdmin: React.FC = () => {
         }
     };
 
-    const remove = (s: Semester) => {
-        if (!window.confirm(`Delete ${semesterName(s)}? This cannot be undone.`)) return;
+    const remove = async (s: Semester) => {
+        if (!(await showConfirm(`Delete ${semesterName(s)}? This cannot be undone.`, 'Delete semester', 'Delete'))) return;
         OmniAPI.delete('semesters', s.id)
             .then(load)
-            .catch((err) => alert(errorText(err, 'Could not delete the semester')));
+            .catch((err) => showAlert(errorText(err, 'Could not delete the semester')));
     };
 
     const isCurrent = (s: Semester) => current?.id === s.id;

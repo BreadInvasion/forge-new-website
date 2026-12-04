@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 from sqlalchemy import select
-from sqlalchemy.orm import selectinload
+from sqlalchemy.orm import joinedload
 
 from models.machine import Machine
 from models.machine_usage import MachineUsage
@@ -27,9 +27,8 @@ async def get_machines_status(
         await session.scalars(
             select(Machine)
             .where(Machine.disabled.is_(False))
-            .options(selectinload(Machine.active_usage).selectinload(MachineUsage.user))
-            .options(selectinload(Machine.group))
-            .options(selectinload(Machine.type))
+            .options(joinedload(Machine.active_usage).joinedload(MachineUsage.user))
+            .options(joinedload(Machine.group))
         )
     ).all()
 
@@ -70,7 +69,7 @@ async def get_machines_status(
                         machine.active_usage.user.id if machine.active_usage and machine.active_usage.user else None
                     ),
                     "user_name": (
-                        f"{machine.active_usage.user.first_name} {machine.active_usage.user.last_name[0]}."
+                        f"{machine.active_usage.user.first_name} {machine.active_usage.user.last_name[:1]}."
                         if machine.active_usage and machine.active_usage.user
                         else None
                     ),

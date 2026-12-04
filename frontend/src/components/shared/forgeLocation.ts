@@ -13,16 +13,13 @@ export const HOURS_ROWS: HoursRow[] = [
     { day: 'Sunday', value: 'Check the Calendar', href: '/hours' },
 ];
 
-// This disagrees with FIND_US_SUBTITLE directly above it on both pages:
-// basement of CII versus second floor of the DCC. Both are drawn that way
-// in Figma, so neither has been corrected here.
 export const LOCATION = {
-    before: 'We are located in the basement of the ',
-    building: 'Center of Industrial Innovation',
-    between: ' building in ',
-    room: 'room CII2037A',
+    before: 'Find us in the ',
+    building: 'George M. Low Center for Industrial Innovation (CII)',
+    between: ', ',
+    room: 'Room 2037A',
 };
 
-export const FIND_US_SUBTITLE =
-    "We're on campus and easy to find. Look for the makerspace signs on the "
-    + 'second floor of the DCC.';
+export const FORGE_LOCATION = `${LOCATION.before}${LOCATION.building}${LOCATION.between}${LOCATION.room}.`;
+
+export const FIND_US_SUBTITLE = 'Check the hours before heading to the shop.';

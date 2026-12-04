@@ -1,4 +1,5 @@
 import React, { ReactNode, useState } from 'react';
+import { showAlert } from 'src/components/shared/SiteDialogs';
 import Table, { DeleteItem, TableHead, useFullList } from '../components/Table';
 import { OmniAPI } from 'src/apis/OmniAPI';
 import { UserPermission } from 'src/enums';
@@ -60,11 +61,11 @@ const aemenu = (props: aemenuprops): [ReactNode, (state: boolean, sem: Semester 
 
     function create() {
         if (!canCreate) {
-            alert('You do not have the permissions to create semesters');
+            showAlert('You do not have the permissions to create semesters');
             return;
         }
         if (semesterType === undefined || calendarYear === undefined) {
-            alert('All fields must be populated!');
+            showAlert('All fields must be populated!');
             return;
         }
         OmniAPI.create('semesters', { semester_type: semesterType, calendar_year: calendarYear })
@@ -76,7 +77,7 @@ const aemenu = (props: aemenuprops): [ReactNode, (state: boolean, sem: Semester 
 
     function edit() {
         if (!canEdit) {
-            alert('You do not have the permissions to edit semesters');
+            showAlert('You do not have the permissions to edit semesters');
             return;
         }
         if (semester == null) return;
@@ -151,7 +152,7 @@ const Semesters: React.FC = () => {
 
     const onDelete = (semesterToDelete: Semester) => {
         if (!canDelete) {
-            alert('You do not have the permissions to delete semesters');
+            showAlert('You do not have the permissions to delete semesters');
             return;
         }
         DeleteItem('semesters', semesterToDelete, refreshPage);
@@ -173,7 +174,7 @@ const Semesters: React.FC = () => {
             setShowAdvanceDialog(false);
             OmniAPI.get('semesters', 'current').then((sem) => setCurrentSemester(sem)).catch(() => setCurrentSemester(null));
         } catch (e) {
-            alert("Failed to advance semester");
+            showAlert("Failed to advance semester");
         }
     };
 

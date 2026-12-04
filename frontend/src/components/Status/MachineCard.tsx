@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { showAlert } from 'src/components/shared/SiteDialogs';
 import axios from 'axios';
 import { OmniAPI } from 'src/apis/OmniAPI';
 
@@ -132,7 +133,7 @@ const MachineCard: React.FC<MachineCardProps> = ({
     const handleClear = async (event: React.MouseEvent<HTMLButtonElement>) => {
         event.stopPropagation();
         if (!localStorage.getItem('authToken')) {
-            alert('Error, not authenticated. Must be logged in to clear machines.');
+            showAlert('Error, not authenticated. Must be logged in to clear machines.');
             return;
         }
         try {
@@ -142,15 +143,15 @@ const MachineCard: React.FC<MachineCardProps> = ({
             console.error('Error clearing machine:', error);
             if (axios.isAxiosError(error)) {
                 if (error.response?.status === 404) {
-                    alert('Machine not found. Please check the machine ID.');
+                    showAlert('Machine not found. Please check the machine ID.');
                     return;
                 }
                 if (error.response?.status === 403) {
-                    alert('Error, not authenticated. Must be logged in to clear machines.');
+                    showAlert('Error, not authenticated. Must be logged in to clear machines.');
                     return;
                 }
             }
-            alert('Failed to clear the machine. Please try again.');
+            showAlert('Failed to clear the machine. Please try again.');
         }
     };
 

@@ -113,6 +113,8 @@ async def price_usage(
     request: MachineUsageRequest,
     session: AsyncSession,
     current_user: User,
+    *,
+    lock_machine: bool = False,
 ) -> PricedUsage:
     """Check a submission and work out what it costs. Writes nothing.
 
@@ -127,7 +129,7 @@ async def price_usage(
     cannot log a usage cannot preview one either.
     """
 
-    machine = await session.scalar(
+    machine_query = (
         select(Machine)
         .where(Machine.id == machine_id)
         .options(
@@ -137,6 +139,11 @@ async def price_usage(
         )
         .options(selectinload(Machine.active_usage))
     )
+    if lock_machine:
+        # Serialize bookings for this machine before checking its active usage.
+        # FOR NO KEY UPDATE also permits foreign-key checks on the machine.
+        machine_query = machine_query.with_for_update(key_share=True)
+    machine = await session.scalar(machine_query)
 
     can_edit_machines_permissions = await has_permissions_any(
         session,
@@ -322,7 +329,7 @@ async def use_a_machine(
 ) -> MachineUsageResult:
     """Log a machine usage for the provided machine ID."""
 
-    priced = await price_usage(machine_id, request, session, current_user)
+    priced = await price_usage(machine_id, request, session, current_user, lock_machine=True)
     machine = priced.machine
     current_semester = priced.semester
     resource_usage_quantities = priced.quantities

@@ -1,4 +1,5 @@
 import React, { useMemo, useEffect, useState } from 'react';
+import { showAlert } from 'src/components/shared/SiteDialogs';
 import Table, { DeleteItem, TableHead, ColumnDef, formatCell, useFullList } from '../components/Table';
 import { Machine, MachineGroup, MachineType } from 'src/interfaces';
 
@@ -136,7 +137,7 @@ const Machines: React.FC = () => {
 
     const onDelete = (machineToDelete: Machine) => {
         if (!canDelete) {
-            alert("You do not have the permissions to delete machines");
+            showAlert("You do not have the permissions to delete machines");
             return;
         }
         DeleteItem("machines", machineToDelete, refreshPage);
@@ -147,7 +148,7 @@ const Machines: React.FC = () => {
 
     const onEdit = (mach: Machine) => {
         if (!canEdit) {
-            alert("You do not have the permissions to edit machines");
+            showAlert("You do not have the permissions to edit machines");
             return;
         }
         setMachine(mach);

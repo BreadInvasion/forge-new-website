@@ -115,7 +115,7 @@ export interface MachineGroup {
 };
 
 export interface MachineUsage {
-    semester: string
+    semester: string | null
     time_started: Date
     duration: number
     machine_name: string
@@ -123,8 +123,7 @@ export interface MachineUsage {
     cost: number
     failed?: boolean
     failed_at?: string | null
-    // The usages table replaces the boolean with a Yes/No string for display.
-    is_reprint?: boolean | string
+    is_reprint?: boolean
 };
 
 export interface Resource {

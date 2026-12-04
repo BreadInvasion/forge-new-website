@@ -1,4 +1,5 @@
 import React, { useMemo, ReactNode } from 'react';
+import { showAlert } from 'src/components/shared/SiteDialogs';
 import { useState } from 'react';
 import Table, { DeleteItem, TableHead, ColumnDef, useFullList } from '../components/Table';
 import { Resource } from 'src/interfaces';
@@ -122,7 +123,7 @@ const Resources: React.FC = () => {
 
     const onDelete = (resourceToDelete: Resource) => {
         if (!canDelete) {
-            alert("You do not have the permissions to delete resources");
+            showAlert("You do not have the permissions to delete resources");
             return;
         }
         DeleteItem("resources", resourceToDelete, refreshPage);

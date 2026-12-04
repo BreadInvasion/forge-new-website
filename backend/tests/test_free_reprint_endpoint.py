@@ -10,6 +10,7 @@ The bounds on a usage submission are checked here too, for the same reason:
 this is where the scaffolding for a real POST /use already lives.
 """
 
+import asyncio
 from decimal import Decimal
 
 import pytest
@@ -232,6 +233,17 @@ async def test_a_matching_reprint_costs_nothing(
     assert body["free_reprint"] is True
     assert Decimal(str(body["cost"])) == 0
     assert body["reprint_note"] is None
+
+    history = await client.get("/usages/me", headers=default_user_headers)
+    assert history.status_code == codes.OK, history.text
+    failed_usage, free_usage = history.json()
+    assert failed_usage["semester"] == free_usage["semester"] == "Fall 2026"
+    assert failed_usage["failed_at"] is not None
+    assert free_usage["is_reprint"] is True
+
+    current = await client.get("/usages/current/me", headers=default_user_headers)
+    assert current.status_code == codes.OK, current.text
+    assert current.json() == [free_usage]
 
 
 async def test_a_reprint_of_the_wrong_size_is_charged_with_its_reason(
@@ -505,6 +517,37 @@ async def test_a_refused_usage_bills_nothing_and_takes_no_machine(
         .execution_options(populate_existing=True)
     )
     assert still_free is None
+
+
+async def test_simultaneous_bookings_charge_for_only_one_usage(
+    client: AsyncClient, default_user_headers, forge_over_http, session: AsyncSession
+):
+    machine_id = await make_machine(client, default_user_headers, forge_over_http, LIMIT)
+
+    responses = await asyncio.gather(*(
+        log_usage(
+            client,
+            default_user_headers,
+            machine_id,
+            forge_over_http["slot_id"],
+            forge_over_http["resource_id"],
+            Decimal("10"),
+        )
+        for _ in range(8)
+    ))
+    assert [response.status_code for response in responses].count(codes.OK) == 1
+    conflicts = [response for response in responses if response.status_code == codes.CONFLICT]
+    assert len(conflicts) == 7
+    assert all(response.json()["detail"] == "Machine is in use" for response in conflicts)
+
+    usage = (await session.scalars(
+        select(MachineUsage).where(MachineUsage.machine_id == machine_id)
+    )).one()
+    assert usage.cost == Decimal("0.50")
+    active_usage_id = await session.scalar(
+        select(Machine.active_usage_id).where(Machine.id == machine_id)
+    )
+    assert active_usage_id == usage.id
 
 
 # --- Previewing a usage ------------------------------------------------------

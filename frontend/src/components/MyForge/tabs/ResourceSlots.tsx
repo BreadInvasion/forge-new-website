@@ -1,4 +1,5 @@
 import React, { useMemo, ReactNode } from 'react';
+import { showAlert } from 'src/components/shared/SiteDialogs';
 import Table, { DeleteItem, TableHead, ColumnDef, formatCell, useFullList } from '../components/Table';
 import { OmniAPI } from "src/apis/OmniAPI";
 import { Resource, ResourceSlot } from 'src/interfaces';
@@ -159,7 +160,7 @@ const ResourceSlots: React.FC = () => {
 
     const onDelete = (slotToDelete: ResourceSlot) => {
         if (!canDelete) {
-            alert("You do not have the permissions to delete resource slots");
+            showAlert("You do not have the permissions to delete resource slots");
             return;
         }
         DeleteItem("resourceslots", slotToDelete, refreshPage);

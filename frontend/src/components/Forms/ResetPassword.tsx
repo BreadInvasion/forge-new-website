@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { showAlert } from 'src/components/shared/SiteDialogs';
 import { useNavigate, useParams } from 'react-router-dom';
 import { AuthAPI } from 'src/apis/AuthAPI';
 import './styles/ResetPassword.scss';
@@ -24,13 +25,13 @@ export default function ResetPassword() {
             try {
                 const result = await AuthAPI.checkPasswordToken(token);
                 if (!result.success) {
-                    alert('This password reset link is invalid or has expired.');
+                    showAlert('This password reset link is invalid or has expired.');
                     navigate('/reset-password');
                     return;
                 }
                 setIsTokenValid(true);
             } catch (err: any) {
-                alert('This password reset link is invalid or has expired.');
+                showAlert('This password reset link is invalid or has expired.');
                 navigate('/reset-password');
             } finally {
                 setIsLoading(false);
@@ -52,7 +53,7 @@ export default function ResetPassword() {
                     rcsid: rcsid,
                 });
                 if (result.success) {
-                    alert('A password reset email has been sent to your RPI email. (It may be in spam)');
+                    showAlert('A password reset email has been sent to your RPI email. (It may be in spam)');
                     navigate('/login');
                 } else {
                     setError('Unable to send a password reset email for that RCSID.');

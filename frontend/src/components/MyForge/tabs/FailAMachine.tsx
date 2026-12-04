@@ -1,4 +1,5 @@
 import React, { useEffect, useState, FormEvent } from "react";
+import { showAlert, showConfirm } from 'src/components/shared/SiteDialogs';
 import styled from "styled-components";
 import { OmniAPI } from "src/apis/OmniAPI";
 import { Machine } from "src/interfaces";
@@ -339,7 +340,7 @@ export const FailAMachineForm: React.FC = () => {
         return expected !== null && expected >= 100;
     };
 
-    const confirmLooksRight = (): boolean => {
+    const confirmLooksRight = async (): Promise<boolean> => {
         const expectedPercent = scheduledPercent();
         if (expectedPercent === null) return true;
 
@@ -350,7 +351,11 @@ export const FailAMachineForm: React.FC = () => {
         if (expectedPercent >= 100) return true;
 
         if (Math.abs(expectedPercent - estimatedPercentCompleted) > PERCENT_MARGIN) {
-            return confirm(`Based on when it started, this print should be about ${Math.max(expectedPercent, 0)}% done, but you entered ${estimatedPercentCompleted}%. Is this the right machine?`);
+            return showConfirm(
+                `Based on when it started, this print should be about ${Math.max(expectedPercent, 0)}% done, but you entered ${estimatedPercentCompleted}%. Is this the right machine?`,
+                'Check print progress',
+                'Continue',
+            );
         }
         return true;
     };
@@ -385,9 +390,8 @@ export const FailAMachineForm: React.FC = () => {
      */
     const handleSubmit = async (event: FormEvent) => {
         event.preventDefault();
-        if (!confirmLooksRight()) return;
         if (noticeableFaults.includes("Other") && !otherFaultDescription.trim()) {
-            alert("Please describe the other noticeable fault.");
+            showAlert("Please describe the other noticeable fault.");
             return;
         }
         setIsSubmitting(true);
@@ -403,16 +407,17 @@ export const FailAMachineForm: React.FC = () => {
             percentage: estimatedPercentCompleted,  // null when unknown; email omits it
         };
         try {
+            if (!(await confirmLooksRight())) return;
             const response = await OmniAPI.fail(data);
             if (response != null) {
                 console.log("Response:", response);
-                alert("An error occurred, please try again.");
+                showAlert("An error occurred, please try again.");
                 return;
             }
-            alert("Success, machine failure email sent");
+            showAlert("The failure was recorded and the member was notified.", "Failure recorded");
         } catch (error: any) {
             console.error("Error:", error);
-            alert(error?.response?.data?.detail ?? "An error occurred, please try again.");
+            showAlert(error?.response?.data?.detail ?? "An error occurred, please try again.");
             // A 502 means the usage was failed but the email didn't go out, so the form
             // should still reset. Anything else leaves it as the user had it.
             if (error?.response?.status !== 502) return;

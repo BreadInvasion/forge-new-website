@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useRef } from "react";
-import { useLocation } from "react-router-dom";
+import { showAlert } from 'src/components/shared/SiteDialogs';
+import { useLocation, useNavigationType } from "react-router-dom";
 import useAuth from '../../Auth/useAuth';
 import * as Dialog from "@radix-ui/react-dialog";
 import { Link } from "react-router-dom";
@@ -58,13 +59,17 @@ const Summary: React.FC = () => {
 
     const { user, setUser, hasPermission } = useAuth();
     const location = useLocation();
+    const navigationType = useNavigationType();
 
     const [currentUsage, setCurrentUsage] = React.useState<MachineUsage | null>(null);
     const [currentUsageCount, setCount] = useState<number>(0)
     const [machineUsages, setMachineUsages] = React.useState<MachineUsage[]>([]);
     
     const [showGraduationPrompt, setShowGraduationPrompt] = useState(false);
+    const [savingGraduation, setSavingGraduation] = useState(false);
+    const [graduationError, setGraduationError] = useState('');
     const graduationPromptHandled = useRef(false);
+    const graduationTitle = useRef<HTMLHeadingElement>(null);
     const [showEmailVerificationPrompt, setShowEmailVerificationPrompt] = useState(false);
 
     const [currentSemester, setCurrentSemester] = useState<string>(() => semesterFromDate(new Date()));
@@ -77,12 +82,12 @@ const Summary: React.FC = () => {
         if (!user?.id) return;
 
         const checkGraduationAndVerification = async () => {
-            const currentSemester = await OmniAPI.get("semesters", "current").catch(() => null);
+            const semester = await OmniAPI.get("semesters", "current").catch(() => null);
+            if (semester?.calendar_year !== undefined) {
+                setCurrentSemester(semesterLabel(`${semester.semester_type} ${semester.calendar_year}`));
+            }
 
-            console.log("Current Semester:", currentSemester);
-            console.log("User Checked Graduating:", user.checked_graduating, !user.checked_graduating);
-
-            if (currentSemester && (!user.checked_graduating || user.checked_graduating !== currentSemester.id)) {
+            if (semester && user.checked_graduating !== semester.id) {
                 setShowGraduationPrompt(true);
             } else if (!user.is_email_verified) {
                 if (!location.state?.justLoggedIn) return;
@@ -94,7 +99,9 @@ const Summary: React.FC = () => {
     }, [user.id, user.checked_graduating, user.is_email_verified]);
 
     const saveGraduationDetails = async (isGraduating: boolean) => {
-        setShowGraduationPrompt(false);
+        if (savingGraduation) return;
+        setSavingGraduation(true);
+        setGraduationError('');
         try {
             const data = await OmniAPI.edit("users", "graduation", {
                 is_graduating: isGraduating,
@@ -102,19 +109,27 @@ const Summary: React.FC = () => {
 
             setUser(data);
             localStorage.setItem("user", JSON.stringify(data));
+            setShowGraduationPrompt(false);
             if (!data.is_email_verified) {
                 setShowEmailVerificationPrompt(true);
             }
         } catch (error) {
             console.error("Error saving graduation details:", error);
+            setGraduationError('Could not save your answer. Please try again.');
+        } finally {
+            setSavingGraduation(false);
         }
     };
 
-    const resendVerificationEmail = () => {
+    const resendVerificationEmail = async () => {
         setShowEmailVerificationPrompt(false);
-        void AuthAPI.makeVerifyToken({ token_type: "email_verification" })
-            .catch((error) => console.error("Error sending verification email:", error));
-        alert('A verification email has been sent to your RPI email (It may be in spam). Please open the email, click the link, and verify your email');
+        try {
+            await AuthAPI.makeVerifyToken({ token_type: "email_verification" });
+            showAlert('Open the verification link in your RPI inbox. Check your spam folder if you don’t see it.', 'Verification email sent');
+        } catch (error) {
+            console.error("Error sending verification email:", error);
+            showAlert('Please try sending a new link in a moment.', 'Could not send verification email');
+        }
     };
 
     useEffect(() => {
@@ -137,13 +152,6 @@ const Summary: React.FC = () => {
             }
         };
 
-        const getCurrentSemester = async () => {
-            const semester = await OmniAPI.get("semesters", "current").catch(() => null);
-            if (semester?.calendar_year !== undefined) {
-                setCurrentSemester(semesterLabel(`${semester.semester_type} ${semester.calendar_year}`));
-            }
-        };
-
         // The user saved at login goes stale (e.g. semester_balance after a new usage),
         // so refresh it whenever the summary is opened.
         const refreshUser = async () => {
@@ -160,8 +168,7 @@ const Summary: React.FC = () => {
 
         getUsages();
         getCurrentUsage();
-        getCurrentSemester();
-        refreshUser();
+        if (navigationType !== 'PUSH' || !location.state?.profileLoaded) refreshUser();
     }, []);
 
     const sessionStart = currentUsage ? new Date(currentUsage.time_started) : null;
@@ -229,17 +236,32 @@ const Summary: React.FC = () => {
             <Dialog.Root open={showGraduationPrompt} onOpenChange={setShowGraduationPrompt}>
                 <Dialog.Portal>
                     <Dialog.Overlay className="AlertDialogOverlay" />
-                    <Dialog.Content className="AlertDialogContent" onInteractOutside={(e) => e.preventDefault()} onEscapeKeyDown={(e) => e.preventDefault()}>
-                        <Dialog.Title className="AlertDialogTitle">
+                    <Dialog.Content
+                        className="AlertDialogContent mf-graduation-dialog"
+                        onInteractOutside={(e) => e.preventDefault()}
+                        onEscapeKeyDown={(e) => e.preventDefault()}
+                        onOpenAutoFocus={(event) => {
+                            event.preventDefault();
+                            graduationTitle.current?.focus();
+                        }}
+                    >
+                        <Dialog.Title className="AlertDialogTitle" ref={graduationTitle} tabIndex={-1}>
                             Are you graduating this semester?
                         </Dialog.Title>
-                        <div className="mf-graduation-dialog-actions">
-                            <button className="Button" onClick={() => saveGraduationDetails(true)}>
-                                Yes
-                            </button>
-                            <button className="Button" onClick={() => saveGraduationDetails(false)}>
-                                No
-                            </button>
+                        <div className="AlertDialogBody">
+                            <Dialog.Description className="AlertDialogDescription">
+                                Your answer helps The Forge prepare this semester’s charge sheet.
+                            </Dialog.Description>
+                            {graduationError && <p className="mf-graduation-error" role="alert">{graduationError}</p>}
+                            {savingGraduation && <p className="AlertDialogDescription" role="status">Saving your answer…</p>}
+                            <div className="AlertDialogActions mf-graduation-dialog-actions">
+                                <button type="button" className="Button" disabled={savingGraduation} onClick={() => saveGraduationDetails(true)}>
+                                    Yes, I’m graduating
+                                </button>
+                                <button type="button" className="Button" disabled={savingGraduation} onClick={() => saveGraduationDetails(false)}>
+                                    No, I’m not
+                                </button>
+                            </div>
                         </div>
                     </Dialog.Content>
                 </Dialog.Portal>
@@ -251,14 +273,18 @@ const Summary: React.FC = () => {
                         <Dialog.Title className="AlertDialogTitle">
                             Your email is not verified
                         </Dialog.Title>
-                        <p>If you have just created your account, please click the link sent to your email to verify your account. Click resend if the link expired to send a new email.</p>
-                        <div className="mf-graduation-dialog-actions">
-                            <button className="Button" onClick={resendVerificationEmail}>
-                                Resend
-                            </button>
-                            <button className="Button" onClick={() => setShowEmailVerificationPrompt(false)}>
-                                Close
-                            </button>
+                        <div className="AlertDialogBody">
+                            <Dialog.Description className="AlertDialogDescription">
+                                Open the verification link in your RPI email. If it expired, request a new link.
+                            </Dialog.Description>
+                            <div className="AlertDialogActions">
+                                <button type="button" className="Button red" onClick={() => setShowEmailVerificationPrompt(false)}>
+                                    Close
+                                </button>
+                                <button type="button" className="Button" onClick={resendVerificationEmail}>
+                                    Resend Link
+                                </button>
+                            </div>
                         </div>
                     </Dialog.Content>
                 </Dialog.Portal>

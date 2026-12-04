@@ -5,6 +5,11 @@ import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/re
 import MachineCard, { type MachineProps } from '../src/components/Status/MachineCard';
 
 const clear = vi.fn();
+const alertMock = vi.fn();
+
+vi.mock('src/components/shared/SiteDialogs', () => ({
+    showAlert: (...args: unknown[]) => alertMock(...args),
+}));
 vi.mock('src/apis/OmniAPI', () => ({
     OmniAPI: {
         clear: (...args: unknown[]) => clear(...args),
@@ -26,7 +31,7 @@ const statusValue = () => {
 beforeEach(() => {
     clear.mockReset();
     window.localStorage.clear();
-    vi.spyOn(window, 'alert').mockImplementation(() => {});
+    alertMock.mockReset();
 });
 
 afterEach(() => {
@@ -194,7 +199,7 @@ describe('clearing a machine', () => {
         render(<MachineCard machine={failed} clearable />);
         fireEvent.click(screen.getByRole('button', { name: 'Clear Prusa MK4' }));
         expect(clear).not.toHaveBeenCalled();
-        expect(window.alert).toHaveBeenCalled();
+        expect(alertMock).toHaveBeenCalled();
     });
 
     it('clears the machine and tells the page to refetch', async () => {
@@ -218,7 +223,7 @@ describe('clearing a machine', () => {
         render(<MachineCard machine={failed} clearable onCleared={onCleared} />);
         fireEvent.click(screen.getByRole('button', { name: 'Clear Prusa MK4' }));
 
-        await waitFor(() => expect(window.alert).toHaveBeenCalled());
+        await waitFor(() => expect(alertMock).toHaveBeenCalled());
         expect(onCleared).not.toHaveBeenCalled();
     });
 

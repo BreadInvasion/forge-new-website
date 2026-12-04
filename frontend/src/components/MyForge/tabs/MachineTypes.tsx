@@ -1,4 +1,5 @@
 import React, { useMemo, ReactNode, useState } from 'react';
+import { showAlert } from 'src/components/shared/SiteDialogs';
 import Table, { DeleteItem, ColumnDef, formatCell, useFullList } from '../components/Table';
 import { TableHead } from '../components/Table';
 
@@ -171,7 +172,7 @@ const MachineTypes: React.FC = () => {
 
     const onDelete = (typeToDelete: MachineType) => {
         if (!canDelete) {
-            alert("You do not have the permissions to delete machine types");
+            showAlert("You do not have the permissions to delete machine types");
             return;
         }
         DeleteItem("machinetypes", typeToDelete, refreshPage);

@@ -1,5 +1,5 @@
 from decimal import Decimal
-from sqlalchemy import DECIMAL, DateTime, ForeignKey, func
+from sqlalchemy import DECIMAL, DateTime, ForeignKey, Index, func
 from .base import Base
 
 from datetime import datetime
@@ -18,6 +18,7 @@ if TYPE_CHECKING:
 
 class MachineUsage(Base):
     __tablename__ = "machine_usages"
+    __table_args__ = (Index("ix_machine_usages_user_id_time_started", "user_id", "time_started"),)
 
     id: Mapped[UUID] = mapped_column(
         DB_UUID(as_uuid=True), primary_key=True, default=uuid4
