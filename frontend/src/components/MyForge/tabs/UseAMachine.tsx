@@ -309,12 +309,13 @@ export const DynamicMachineForm: React.FC = () => {
 
     const machineOptions = machines.filter((machine: Machine) => canSeeDisabled || !machine.disabled);
 
-    if (page > 1 && schema?.manual_hourly) {
+    if (page > 1 && (schema?.manual_hourly || schema?.manual_materials)) {
         return <HourlyMachineForm
             key={selectedMachineId}
             machineId={selectedMachineId}
-            name={schema.name ?? 'Hourly machine'}
+            name={schema.name ?? 'Machine usage'}
             hourlyRate={schema.hourly_rate ?? 0}
+            materialSlots={schema.manual_materials ? schema.resource_slots : undefined}
             occupied={schema.hourly_occupied ?? false}
             ownSessionId={schema.hourly_session_id ?? null}
             backLabel={hourlyMachineId ? 'Back to dashboard' : 'Back to machine list'}
@@ -477,6 +478,7 @@ export const DynamicMachineForm: React.FC = () => {
 interface MachineSchemaResponse {
     name?: string;
     manual_hourly?: boolean;
+    manual_materials?: boolean;
     hourly_rate?: string | number;
     hourly_occupied?: boolean;
     hourly_session_id?: string | null;

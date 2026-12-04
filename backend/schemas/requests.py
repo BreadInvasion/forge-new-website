@@ -134,7 +134,7 @@ class ResetPasswordRequest(BaseRequest):
 
 class ResourceUsage(BaseModel):
     resource_id: UUID4
-    amount: MaterialAmount
+    amount: Decimal = Field(ge=0, max_digits=15, decimal_places=5)
     is_own_material: bool
 
 
@@ -147,8 +147,9 @@ class MachineUsageRequest(BaseRequest):
 
 
 class HourlyUsageRequest(BaseRequest):
-    duration_seconds: BookedDuration
+    duration_seconds: BookedDuration | None = None
     usage_id: UUID4
+    resource_usages: dict[UUID4, ResourceUsage] | None = None
 
 
 class MachineGetTypeRequest(BaseRequest):
@@ -236,6 +237,7 @@ class MachineTypeEditRequest(BaseRequest):
     resource_slot_ids: list[UUID4]
     cost_per_hour: Price
     manual_hourly: bool | None = None
+    manual_materials: bool | None = None
     # How much material a free reprint on this kind of machine may use, in
     # the units of its own material. Null means this kind of machine offers no
     # free reprint, which is what the box being unticked sends.
@@ -288,6 +290,7 @@ class MachineTypeCreateRequest(BaseRequest):
     resource_slot_ids: list[UUID4]
     cost_per_hour: Price
     manual_hourly: bool = False
+    manual_materials: bool = False
     # How much material a free reprint on this kind of machine may use, in
     # the units of its own material. Left out, or null, means this kind of
     # machine offers no free reprint, which is what the box being unticked

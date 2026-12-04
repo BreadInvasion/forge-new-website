@@ -91,6 +91,7 @@ export interface MachineType {
     name: string;
     cost_per_hour: number;
     manual_hourly?: boolean;
+    manual_materials?: boolean;
     resource_slot_ids: string[];
     // How much material a free reprint on this kind of machine may use, in
     // the type's own units. null means it offers no free reprint.

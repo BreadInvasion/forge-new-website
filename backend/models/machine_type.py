@@ -4,7 +4,7 @@ from .base import Base
 
 from uuid import uuid4, UUID
 
-from sqlalchemy import DECIMAL, UUID as DB_UUID, ForeignKey
+from sqlalchemy import CheckConstraint, DECIMAL, UUID as DB_UUID, ForeignKey
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 if TYPE_CHECKING:
@@ -24,6 +24,7 @@ class MachineTypeSlotAssociation(Base):
 
 class MachineType(Base):
     __tablename__ = "machine_types"
+    __table_args__ = (CheckConstraint("NOT (manual_hourly AND manual_materials)", name="check_manual_billing_mode"),)
 
     id: Mapped[UUID] = mapped_column(
         DB_UUID(as_uuid=True), primary_key=True, default=uuid4
@@ -39,6 +40,7 @@ class MachineType(Base):
     # regardless of inputs.
     cost_per_hour: Mapped[Decimal] = mapped_column(DECIMAL(precision=10, scale=5), server_default="0")
     manual_hourly: Mapped[bool] = mapped_column(default=False, server_default="false")
+    manual_materials: Mapped[bool] = mapped_column(default=False, server_default="false")
 
     # How much material a free reprint may use on machines of this type, in
     # the units of the type's own resources -- grams on a filament printer,

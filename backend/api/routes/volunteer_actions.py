@@ -90,7 +90,7 @@ async def clear_machine(
 
     if machine.hourly_session or hourly_session_id:
         if not machine.hourly_session or machine.hourly_session.id != hourly_session_id:
-            raise HTTPException(409, "The hourly session changed. Refresh Status and try again.")
+            raise HTTPException(409, "The open session changed. Refresh Status and try again.")
         session.add(AuditLog(type=LogType.MACHINE_USAGE_CLEARED, content={
             "hourly_session_id": str(machine.hourly_session.id),
             "machine_id": str(machine.id),

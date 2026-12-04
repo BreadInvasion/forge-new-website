@@ -4,6 +4,7 @@ import { showAlert } from 'src/components/shared/SiteDialogs';
 import { useLocation, useNavigationType } from "react-router-dom";
 import useAuth from '../../Auth/useAuth';
 import * as Dialog from "@radix-ui/react-dialog";
+import { ArrowRightIcon } from '@radix-ui/react-icons';
 import { Link } from "react-router-dom";
 import { MachineUsage } from 'src/interfaces';
 import { UserPermission } from 'src/enums';
@@ -316,7 +317,7 @@ const Summary: React.FC = () => {
                             <p className='dash-caption'>Total spent this semester</p>
                         </div>
 
-                        <div className='dash-card dash-card--session'>
+                        <div className={`dash-card dash-card--session${!currentUsage && hourlySessions.length > 0 ? ' dash-card--open-session' : ''}`}>
                             <div className='dash-session-top'>
                                 <p className='dash-eyebrow'>CURRENT SESSION</p>
                                 {sessionState === 'live' && <span className='dash-live'>Live</span>}
@@ -365,15 +366,28 @@ const Summary: React.FC = () => {
                                             'You’re not using a machine right now.'}
                                 </p>
                             )}
-                            {hourlySessions.map((usage) => (
-                                <div className="dash-session-machine" key={usage.machine_id}>
-                                    <div>
-                                        <p className="dash-machine">{usage.machine_name}</p>
-                                        <p className="dash-muted">In use · Started at {clockTime(new Date(usage.time_started))}</p>
-                                    </div>
-                                    <Link to={`/myforge/create?hourly=${usage.machine_id}`}>Finish session</Link>
-                                </div>
-                            ))}
+                            {hourlySessions.length > 0 && (
+                                <ul className="dash-open-sessions">
+                                    {hourlySessions.map((usage) => (
+                                        <li className="dash-open-session" key={usage.machine_id}>
+                                            <div className="dash-open-session__details">
+                                                <p className="dash-machine">{usage.machine_name}</p>
+                                                <div className="dash-open-session__meta">
+                                                    <span className="dash-open-session__status">In use</span>
+                                                    <p className="dash-muted">Started at <time dateTime={new Date(usage.time_started).toISOString()}>{clockTime(new Date(usage.time_started))}</time></p>
+                                                </div>
+                                            </div>
+                                            <Link
+                                                className="dash-use-btn dash-use-btn--navy dash-open-session__action"
+                                                to={`/myforge/create?hourly=${usage.machine_id}`}
+                                                aria-label={`Finish session for ${usage.machine_name}`}
+                                            >
+                                                Finish session <ArrowRightIcon aria-hidden="true" />
+                                            </Link>
+                                        </li>
+                                    ))}
+                                </ul>
+                            )}
                         </div>
                     </div>
                 </div>

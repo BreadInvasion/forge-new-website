@@ -30,7 +30,9 @@ const aemenu = (props: aemenuprops): [ReactNode, (state: boolean, mach: MachineT
 
     const [name, setName] = useState("");
     const [cost, setCost] = useState<number | "">(0);
-    const [manualHourly, setManualHourly] = useState(false);
+    const [billingMode, setBillingMode] = useState<'scheduled' | 'hourly' | 'materials'>('scheduled');
+    const manualHourly = billingMode === 'hourly';
+    const manualMaterials = billingMode === 'materials';
     const [offersFreeReprint, setOffersFreeReprint] = useState(false);
     const [freeReprintLimit, setFreeReprintLimit] = useState("");
     const [resourceSlots, setResourceSlots] = useState<ResourceSlot[] | null>(null);
@@ -62,7 +64,7 @@ const aemenu = (props: aemenuprops): [ReactNode, (state: boolean, mach: MachineT
         setName(mach?.name ?? "");
         setResourceSlotIDS(mach?.resource_slot_ids ?? []);
         setCost(mach?.cost_per_hour != null ? Number(mach.cost_per_hour) : 0);
-        setManualHourly(mach?.manual_hourly ?? false);
+        setBillingMode(mach?.manual_materials ? 'materials' : mach?.manual_hourly ? 'hourly' : 'scheduled');
         setOffersFreeReprint(mach?.free_reprint_limit != null);
         setFreeReprintLimit(mach?.free_reprint_limit == null ? "" : String(mach.free_reprint_limit));
         if (isDialogOpen != state) setIsDialogOpen(state);
@@ -78,8 +80,12 @@ const aemenu = (props: aemenuprops): [ReactNode, (state: boolean, mach: MachineT
             return;
         }
         const limit = Number(freeReprintLimit);
-        if (!manualHourly && offersFreeReprint && (!Number.isFinite(limit) || limit <= 0)) {
+        if (billingMode === 'scheduled' && offersFreeReprint && (!Number.isFinite(limit) || limit <= 0)) {
             setError("Enter a free reprint limit greater than zero.");
+            return;
+        }
+        if (manualMaterials && resourceSlotIDS.length !== 2) {
+            setError("Select exactly two material slots to charge for.");
             return;
         }
         setBusy(true);
@@ -90,7 +96,10 @@ const aemenu = (props: aemenuprops): [ReactNode, (state: boolean, mach: MachineT
                 resource_slot_ids: resourceSlotIDS,
                 cost_per_hour: String(cost),
                 manual_hourly: manualHourly,
-                free_reprint_limit: !manualHourly && offersFreeReprint ? freeReprintLimit : null,
+                manual_materials: manualMaterials,
+                free_reprint_limit: billingMode === 'scheduled'
+                    ? offersFreeReprint ? freeReprintLimit : null
+                    : machineType?.free_reprint_limit ?? null,
             };
             if (machineType) await OmniAPI.edit("machinetypes", machineType.id, body);
             else await OmniAPI.create("machinetypes", body);
@@ -119,7 +128,15 @@ const aemenu = (props: aemenuprops): [ReactNode, (state: boolean, mach: MachineT
             <AdminField label="Machine Type Name" htmlFor="type-name">
                 <input id="type-name" value={name} onChange={e => setName(e.target.value)} maxLength={100} required />
             </AdminField>
-            <AdminField label="Hourly Usage Cost" htmlFor="type-cost">
+            <AdminField label="Usage workflow" htmlFor="type-billing-mode">
+                <select id="type-billing-mode" value={billingMode}
+                    onChange={(event) => setBillingMode(event.target.value as typeof billingMode)}>
+                    <option value="scheduled">Usage with an estimated duration</option>
+                    <option value="hourly">Manual hourly sessions</option>
+                    <option value="materials">Open sessions billed by material</option>
+                </select>
+            </AdminField>
+            {!manualMaterials && <AdminField label="Hourly Usage Cost" htmlFor="type-cost">
                 <input
                     id="type-cost"
                     type="number"
@@ -130,12 +147,11 @@ const aemenu = (props: aemenuprops): [ReactNode, (state: boolean, mach: MachineT
                     onChange={e => setCost(e.target.value === "" ? "" : Math.max(0, Number(e.target.value)))}
                     required
                 />
-            </AdminField>
-            <AdminCheck id="type-manual-hourly" label="Manual hourly sessions" checked={manualHourly} onChange={setManualHourly} />
+            </AdminField>}
             {manualHourly ? (
                 <p className="admin-form__text">Members enter actual time after use. Charges use the hourly rate only.</p>
             ) : <>
-            <AdminFormHeading>Resources</AdminFormHeading>
+            <AdminFormHeading>{manualMaterials ? 'Materials to charge for' : 'Resources'}</AdminFormHeading>
             <AdminCheckList empty={resourceSlots === null ? "Loading…" : "No resource slots yet."}>
                 {(resourceSlots ?? []).map((slot) => (
                     <AdminCheck
@@ -147,13 +163,13 @@ const aemenu = (props: aemenuprops): [ReactNode, (state: boolean, mach: MachineT
                     />
                 ))}
             </AdminCheckList>
-            <AdminCheck
+            {!manualMaterials && <AdminCheck
                 id="type-free-reprint"
                 label="Offers a Free Reprint"
                 checked={offersFreeReprint}
                 onChange={() => setOffersFreeReprint(!offersFreeReprint)}
-            />
-            {offersFreeReprint && (
+            />}
+            {!manualMaterials && offersFreeReprint && (
                 <AdminField label={freeReprintUnits ? `Free Reprint Limit (${freeReprintUnits})` : "Free Reprint Limit"} htmlFor="type-reprint-limit">
                     <input id="type-reprint-limit" type="number" inputMode="decimal" min={0} step="any"
                         value={freeReprintLimit} onChange={(e) => setFreeReprintLimit(e.target.value)} required />

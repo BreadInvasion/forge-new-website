@@ -182,6 +182,7 @@ class MachineTypeInfo(BaseModel):
     resource_slot_ids: list[UUID4]
     cost_per_hour: Decimal
     manual_hourly: bool = False
+    manual_materials: bool = False
     # How much material a free reprint on this kind of machine may use. None
     # means it offers no free reprint.
     free_reprint_limit: Optional[Decimal] = None
@@ -220,6 +221,7 @@ class MachineUsageSchema(BaseResponse):
     type_name: str
     resource_slots: list[ResourceSlotSchema]
     manual_hourly: bool = False
+    manual_materials: bool = False
     hourly_rate: Decimal = Decimal(0)
     hourly_occupied: bool = False
     hourly_session_id: UUID4 | None = None

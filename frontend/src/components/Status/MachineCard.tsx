@@ -139,7 +139,7 @@ const MachineCard: React.FC<MachineCardProps> = ({
         }
         try {
             if (machine.hourly_session_id) {
-                if (!await showConfirm('This makes the machine available without recording a charge. The member can log their time afterward.', 'Clear hourly session?', 'Clear session')) return;
+                if (!await showConfirm('This makes the machine available without recording a charge. The member can log completed use afterward.', 'Clear open session?', 'Clear session')) return;
                 await OmniAPI.clear(machine.id, machine.hourly_session_id);
             } else {
                 await OmniAPI.clear(machine.id);

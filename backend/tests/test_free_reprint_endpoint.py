@@ -27,6 +27,7 @@ from models.machine_usage import MachineUsage
 from models.machine_group import MachineGroup
 from models.resource import Resource
 from models.resource_slot import ResourceSlot
+from models.resource_usage_quantity import ResourceUsageQuantity
 from models.semester import Semester
 from models.state import State
 from schemas.enums import SemesterType
@@ -633,6 +634,79 @@ async def test_hourly_sessions_and_completed_logs_have_separate_effects(
 
 
 # --- Previewing a usage ------------------------------------------------------
+
+async def test_open_material_sessions_charge_vinyl_and_ink_without_time(
+    client: AsyncClient, default_user_headers, forge_over_http, session: AsyncSession,
+):
+    headers = default_user_headers
+    vinyl = Resource(name="Vinyl", units="in²", cost=Decimal("0.20"))
+    ink = Resource(name="Ink", units="mL", cost=Decimal("0.75"))
+    slots = [
+        ResourceSlot(db_name="vinyl", display_name="Vinyl", valid_resources=[vinyl], allow_empty=False, allow_own_material=False),
+        ResourceSlot(db_name="ink", display_name="Ink", valid_resources=[ink], allow_empty=True, allow_own_material=False),
+    ]
+    session.add_all(slots)
+    await session.commit()
+    one_slot = await client.post("/machinetypes/new", headers=headers, json={
+        "name": "Sticker Printer", "resource_slot_ids": [str(slots[0].id)],
+        "cost_per_hour": "0", "manual_materials": True,
+    })
+    assert one_slot.status_code == 422, one_slot.text
+    type_response = await client.post("/machinetypes/new", headers=headers, json={
+        "name": "Sticker Printer", "resource_slot_ids": [str(slot.id) for slot in slots],
+        "cost_per_hour": "99", "manual_materials": True,
+    })
+    assert type_response.status_code == 200, type_response.text
+    machine_response = await client.post("/machines/new", headers=headers, json={
+        "name": "Sticker Printer", "type_id": type_response.json()["id"], "group_id": forge_over_http["group_id"],
+    })
+    assert machine_response.status_code == 200, machine_response.text
+    machine_id = machine_response.json()["id"]
+    path = f"/use/{machine_id}/hourly"
+    schema = (await client.get(f"/use/{machine_id}/schema", headers=headers)).json()
+    assert schema["manual_materials"] and not schema["manual_hourly"]
+
+    live = await client.post(f"{path}/start", headers=headers)
+    assert live.status_code == 200, live.text
+    session_id = live.json()["session_id"]
+    resources = {
+        str(slots[0].id): {"resource_id": str(vinyl.id), "amount": "12.5", "is_own_material": False},
+        str(slots[1].id): {"resource_id": str(ink.id), "amount": "4", "is_own_material": False},
+    }
+    bad = await client.post(f"{path}/finish", headers=headers, json={
+        "usage_id": session_id, "duration_seconds": 3600, "resource_usages": resources,
+    })
+    assert bad.status_code == 422
+    vinyl_only = {str(slots[0].id): resources[str(slots[0].id)]}
+    zero_ink = {**resources, str(slots[1].id): {**resources[str(slots[1].id)], "amount": "0"}}
+    for action, usage_id in (("finish", session_id), ("completed", str(uuid4()))):
+        for invalid in (vinyl_only, zero_ink):
+            rejected = await client.post(f"{path}/{action}", headers=headers, json={
+                "usage_id": usage_id, "resource_usages": invalid,
+            })
+            assert rejected.status_code == 422, rejected.text
+    assert (await client.get("/usages/me", headers=headers)).json() == []
+    assert (await client.get(f"/use/{machine_id}/schema", headers=headers)).json()["hourly_session_id"] == session_id
+    past = {"usage_id": str(uuid4()), "resource_usages": resources}
+    response = await client.post(f"{path}/completed", headers=headers, json=past)
+    assert response.status_code == 200, response.text
+    assert Decimal(response.json()["cost"]) == Decimal("5.50")
+    assert (await client.post(f"{path}/completed", headers=headers, json=past)).status_code == 200
+    assert (await client.get(f"/use/{machine_id}/schema", headers=headers)).json()["hourly_session_id"] == session_id
+
+    finish = {"usage_id": session_id, "resource_usages": resources}
+    response = await client.post(f"{path}/finish", headers=headers, json=finish)
+    assert response.status_code == 200, response.text
+    assert Decimal(response.json()["cost"]) == Decimal("5.50")
+    assert (await client.post(f"{path}/finish", headers=headers, json=finish)).status_code == 200
+    assert not (await client.get(f"/use/{machine_id}/schema", headers=headers)).json()["hourly_occupied"]
+    historical = (await client.get("/usages/me", headers=headers)).json()
+    assert len(historical) == 2
+    assert all(usage["duration"] == 0 for usage in historical)
+    lines = (await session.scalars(
+        select(ResourceUsageQuantity).where(ResourceUsageQuantity.machine_usage_id == session_id)
+    )).all()
+    assert {line.resource_id: line.amount for line in lines} == {vinyl.id: Decimal("12.5"), ink.id: Decimal(4)}
 #
 # The form asks what a submission would come to before making it, so a reprint
 # that does not qualify can be explained instead of charged. The answer has to

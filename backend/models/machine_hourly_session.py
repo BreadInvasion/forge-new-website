@@ -19,3 +19,4 @@ class MachineHourlySession(Base):
     semester_id: Mapped[UUID | None] = mapped_column(ForeignKey("semesters.id", ondelete="SET NULL"))
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     rate: Mapped[Decimal] = mapped_column(DECIMAL(precision=10, scale=5))
+    material_billing: Mapped[bool] = mapped_column(default=False, server_default="false")
