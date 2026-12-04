@@ -5,7 +5,7 @@ import { Resource } from 'src/interfaces';
 import { errorMessage } from '../../Admin/AdminForm';
 
 const unitPrice = new Intl.NumberFormat('en-US', {
-    style: 'currency', currency: 'USD', maximumFractionDigits: 5,
+    style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2,
 });
 
 interface HourlyMachineFormProps {

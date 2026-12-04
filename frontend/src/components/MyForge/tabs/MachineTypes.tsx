@@ -66,7 +66,7 @@ const aemenu = (props: aemenuprops): [ReactNode, (state: boolean, mach: MachineT
         setCost(mach?.cost_per_hour != null ? Number(mach.cost_per_hour) : 0);
         setBillingMode(mach?.manual_materials ? 'materials' : mach?.manual_hourly ? 'hourly' : 'scheduled');
         setOffersFreeReprint(mach?.free_reprint_limit != null);
-        setFreeReprintLimit(mach?.free_reprint_limit == null ? "" : String(mach.free_reprint_limit));
+        setFreeReprintLimit(mach?.free_reprint_limit == null ? "" : String(Number(mach.free_reprint_limit)));
         if (isDialogOpen != state) setIsDialogOpen(state);
     };
 

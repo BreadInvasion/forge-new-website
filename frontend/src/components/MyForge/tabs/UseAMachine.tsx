@@ -438,7 +438,7 @@ export const DynamicMachineForm: React.FC = () => {
                                 <p className="reprint-note">
                                     {schema.free_reprint_limit == null
                                         ? "This machine type does not offer free reprints."
-                                        : `One reprint may be free on Forge material, up to ${Number(schema.free_reprint_limit)}${schema.free_reprint_units ?? ""} and within ${Number(schema.free_reprint_tolerance ?? 0)}${schema.free_reprint_units ?? ""} of the failed print's size.`}
+                                        : `One reprint may be free on Forge material, up to ${Number(schema.free_reprint_limit).toFixed(2)}${schema.free_reprint_units ?? ""} and within ${Number(schema.free_reprint_tolerance ?? 0).toFixed(2)}${schema.free_reprint_units ?? ""} of the failed print's size.`}
                                 </p>
                             )}
                         </>
