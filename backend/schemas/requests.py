@@ -1,6 +1,6 @@
 from decimal import Decimal
 from typing import Annotated, List, Optional
-from pydantic import UUID4, AfterValidator, BaseModel, EmailStr, Field, SecretStr, BeforeValidator
+from pydantic import UUID4, AfterValidator, BaseModel, ConfigDict, EmailStr, Field, SecretStr, BeforeValidator
 
 from .enums import GenderStatsType, Permissions, PronounType, SemesterType, TokenType
 
@@ -11,6 +11,7 @@ def check_RIN(RIN: str) -> str:
     return RIN
 
 RIN = Annotated[str, AfterValidator(check_RIN)]
+RinValue = RIN
 
 # --- Numbers a request may carry --------------------------------------------
 #
@@ -65,30 +66,21 @@ class UserCreateRequest(BaseRequest):
     is_graduating: bool
 
 
-class UserEditRequest(BaseRequest):
-    is_rpi_staff: Optional[bool]
-
-    RCSID: Optional[str]
-    RIN: Optional[RIN]
-
-    first_name: Optional[str]
-    last_name: Optional[str]
-
-    major: Optional[str]
-    gender_identity: Optional[GenderStatsType]
-
-    pronouns: Optional[PronounType]
-
-    is_graduating: Optional[bool]
-
 class UserSelfEditRequest(BaseRequest):
-    first_name: Optional[str]
-    last_name: Optional[str]
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
-    major: Optional[str]
-    gender_identity: Optional[GenderStatsType]
+    first_name: Optional[str] = Field(default=None, min_length=1, max_length=64)
+    last_name: Optional[str] = Field(default=None, min_length=1, max_length=64)
+    major: Optional[str] = Field(default=None, max_length=64)
+    gender_identity: Optional[GenderStatsType] = None
+    pronouns: Optional[PronounType] = None
 
-    pronouns: Optional[PronounType]
+
+class UserEditRequest(UserSelfEditRequest):
+    is_rpi_staff: Optional[bool] = None
+    RCSID: Optional[str] = Field(default=None, min_length=1, max_length=32, pattern=r"^[a-zA-Z0-9]+$")
+    RIN: Optional[RinValue] = None
+    is_graduating: Optional[bool] = None
 
 class UserUpdatePasswordRequest(BaseRequest):
     password: SecretStr
@@ -142,7 +134,7 @@ class ResetPasswordRequest(BaseRequest):
 
 class ResourceUsage(BaseModel):
     resource_id: UUID4
-    amount: MaterialAmount
+    amount: Decimal = Field(ge=0, max_digits=15, decimal_places=5)
     is_own_material: bool
 
 
@@ -152,6 +144,12 @@ class MachineUsageRequest(BaseRequest):
     duration_seconds: BookedDuration
     as_org_id: Optional[UUID4] = None
     is_reprint: bool = False
+
+
+class HourlyUsageRequest(BaseRequest):
+    duration_seconds: BookedDuration | None = None
+    usage_id: UUID4
+    resource_usages: dict[UUID4, ResourceUsage] | None = None
 
 
 class MachineGetTypeRequest(BaseRequest):
@@ -238,6 +236,8 @@ class MachineTypeEditRequest(BaseRequest):
     name: str
     resource_slot_ids: list[UUID4]
     cost_per_hour: Price
+    manual_hourly: bool | None = None
+    manual_materials: bool | None = None
     # How much material a free reprint on this kind of machine may use, in
     # the units of its own material. Null means this kind of machine offers no
     # free reprint, which is what the box being unticked sends.
@@ -289,6 +289,8 @@ class MachineTypeCreateRequest(BaseRequest):
     name: str
     resource_slot_ids: list[UUID4]
     cost_per_hour: Price
+    manual_hourly: bool = False
+    manual_materials: bool = False
     # How much material a free reprint on this kind of machine may use, in
     # the units of its own material. Left out, or null, means this kind of
     # machine offers no free reprint, which is what the box being unticked

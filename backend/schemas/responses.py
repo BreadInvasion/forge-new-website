@@ -35,6 +35,7 @@ class BasicUserResponse(BaseResponse):
 
 
 class UserChargeResponse(BaseResponse):
+    RCSID: str
     RIN: str
     first_name: str
     last_name: str
@@ -85,10 +86,11 @@ class UserNoHash(BaseModel):
 
 class MachineStatus(BaseResponse):
     id: UUID4
-    group_id: UUID4
+    group_id: UUID4 | None
     type_id: UUID4
     name: str
     in_use: bool
+    hourly_session_id: UUID4 | None = None
     usage_start: Optional[datetime] = None
     usage_duration: Optional[int] = None
     maintenance_mode: bool
@@ -179,6 +181,8 @@ class MachineTypeInfo(BaseModel):
     resource_slot_names: set[str]
     resource_slot_ids: list[UUID4]
     cost_per_hour: Decimal
+    manual_hourly: bool = False
+    manual_materials: bool = False
     # How much material a free reprint on this kind of machine may use. None
     # means it offers no free reprint.
     free_reprint_limit: Optional[Decimal] = None
@@ -216,6 +220,11 @@ class MachineUsageSchema(BaseResponse):
     type_id: UUID4
     type_name: str
     resource_slots: list[ResourceSlotSchema]
+    manual_hourly: bool = False
+    manual_materials: bool = False
+    hourly_rate: Decimal = Decimal(0)
+    hourly_occupied: bool = False
+    hourly_session_id: UUID4 | None = None
 
     maintenance_mode: bool
 
@@ -253,8 +262,16 @@ class UsageResponse(BaseResponse):
     time_started: datetime
     duration: int
     machine_name: str
+    machine_type_name: str | None = None
     cost: Decimal
+    failed: bool = False
+    failed_at: Optional[datetime] = None
     is_reprint: bool = False
+
+
+class ActiveHourlyResponse(UsageResponse):
+    hourly_active: bool = True
+    machine_id: UUID4
 
 
 class MachineInfo(BaseModel):

@@ -1,34 +1,19 @@
-import React, { createContext, useContext, useState } from 'react';
-
-interface MachineDetails {
-    id: string;
-    name: string;
-    in_use: boolean | undefined;
-    usage_start: Date | undefined;
-    usage_duration: number | undefined;
-    user: string | undefined;
-    maintenance_mode: boolean | undefined;
-    disabled: boolean | undefined;
-    failed: boolean | undefined;
-    failed_at: Date | undefined;
-    material: string | undefined;
-    weight: number | undefined;
-}
+import React, { createContext, useContext, useMemo, useState } from 'react';
+import type { MachineProps } from './MachineCard';
 
 interface SelectedMachineContextProps {
-    selectedMachine: MachineDetails | null;
-    setSelectedMachine: React.Dispatch<React.SetStateAction<MachineDetails | null>>;
+    selectedMachine: MachineProps | null;
+    setSelectedMachine: React.Dispatch<React.SetStateAction<MachineProps | null>>;
 }
 
 const SelectedMachineContext = createContext<SelectedMachineContextProps | undefined>(undefined);
 
 export const SelectedMachineProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-    const [selectedMachine, setSelectedMachine] = useState<MachineDetails | null>(null);
+    const [selectedMachine, setSelectedMachine] = useState<MachineProps | null>(null);
+    const value = useMemo(() => ({ selectedMachine, setSelectedMachine }), [selectedMachine]);
 
     return (
-        <SelectedMachineContext.Provider value={{ selectedMachine, setSelectedMachine }}>
-            {children}
-        </SelectedMachineContext.Provider>
+        <SelectedMachineContext.Provider value={value}>{children}</SelectedMachineContext.Provider>
     );
 };
 

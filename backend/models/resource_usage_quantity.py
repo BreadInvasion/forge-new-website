@@ -2,7 +2,7 @@ from decimal import Decimal
 from .base import Base
 
 from typing import TYPE_CHECKING
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from sqlalchemy import DECIMAL, ForeignKey, UUID as DB_UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -21,6 +21,7 @@ class ResourceUsageQuantity(Base):
     machine_usage_id: Mapped[UUID] = mapped_column(
         DB_UUID(as_uuid=True), ForeignKey("machine_usages.id"), primary_key=True
     )
+    line_id: Mapped[UUID] = mapped_column(default=uuid4, primary_key=True)
     machine_usage: Mapped["MachineUsage"] = relationship(
         back_populates="resources_used", foreign_keys=[machine_usage_id], uselist=False
     )

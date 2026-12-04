@@ -10,7 +10,9 @@ The bounds on a usage submission are checked here too, for the same reason:
 this is where the scaffolding for a real POST /use already lives.
 """
 
+import asyncio
 from decimal import Decimal
+from uuid import uuid4
 
 import pytest
 import pytest_asyncio
@@ -25,6 +27,7 @@ from models.machine_usage import MachineUsage
 from models.machine_group import MachineGroup
 from models.resource import Resource
 from models.resource_slot import ResourceSlot
+from models.resource_usage_quantity import ResourceUsageQuantity
 from models.semester import Semester
 from models.state import State
 from schemas.enums import SemesterType
@@ -90,7 +93,7 @@ async def forge_over_http(
 
 
 async def make_machine(
-    client: AsyncClient, headers, forge: dict[str, str], limit
+    client: AsyncClient, headers, forge: dict[str, str], limit, *, manual_hourly=False
 ) -> str:
     """Create a type offering `limit`, and a machine of it. Returns machine id."""
     created_type = await client.post(
@@ -99,7 +102,8 @@ async def make_machine(
         json={
             "name": "Prusa MK4",
             "resource_slot_ids": [forge["slot_id"]],
-            "cost_per_hour": "0",
+            "cost_per_hour": "18" if manual_hourly else "0",
+            "manual_hourly": manual_hourly,
             "free_reprint_limit": None if limit is None else str(limit),
         },
     )
@@ -232,6 +236,17 @@ async def test_a_matching_reprint_costs_nothing(
     assert body["free_reprint"] is True
     assert Decimal(str(body["cost"])) == 0
     assert body["reprint_note"] is None
+
+    history = await client.get("/usages/me", headers=default_user_headers)
+    assert history.status_code == codes.OK, history.text
+    failed_usage, free_usage = history.json()
+    assert failed_usage["semester"] == free_usage["semester"] == "Fall 2026"
+    assert failed_usage["failed_at"] is not None
+    assert free_usage["is_reprint"] is True
+
+    current = await client.get("/usages/current/me", headers=default_user_headers)
+    assert current.status_code == codes.OK, current.text
+    assert current.json() == [free_usage]
 
 
 async def test_a_reprint_of_the_wrong_size_is_charged_with_its_reason(
@@ -507,7 +522,191 @@ async def test_a_refused_usage_bills_nothing_and_takes_no_machine(
     assert still_free is None
 
 
+async def test_simultaneous_bookings_charge_for_only_one_usage(
+    client: AsyncClient, default_user_headers, forge_over_http, session: AsyncSession
+):
+    machine_id = await make_machine(client, default_user_headers, forge_over_http, LIMIT)
+
+    responses = await asyncio.gather(*(
+        log_usage(
+            client,
+            default_user_headers,
+            machine_id,
+            forge_over_http["slot_id"],
+            forge_over_http["resource_id"],
+            Decimal("10"),
+        )
+        for _ in range(8)
+    ))
+    assert [response.status_code for response in responses].count(codes.OK) == 1
+    conflicts = [response for response in responses if response.status_code == codes.CONFLICT]
+    assert len(conflicts) == 7
+    assert all(response.json()["detail"] == "Machine is in use" for response in conflicts)
+
+    usage = (await session.scalars(
+        select(MachineUsage).where(MachineUsage.machine_id == machine_id)
+    )).one()
+    assert usage.cost == Decimal("0.50")
+    active_usage_id = await session.scalar(
+        select(Machine.active_usage_id).where(Machine.id == machine_id)
+    )
+    assert active_usage_id == usage.id
+
+
+async def test_member_usage_summary_and_history_pages(
+    client: AsyncClient, default_user: User, default_user_headers, forge_over_http, session: AsyncSession
+):
+    machine_id = await make_machine(client, default_user_headers, forge_over_http, LIMIT)
+    semester_id = await session.scalar(select(State.active_semester_id))
+    session.add_all([
+        MachineUsage(machine_id=machine_id, user_id=default_user.id, semester_id=semester_id,
+                     duration_seconds=60, cost=Decimal("1"))
+        for _ in range(6)
+    ])
+    session.add(MachineUsage(machine_id=machine_id, user_id=default_user.id,
+                             duration_seconds=60, cost=Decimal("10")))
+    await session.commit()
+
+    summary = await client.get("/usages/me/summary", headers=default_user_headers)
+    assert summary.status_code == 200, summary.text
+    assert summary.json() == {
+        "active_semester_id": str(semester_id),
+        "semesters": [{"id": str(semester_id), "label": "Fall 2026"}],
+        "has_unassigned": True,
+        "spending": [{"machine": "Prusa MK4", "cost": 6}],
+    }
+    first_page = await client.get("/usages/me", headers=default_user_headers,
+                                  params={"limit": 5, "semester_id": str(semester_id)})
+    assert first_page.status_code == 200, first_page.text
+    assert len(first_page.json()) == 5
+    second_page = await client.get("/usages/me", headers=default_user_headers,
+                                   params={"limit": 5, "offset": 5, "semester_id": str(semester_id)})
+    assert len(second_page.json()) == 1
+    unassigned = await client.get("/usages/me", headers=default_user_headers, params={"unassigned": True})
+    assert len(unassigned.json()) == 1
+    assert unassigned.json()[0]["semester"] is None
+
+
+async def test_hourly_sessions_and_completed_logs_have_separate_effects(
+    client: AsyncClient, default_user_headers, forge_over_http,
+):
+    headers = default_user_headers
+    machine_id = await make_machine(client, headers, forge_over_http, None, manual_hourly=True)
+    path = f"/use/{machine_id}/hourly"
+
+    async def status():
+        data = (await client.get("/machinestatus")).json()
+        return data["groups"][0]["machines"][0]
+
+    start = await client.post(f"{path}/start", headers=headers)
+    assert start.status_code == 200, start.text
+    session_id = start.json()["session_id"]
+    assert (await client.post(f"{path}/start", headers=headers)).json()["session_id"] == session_id
+    live = await status()
+    assert (live["in_use"], live["hourly_session_id"], live["usage_duration"]) == (True, session_id, None)
+    assert (await client.get("/usages/me", headers=headers)).json() == []
+    assert (await client.get("/usages/current/me", headers=headers)).json()[0]["hourly_active"]
+
+    previous = {"usage_id": str(uuid4()), "duration_seconds": 1200}
+    response = await client.post(f"{path}/completed", headers=headers, json=previous)
+    assert response.status_code == 200, response.text
+    assert Decimal(response.json()["cost"]) == Decimal("6")
+    assert (await client.post(f"{path}/completed", headers=headers, json=previous)).status_code == 200
+    assert (await status())["hourly_session_id"] == session_id
+
+    finish = {"usage_id": session_id, "duration_seconds": 2700}
+    response = await client.post(f"{path}/finish", headers=headers, json=finish)
+    assert response.status_code == 200, response.text
+    assert Decimal(response.json()["cost"]) == Decimal("13.50")
+    assert (await client.post(f"{path}/finish", headers=headers, json=finish)).status_code == 200
+    assert not (await status())["in_use"]
+    assert len((await client.get("/usages/me", headers=headers)).json()) == 2
+
+    next_id = (await client.post(f"{path}/start", headers=headers)).json()["session_id"]
+    wrong = await client.post(f"/clear/{machine_id}", headers=headers, params={"hourly_session_id": session_id})
+    assert wrong.status_code == 409
+    assert (await client.post("/clear-finished", headers=headers)).json() == []
+    assert (await status())["hourly_session_id"] == next_id
+    clear = await client.post(f"/clear/{machine_id}", headers=headers, params={"hourly_session_id": next_id})
+    assert clear.status_code == 200, clear.text
+    assert not (await status())["in_use"]
+    assert len((await client.get("/usages/me", headers=headers)).json()) == 2
+
+
 # --- Previewing a usage ------------------------------------------------------
+
+async def test_open_material_sessions_charge_vinyl_and_ink_without_time(
+    client: AsyncClient, default_user_headers, forge_over_http, session: AsyncSession,
+):
+    headers = default_user_headers
+    vinyl = Resource(name="Vinyl", units="in²", cost=Decimal("0.20"))
+    ink = Resource(name="Ink", units="mL", cost=Decimal("0.75"))
+    slots = [
+        ResourceSlot(db_name="vinyl", display_name="Vinyl", valid_resources=[vinyl], allow_empty=False, allow_own_material=False),
+        ResourceSlot(db_name="ink", display_name="Ink", valid_resources=[ink], allow_empty=True, allow_own_material=False),
+    ]
+    session.add_all(slots)
+    await session.commit()
+    one_slot = await client.post("/machinetypes/new", headers=headers, json={
+        "name": "Sticker Printer", "resource_slot_ids": [str(slots[0].id)],
+        "cost_per_hour": "0", "manual_materials": True,
+    })
+    assert one_slot.status_code == 422, one_slot.text
+    type_response = await client.post("/machinetypes/new", headers=headers, json={
+        "name": "Sticker Printer", "resource_slot_ids": [str(slot.id) for slot in slots],
+        "cost_per_hour": "99", "manual_materials": True,
+    })
+    assert type_response.status_code == 200, type_response.text
+    machine_response = await client.post("/machines/new", headers=headers, json={
+        "name": "Sticker Printer", "type_id": type_response.json()["id"], "group_id": forge_over_http["group_id"],
+    })
+    assert machine_response.status_code == 200, machine_response.text
+    machine_id = machine_response.json()["id"]
+    path = f"/use/{machine_id}/hourly"
+    schema = (await client.get(f"/use/{machine_id}/schema", headers=headers)).json()
+    assert schema["manual_materials"] and not schema["manual_hourly"]
+
+    live = await client.post(f"{path}/start", headers=headers)
+    assert live.status_code == 200, live.text
+    session_id = live.json()["session_id"]
+    resources = {
+        str(slots[0].id): {"resource_id": str(vinyl.id), "amount": "12.5", "is_own_material": False},
+        str(slots[1].id): {"resource_id": str(ink.id), "amount": "4", "is_own_material": False},
+    }
+    bad = await client.post(f"{path}/finish", headers=headers, json={
+        "usage_id": session_id, "duration_seconds": 3600, "resource_usages": resources,
+    })
+    assert bad.status_code == 422
+    vinyl_only = {str(slots[0].id): resources[str(slots[0].id)]}
+    zero_ink = {**resources, str(slots[1].id): {**resources[str(slots[1].id)], "amount": "0"}}
+    for action, usage_id in (("finish", session_id), ("completed", str(uuid4()))):
+        for invalid in (vinyl_only, zero_ink):
+            rejected = await client.post(f"{path}/{action}", headers=headers, json={
+                "usage_id": usage_id, "resource_usages": invalid,
+            })
+            assert rejected.status_code == 422, rejected.text
+    assert (await client.get("/usages/me", headers=headers)).json() == []
+    assert (await client.get(f"/use/{machine_id}/schema", headers=headers)).json()["hourly_session_id"] == session_id
+    past = {"usage_id": str(uuid4()), "resource_usages": resources}
+    response = await client.post(f"{path}/completed", headers=headers, json=past)
+    assert response.status_code == 200, response.text
+    assert Decimal(response.json()["cost"]) == Decimal("5.50")
+    assert (await client.post(f"{path}/completed", headers=headers, json=past)).status_code == 200
+    assert (await client.get(f"/use/{machine_id}/schema", headers=headers)).json()["hourly_session_id"] == session_id
+
+    finish = {"usage_id": session_id, "resource_usages": resources}
+    response = await client.post(f"{path}/finish", headers=headers, json=finish)
+    assert response.status_code == 200, response.text
+    assert Decimal(response.json()["cost"]) == Decimal("5.50")
+    assert (await client.post(f"{path}/finish", headers=headers, json=finish)).status_code == 200
+    assert not (await client.get(f"/use/{machine_id}/schema", headers=headers)).json()["hourly_occupied"]
+    historical = (await client.get("/usages/me", headers=headers)).json()
+    assert len(historical) == 2
+    assert all(usage["duration"] == 0 for usage in historical)
+    lines = (await session.scalars(
+        select(ResourceUsageQuantity).where(ResourceUsageQuantity.machine_usage_id == session_id)
+    )).all()
+    assert {line.resource_id: line.amount for line in lines} == {vinyl.id: Decimal("12.5"), ink.id: Decimal(4)}
 #
 # The form asks what a submission would come to before making it, so a reprint
 # that does not qualify can be explained instead of charged. The answer has to

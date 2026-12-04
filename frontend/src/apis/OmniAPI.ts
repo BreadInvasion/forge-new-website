@@ -83,10 +83,11 @@ export const OmniAPI = {
 
         return response.data;
     },
-    clear: async (id: string) => {
+    clear: async (id: string, hourlySessionId?: string) => {
         const response = await api.request({
             url: `/clear/${id}`,
             method: "POST",
+            params: hourlySessionId ? { hourly_session_id: hourlySessionId } : undefined,
             headers: {
                 "Content-Type": "application/json",
                 Authorization: `Bearer ${localStorage.getItem("authToken")}`,

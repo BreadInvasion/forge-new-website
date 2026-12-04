@@ -1,0 +1,281 @@
+// /faq — the Learn page's questions in this branch's page style.
+
+$divider: #e2e8f0;
+
+.faq-page {
+    position: relative;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    width: 100%;
+    overflow-x: hidden;
+}
+
+.faq-hero {
+    position: relative;
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    width: 100%;
+    min-height: 362px;
+    overflow: hidden;
+    background: linear-gradient(to right, #2d0707, var(--color-red));
+}
+
+.faq-hero__inner {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: var(--max-width);
+    margin: 0 auto;
+    padding: 60px 174px 60px 127px;
+
+    @media (max-width: 1024px) {
+        padding: 60px 80px;
+    }
+
+    @media (max-width: 640px) {
+        padding: 48px var(--space-6);
+    }
+}
+
+.faq-hero__title {
+    margin: 0 0 var(--space-4);
+    font-family: var(--font-display), 'Funnel Display', sans-serif;
+    font-weight: 700;
+    font-size: clamp(48px, 6vw, 75px);
+    line-height: 1.25;
+    color: var(--color-white);
+}
+
+.faq-hero__subtitle {
+    max-width: 680px;
+    margin: 0;
+    font-family: var(--font-display), 'Funnel Display', sans-serif;
+    font-weight: 700;
+    font-size: clamp(18px, 2.2vw, 32px);
+    line-height: 1.25;
+    color: var(--color-light-blue);
+}
+
+.faq-section {
+    position: relative;
+    width: 100%;
+    overflow: hidden;
+
+    &--white {
+        background-color: var(--color-white);
+    }
+
+    &--light {
+        background-color: var(--color-bg-light);
+    }
+
+    &:last-of-type {
+        flex: 1 0 auto;
+    }
+
+    &::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background-image: url('../../../assets/img/background.svg');
+        background-repeat: repeat;
+        background-size: 122px 140px;
+        opacity: 0.03;
+        pointer-events: none;
+    }
+}
+
+.faq-section__inner {
+    position: relative;
+    z-index: 1;
+    max-width: var(--max-width);
+    margin: 0 auto;
+    padding: 56px 174px 64px 127px;
+
+    @media (max-width: 1024px) {
+        padding: 48px 80px;
+    }
+
+    @media (max-width: 640px) {
+        padding: 36px var(--space-6) 44px;
+    }
+}
+
+.faq-section__title {
+    margin: 0 0 var(--space-5);
+    font-family: var(--font-display), 'Funnel Display', sans-serif;
+    font-weight: 700;
+    font-size: clamp(26px, 2.8vw, 40px);
+    line-height: 1.15;
+    letter-spacing: 1.5px;
+    color: var(--color-navy);
+}
+
+.faq-accordion {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.faq-item {
+    overflow: hidden;
+    border: 1px solid $divider;
+    border-left: 5px solid var(--color-navy-mid);
+    border-radius: var(--radius-sm);
+    box-shadow: 0 1px 3px rgb(17 28 54 / 8%);
+
+    .faq-section--white & {
+        background-color: var(--color-bg-light);
+    }
+
+    .faq-section--light & {
+        background-color: var(--color-white);
+    }
+    transition: box-shadow 0.15s ease;
+
+    &:hover,
+    &:has(.faq-item__trigger[data-state='open']) {
+        box-shadow: 0 4px 12px rgb(45 74 128 / 18%);
+    }
+}
+
+.faq-item__header {
+    margin: 0;
+}
+
+.faq-item__trigger {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+    box-sizing: border-box; // the project sets no global border-box
+    width: 100%;
+    min-height: 56px;
+    padding: var(--space-4) var(--space-5);
+    border: none;
+    background: none;
+    font-family: var(--font-display), 'Funnel Display', sans-serif;
+    font-weight: 700;
+    font-size: var(--text-md);
+    line-height: 1.35;
+    letter-spacing: 0.6px;
+    text-align: left;
+    color: var(--color-navy);
+    cursor: pointer;
+
+    &:hover {
+        color: var(--color-navy-light);
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--color-navy);
+        outline-offset: -2px;
+    }
+
+    &[data-state='open'] .faq-item__chevron {
+        transform: rotate(180deg);
+    }
+}
+
+.faq-item__chevron {
+    flex-shrink: 0;
+    width: 20px;
+    height: 20px;
+    color: var(--color-navy-mid);
+    transition: transform 0.18s ease;
+}
+
+.faq-item__panel {
+    overflow: hidden;
+
+    &[data-state='open'] {
+        animation: faq-open 0.18s ease-out;
+    }
+
+    &[data-state='closed'] {
+        animation: faq-close 0.18s ease-out;
+    }
+}
+
+.faq-item__answer {
+    margin: 0;
+    padding: 0 var(--space-5) var(--space-5);
+    font-family: var(--font-display), 'Funnel Display', sans-serif;
+    font-weight: 500;
+    font-size: var(--text-base);
+    line-height: 1.55;
+    letter-spacing: 0.4px;
+    color: var(--color-slate);
+}
+
+.faq-slides__grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+    gap: var(--space-8);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    @media (max-width: 640px) {
+        grid-template-columns: 1fr;
+        gap: var(--space-6);
+    }
+}
+
+.faq-slide__title {
+    margin: 0 0 var(--space-3);
+    font-family: var(--font-display), 'Funnel Display', sans-serif;
+    font-weight: 700;
+    font-size: var(--text-lg);
+    line-height: 1.25;
+    letter-spacing: 0.9px;
+    color: var(--color-navy-mid);
+}
+
+.faq-slides__frame {
+    overflow: hidden;
+    border: 1px solid var(--color-navy-light);
+    border-radius: var(--radius-md);
+    background-color: var(--color-white);
+
+    iframe {
+        display: block;
+        width: 100%;
+        aspect-ratio: 16 / 9;
+        border: 0;
+    }
+}
+
+@keyframes faq-open {
+    from {
+        height: 0;
+    }
+
+    to {
+        height: var(--radix-accordion-content-height);
+    }
+}
+
+@keyframes faq-close {
+    from {
+        height: var(--radix-accordion-content-height);
+    }
+
+    to {
+        height: 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .faq-item,
+    .faq-item__chevron {
+        transition: none;
+    }
+
+    .faq-item__panel[data-state='open'],
+    .faq-item__panel[data-state='closed'] {
+        animation: none;
+    }
+}

@@ -1,148 +1,140 @@
-import React, { useEffect, useState, ChangeEvent, FormEvent, ReactNode, Suspense, useMemo, createContext, useContext } from "react";
+import React, { useCallback, useEffect, useState, ChangeEvent, FormEvent, useMemo } from "react";
 import { OmniAPI } from "src/apis/OmniAPI";
-import { CheckboxInput, CustomForm, CustomFormField, DropdownInput, FormIcon, TextInput } from "src/components/Forms/Form";
-import { emptyMachine, Machine, Resource } from "src/interfaces";
-import { v4 as uuidv4 } from "uuid";
-import { useNavigate } from "react-router-dom"
-import '../../Forms/styles/Form.scss';
-import '../styles/UseAMachine.scss';
-import * as Select from '@radix-ui/react-select';
-import { ChevronDownIcon } from '@radix-ui/react-icons';
-import { AxiosError } from "axios";
+import { Machine, Resource } from "src/interfaces";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import useAuth from "src/components/Auth/useAuth";
 import { UserPermission } from "src/enums";
+import { AdminCheck, AdminField, AdminFormHeading } from "src/components/Admin/AdminForm";
+import dividerLine from '../../../assets/img/auth-divider.svg?url';
+import HourlyMachineForm from './HourlyMachineForm';
 
+import '../styles/UsageForm.scss';
 
-interface MachineSchemaResponse {
-    [key: string]: any;
+const LAST_PAGE = 4;
+
+// Keeps what's been typed if the page reloads or you leave and come back, until it's submitted
+const DRAFT_KEY = "machineUsageFormDraft";
+
+interface UsageDraft {
+    selectedMachineId: string;
+    formData: { [key: string]: any };
+    slotValues: ResourceSlotElement[];
+    page: number;
 }
 
-/** Database IDs specific to UsageForm Testing
- * Resource IDs:
- *   "acc18d23-19db-4c6e-b3c8-fdf79e19b6e6"
- *   "0897f0dc-eb66-41f2-b179-e76ced9aad69"
- *   "23fb8bf6-7d0c-4029-8810-f19fe85bfb38"
- *   "da36be80-2dcb-43a7-88b2-885e3ce387f6"
- *   "c96423f3-fbea-4993-8455-e929f333a820"
- *   "5a7c609b-df2f-48b4-9028-a0222a13b7a9"
- *   "fec63512-f7d3-46c9-a89a-c0f4e0b5c8b7"
- *   "f0f83ef1-a4c5-4fc9-8ff8-821c7658f7ad"
- *
- * Reource Slot IDs:
- *   "6fad9ba9-2093-40cc-81d4-5443bc8d06f8"
- *   "af30b008-1f52-4e77-91ec-67dc8d61fa75"
- *   "73cd77a0-1a74-4047-9c2c-ce08d1062963"
- * 
- * Machine Type IDs:
- *   "2cc65063-23a9-41b5-ab5a-fb451f6ef547"
- *
- * Machine Group IDs:
- *   "9d18bb70-cf67-4903-a78d-073722bb9ff2"
- *
- * Machine IDs:
- *   "d8aa3861-a1f3-4c1d-a154-018936173dc4"
-*/
+const loadDraft = (): UsageDraft | null => {
+    try {
+        const raw = sessionStorage.getItem(DRAFT_KEY);
+        return raw ? JSON.parse(raw) as UsageDraft : null;
+    } catch {
+        return null;
+    }
+};
+
+const saveDraft = (draft: UsageDraft) => {
+    try { sessionStorage.setItem(DRAFT_KEY, JSON.stringify(draft)); } catch { /* storage unavailable */ }
+};
+
+const clearDraft = () => {
+    try { sessionStorage.removeItem(DRAFT_KEY); } catch { /* storage unavailable */ }
+};
+
+const blankSlot = (slotId: string): ResourceSlotElement => ({
+    slot_id: slotId,
+    name: "_",
+    amount: 0,
+    own: false,
+    cost: 0,
+});
 
 export const DynamicMachineForm: React.FC = () => {
 
+    const [searchParams] = useSearchParams();
+    const hourlyMachineId = searchParams.get('hourly');
+    const [draft] = useState(() => {
+        return hourlyMachineId ? { selectedMachineId: hourlyMachineId, formData: undefined, slotValues: [], page: 2 } : loadDraft();
+    });
     const [machines, setMachines] = useState<Machine[]>([]);
-    const [selectedMachineId, setSelectedMachineId] = useState<string>("0");
-    const [schema, setSchema] = useState<MachineSchemaResponse>({});
-    const [formData, setFormData] = useState<{ [key: string]: any }>({ hours: 0, minutes: 0, policy: false, reprint: false });
-    const [slotValues, setSlotValues] = useState<ResourceSlotElement[]>([{
-        slot_id: "_",
-        name: "_",
-        amount: 0,
-        own: false,
-        cost: 0,
-    }]);
-    const [resourceUsageForm, setResourceUsageForm] = useState<ReactNode>(null);
-    const [page, setPage] = useState<number>(1);
+    const [machineListState, setMachineListState] = useState<'loading' | 'ready' | 'error'>('loading');
+    const [machineListAttempt, setMachineListAttempt] = useState(0);
+    const [selectedMachineId, setSelectedMachineId] = useState<string>(draft?.selectedMachineId ?? "0");
+    const [schema, setSchema] = useState<MachineSchemaResponse | null>(null);
+    const [schemaError, setSchemaError] = useState(false);
+    const [schemaAttempt, setSchemaAttempt] = useState(0);
+    const [formData, setFormData] = useState<{ [key: string]: any }>(draft?.formData ?? { hours: 0, minutes: 0, policy: false, reprint: false });
+    const [slotValues, setSlotValues] = useState<ResourceSlotElement[]>(draft?.slotValues ?? []);
+    const [page, setPage] = useState<number>(draft?.page ?? 1);
+
+    useEffect(() => {
+        if (!hourlyMachineId) saveDraft({ selectedMachineId, formData, slotValues, page });
+    }, [selectedMachineId, formData, slotValues, page, hourlyMachineId]);
     const [status, setStatus] = useState<{ text: string; type: "error" | "success" | "warning" | "" }>({ text: "", type: "" });
-    // Set when a reprint has been previewed and will not be free: holds the
-    // reason, and turns the next submit into a confirmation. Null means
-    // nothing has been quoted, so a submit previews first.
-    const [confirmCharge, setConfirmCharge] = useState<string | null>(null);
+    const [confirmCharge, setConfirmCharge] = useState(false);
+    const [submitting, setSubmitting] = useState(false);
     const navigate = useNavigate();
     const { hasPermission } = useAuth();
     // Disabled machines are only listed for machine editors / superusers, and can't be selected by anyone
     const canSeeDisabled = hasPermission(UserPermission.CAN_EDIT_MACHINES);
 
-    /**
-     * Initial Step on Load
-     */
     useEffect(() => {
-        const fetchMachines = async () => {
-            const allMachines: Machine[] = await OmniAPI.getEvery("machines");
-            console.log("All machines:", allMachines);
+        let current = true;
+        OmniAPI.getEvery("machines").then((allMachines: Machine[]) => {
+            if (!current) return;
             setMachines(allMachines);
-        };
+            setMachineListState('ready');
+        }).catch(() => {
+            if (current) setMachineListState('error');
+        });
+        return () => { current = false; };
+    }, [machineListAttempt]);
 
-        fetchMachines();
-    }, []);
-
+    const retryMachines = () => {
+        setMachineListState('loading');
+        setMachineListAttempt((attempt) => attempt + 1);
+    };
 
     /**
      * Handle Machine Selection with placeholder protection
      */
     const handleSelectMachine = (id: string) => {
-        if (id === "_") {
+        if (id === "_" || id === selectedMachineId) {
             return;
         }
+        // A different machine has different material slots, so start those over
+        setSlotValues([]);
+        setSchema(null);
+        setSchemaError(false);
         setSelectedMachineId(id);
     };
-
 
     /**
      * Fetch Machine Schema on Machine Selection
      */
     useEffect(() => {
-        if (selectedMachineId == "0") return;
-
-        const fetchSchema = async () => {
-            const schemaData: MachineSchemaResponse = await OmniAPI.get("use", `${selectedMachineId}/schema`);
-            console.log("Schema for machine:", schemaData);
+        if (selectedMachineId === "0") return;
+        let current = true;
+        OmniAPI.get("use", `${selectedMachineId}/schema`).then((schemaData: MachineSchemaResponse) => {
+            if (!current) return;
+            const slots = schemaData.resource_slots;
+            if (!Array.isArray(slots)) throw new Error('Machine materials are missing');
+            setSlotValues((previous) => slots.map((slot) =>
+                previous.find((value) => value.slot_id === slot.resource_slot_id) ?? blankSlot(slot.resource_slot_id)
+            ));
             setSchema(schemaData);
-        };
+        }).catch(() => {
+            if (current) setSchemaError(true);
+        });
+        return () => { current = false; };
+    }, [selectedMachineId, schemaAttempt]);
 
-        fetchSchema();
+    const retrySchema = () => {
+        setSchemaError(false);
+        setSchemaAttempt((attempt) => attempt + 1);
+    };
 
-    }, [selectedMachineId]);
-
-
-    /**
-     * Generate Resource Usage Form on Schema Load
-     */
-    useEffect(() => {
-        if (!schema.resource_slots) return;
-
-        const initialValues: ResourceSlotElement[] = schema.resource_slots.map((slot: ResourceSlotSchema) => ({
-            slot_id: slot.resource_slot_id,
-            name: "_",
-            amount: 0,
-            own: false,
-            cost: 0,
-        }));
-
-        setSlotValues(initialValues);
-
-        const fieldId = uuidv4();
-        const resourceUsageProps = {
-            slots: schema.resource_slots,
-            initialValues,
-            setSlots: (updatedSlot: ResourceSlotElement) => {
-                setSlotValues((prevSlots) => {
-                    const newSlots = [...prevSlots];
-                    const slotIndex = newSlots.findIndex((slot) => slot.slot_id === updatedSlot.slot_id);
-                    newSlots[slotIndex] = updatedSlot;
-                    return newSlots;
-                });
-            }
-        };
-
-        const newResourceUsageForm = <ResourceUsageForm key={fieldId} {...resourceUsageProps} />;
-        setResourceUsageForm(newResourceUsageForm);
-    }, [schema]);
+    const updateSlot = useCallback((updatedSlot: ResourceSlotElement) => {
+        setSlotValues((prevSlots) => prevSlots.map((slot) => slot.slot_id === updatedSlot.slot_id ? updatedSlot : slot));
+    }, []);
 
     function updateStatus(message: string, type: string) {
         setStatus({ text: message, type: type as "error" | "success" | "warning" | ""});
@@ -155,11 +147,8 @@ export const DynamicMachineForm: React.FC = () => {
         return Number.isFinite(n) ? n : 0;
     };
 
-    // A quote is only good for the numbers it was given. Touch the material,
-    // the duration, the machine or the reprint box and the confirmation has
-    // to be earned again, so nobody can be charged against a stale answer.
     useEffect(() => {
-        setConfirmCharge(null);
+        setConfirmCharge(false);
     }, [slotValues, formData.hours, formData.minutes, formData.reprint, selectedMachineId]);
 
     /**
@@ -167,6 +156,7 @@ export const DynamicMachineForm: React.FC = () => {
      */
     const handleSubmit = async (event: FormEvent) => {
         event.preventDefault();
+        if (submitting || page !== LAST_PAGE || !schema) return;
 
         if (!formData.policy) {
             updateStatus("Please accept the usage policy.", "error");
@@ -197,44 +187,32 @@ export const DynamicMachineForm: React.FC = () => {
 
         console.log("Usage Data:", usageData);
 
+        setSubmitting(true);
+        let logged = false;
         try {
-            // Ticking the reprint box is a claim, and whether it holds depends
-            // on the size of this print against the failed one. Ask before
-            // logging anything, so a member whose reprint does not qualify is
-            // told why and gets to decide -- rather than reading the reason
-            // off a charge that has already landed and a machine already
-            // taken. Only the charged answer stops here; a free one carries
-            // straight on.
-            if (formData.reprint && confirmCharge === null) {
+            if (formData.reprint && !confirmCharge) {
                 const quote = await OmniAPI.previewUse(selectedMachineId, usageData);
-                if (!quote?.free_reprint && quote?.reprint_note) {
-                    setConfirmCharge(quote.reprint_note);
+                if (!quote.free_reprint) {
+                    setConfirmCharge(true);
                     updateStatus(
-                        `${quote.reprint_note} Nothing has been logged. Submit again to run it as a normal paid print, or go back and change it.`,
+                        `${quote.reprint_note ?? "This reprint does not qualify for a free one."} Nothing has been logged. Submit again to continue as a paid print.`,
                         "warning",
                     );
                     return;
                 }
             }
-
             const response = await OmniAPI.use(selectedMachineId, usageData);
-            console.log("Usage Response:", response);
-
-            // The usage was logged. What comes back says what it cost and,
-            // when a reprint didn't qualify for a free one, why it was
-            // charged -- which is not an error, so it arrives here rather
-            // than as a failure.
+            logged = true;
+            clearDraft();
             if (response?.free_reprint) {
                 updateStatus("Usage submitted. This reprint is free.", "success");
-                window.setTimeout(() => navigate('../../status'), 2000);
+                window.setTimeout(() => navigate('/status'), 2000);
             } else if (response?.reprint_note) {
                 updateStatus(response.reprint_note, "warning");
-                // Longer than a plain success on purpose: there is something
-                // to read here before the page moves on.
-                window.setTimeout(() => navigate('../../status'), 6000);
+                window.setTimeout(() => navigate('/status'), 6000);
             } else {
                 updateStatus("Usage submitted successfully.", "success");
-                window.setTimeout(() => navigate('../../status'), 1000);
+                window.setTimeout(() => navigate('/status'), 1000);
             }
 
         } catch (error: any) {
@@ -244,8 +222,9 @@ export const DynamicMachineForm: React.FC = () => {
             } else if (error.status == 409 && /disabled/i.test(detail)) {
                 updateStatus("This machine is disabled and can't be used.", "error");
             } else if (error.status == 409) {
-                updateStatus("This machine is already in use. Please clear it before submitting a new usage.", "error");
+                updateStatus("This machine is already in use. Choose another machine or try again when it’s available.", "error");
             } else if (error.status == 400 && /just claimed by another/i.test(detail)) {
+                setConfirmCharge(false);
                 updateStatus(detail, "warning");
             } else if (error.status == 404) {
                 updateStatus("The selected machine does not exist.", "error");
@@ -260,17 +239,19 @@ export const DynamicMachineForm: React.FC = () => {
             } else {
                 updateStatus("An error occurred. Please try again.", "error");
             }
+        } finally {
+            if (!logged) setSubmitting(false);
         }
     };
 
     const validateResourceUsage = (slotValue: ResourceSlotElement) => {
-        if (!schema.resource_slots.find((slot: ResourceSlotSchema) => slot.resource_slot_id === slotValue.slot_id)?.allow_own_material && slotValue.own) {
-            const displayName = schema.resource_slots.find((slot: ResourceSlotSchema) => slot.resource_slot_id === slotValue.slot_id)?.display_name;
+        const slot = schema?.resource_slots.find((resource) => resource.resource_slot_id === slotValue.slot_id);
+        const displayName = slot?.display_name;
+        if (slot && !slot.allow_own_material && slotValue.own) {
             return `${displayName} does not allow personal material.`
         }
 
-        if (!schema.resource_slots.find((slot: ResourceSlotSchema) => slot.resource_slot_id === slotValue.slot_id)?.allow_empty && slotValue.amount <= 0 && !slotValue.own) {
-            const displayName = schema.resource_slots.find((slot: ResourceSlotSchema) => slot.resource_slot_id === slotValue.slot_id)?.display_name;
+        if (slot && !slot.allow_empty && slotValue.amount <= 0 && !slotValue.own) {
             return `Please enter an amount greater than 0 for ${displayName}.`
         }
 
@@ -278,6 +259,7 @@ export const DynamicMachineForm: React.FC = () => {
     }
 
     const handlePageChange = (page: number) => {
+        if (page > 2 && !schema) return;
         //Check if machine is selected
         if (page == 2 && selectedMachineId == "0") {
             updateStatus("Please select a machine first.", "error");
@@ -300,7 +282,7 @@ export const DynamicMachineForm: React.FC = () => {
             }
 
             const bigSlot = slotValues.find((slot) => Number(slot.amount) > 1000);
-            if (slotValues.find((slot) => Number(slot.amount) > 1950)){
+            if (slotValues.find((slot) => Number(slot.amount) > 1950)) {
                 updateStatus("Exceeding the amount of filament that is allowed on one print in the Forge", "error");
                 return;
             }
@@ -325,134 +307,187 @@ export const DynamicMachineForm: React.FC = () => {
         setPage(page);
     };
 
+    const machineOptions = machines.filter((machine: Machine) => canSeeDisabled || !machine.disabled);
+
+    if (page > 1 && (schema?.manual_hourly || schema?.manual_materials)) {
+        return <HourlyMachineForm
+            key={selectedMachineId}
+            machineId={selectedMachineId}
+            name={schema.name ?? 'Machine usage'}
+            hourlyRate={schema.hourly_rate ?? 0}
+            materialSlots={schema.manual_materials ? schema.resource_slots : undefined}
+            occupied={schema.hourly_occupied ?? false}
+            ownSessionId={schema.hourly_session_id ?? null}
+            backLabel={hourlyMachineId ? 'Back to dashboard' : 'Back to machine list'}
+            onBack={() => {
+                if (hourlyMachineId) {
+                    navigate('/myforge');
+                    return;
+                }
+                setSchema(null);
+                setSchemaAttempt((attempt) => attempt + 1);
+                setPage(1);
+            }}
+            onSaved={() => { if (!hourlyMachineId) clearDraft(); }}
+        />;
+    }
 
     return (
-        <div className="use-a-machine">
-            <form className="usage-form" onSubmit={handleSubmit}>
-                <FormIcon />
-                <h2>Machine Usage Form</h2>
-                {page == 1 &&
-                    <div className="machine-selection">
-                        <label>1. Machine Selection</label>
-                        <Select.Root
-                            value={selectedMachineId === "0" ? "" : selectedMachineId}
-                            onValueChange={handleSelectMachine}
-                        >
-                            <Select.Trigger className="machine-select-trigger" aria-label="Select a machine">
-                                <Select.Value placeholder="Please Select a Machine" />
-                                <Select.Icon aria-hidden>
-                                    <ChevronDownIcon />
-                                </Select.Icon>
-                            </Select.Trigger>
-                            <Select.Portal>
-                                <Select.Content className="machine-select-content" position="popper" sideOffset={4}>
-                                    <Select.Viewport>
-                                        {machines.filter((machine: Machine) => canSeeDisabled || !machine.disabled).map((machine: Machine) => (
-                                            <Select.Item
-                                                className="machine-select-item"
-                                                key={machine.id}
-                                                value={machine.id}
-                                                disabled={machine.maintenance_mode || machine.disabled}
-                                            >
-                                                <Select.ItemText>
-                                                    {machine.name}
-                                                    {machine.maintenance_mode ? ' (Under Maintenance)' : machine.disabled ? ' (Disabled)' : ''}
-                                                </Select.ItemText>
-                                            </Select.Item>
-                                        ))}
-                                    </Select.Viewport>
-                                </Select.Content>
-                            </Select.Portal>
-                        </Select.Root>
-                    </div>
-                }
+        <div className="usage-page">
+            <form className="usage-card" onSubmit={handleSubmit} noValidate>
+                <h1 className="admin-form__title">Machine Usage Form</h1>
+                <img className="admin-form__divider" src={dividerLine} alt="" aria-hidden="true" />
 
+                <div className="admin-form__body usage-card__body">
+                    {page === 1 && (
+                        <AdminField label="Choose a Machine" htmlFor="machine-select">
+                            <select
+                                id="machine-select"
+                                value={selectedMachineId === "0" ? "" : selectedMachineId}
+                                disabled={machineListState !== 'ready' || machineOptions.length === 0}
+                                onChange={(e) => handleSelectMachine(e.target.value)}
+                            >
+                                <option value="" disabled>Select a machine</option>
+                                {machineOptions.map((machine: Machine) => (
+                                    <option
+                                        key={machine.id}
+                                        value={machine.id}
+                                        disabled={!!machine.maintenance_mode || !!machine.disabled}
+                                    >
+                                        {machine.name}
+                                        {machine.maintenance_mode ? ' (Under Maintenance)' : machine.disabled ? ' (Disabled)' : ''}
+                                    </option>
+                                ))}
+                            </select>
+                        </AdminField>
+                    )}
 
-                {page == 2 && resourceUsageForm}
-
-
-                {page == 3 &&
-                    <div className="usage-duration">
-                        <label>3. Usage Duration</label>
-                        <input
-                            id="hours"
-                            type="number"
-                            inputMode="numeric"
-                            pattern="[0-9]*"
-                            step="1"
-                            min="0"
-                            placeholder="Hours"
-                            onChange={(e) => setFormData((prev) => ({ ...prev, 'hours': e.target.valueAsNumber }))}
-                            value={Number.isNaN(formData.hours) ? '' : formData.hours}
-                        />
-                        <label htmlFor="hours">hr</label>
-                        <input
-                            id="minutes"
-                            type="number"
-                            inputMode="numeric"
-                            pattern="[0-9]*"
-                            step="1"
-                            min="0"
-                            placeholder="Minutes"
-                            onChange={(e) => setFormData((prev) => ({ ...prev, 'minutes': e.target.valueAsNumber }))}
-                            value={Number.isNaN(formData.minutes) ? '' : formData.minutes}
-                        />
-                        <label htmlFor="minutes">min</label>
-                    </div>
-                }
-
-                {page == 4 &&
-                    <div className="usage-policies">
-                        <input
-                            id='checkbox-usage-policy'
-                            className='styled-checkbox'
-                            type="checkbox"
-                            onChange={(e) => setFormData((prev) => ({ ...prev, 'policy': e.target.checked }))}
-                        />
-                        <label
-                            htmlFor='checkbox-usage-policy'
-                            className='checkbox-label'
-                        >
-                            <span style={{ color: 'red' }}>*</span>
-                            Do you agree to the Machine Usage Policy? 
-                        </label>
-                        <input
-                            id='checkbox-reprint'
-                            className='styled-checkbox'
-                            type="checkbox"
-                            onChange={(e) => setFormData((prev) => ({ ...prev, 'reprint': e.target.checked }))}
-                        />
-                        <label
-                            htmlFor='checkbox-reprint'
-                            className='checkbox-label'
-                        >
-                            Is this a reprint?
-                        </label>
-                        {/* What this kind of machine actually offers, said
-                            before the box is ticked rather than after the
-                            charge lands. */}
-                        <div className='reprint-note'>
-                            {schema.free_reprint_limit != null
-                                ? `A failed print on a ${schema.type_name} earns one free reprint of up to ${Number(schema.free_reprint_limit)}${schema.free_reprint_units ?? ''}, on Forge material, and the reprint has to be within ${Number(schema.free_reprint_tolerance ?? 0)}${schema.free_reprint_units ?? ''} of the size of the print that failed. Personal material isn't covered.`
-                                : "This kind of machine doesn't offer a free reprint, so a reprint here is charged like any other print."}
+                    {page === 1 && machineListState === 'loading' && (
+                        <p className="admin-form__text" role="status">Loading machines…</p>
+                    )}
+                    {page === 1 && machineListState === 'error' && (
+                        <div>
+                            <p className="admin-form__text" role="alert">Could not load machines.</p>
+                            <button type="button" className="admin-form__submit" onClick={retryMachines}>Retry loading machines</button>
                         </div>
-                    </div>
-                }
+                    )}
+                    {page === 1 && machineListState === 'ready' && machineOptions.length === 0 && (
+                        <p className="admin-form__text" role="status">No machines to choose from.</p>
+                    )}
+                    {page > 1 && !schema && (
+                        schemaError ? (
+                            <div>
+                                <p className="admin-form__text" role="alert">Could not load materials for this machine.</p>
+                                <button type="button" className="admin-form__submit" onClick={retrySchema}>Retry loading materials</button>
+                            </div>
+                        ) : (
+                            <p className="admin-form__text" role="status">Loading materials…</p>
+                        )
+                    )}
+                    {page === 2 && schema && (
+                        <div className="usage-card__materials">
+                            <ResourceUsageForm slots={schema.resource_slots} values={slotValues} setSlots={updateSlot} />
+                        </div>
+                    )}
 
-                <div id="status-text" className={`status-text ${status.type === "success" ? "success" : status.type === "error" ? "error" : status.type === "warning" ? "warning" : ""}`}>{status.text}</div>
-                <div className="pagination-buttons">
-                    <button type="button" onClick={() => {clearStatus(); setPage(page - 1)}} disabled={page === 1}>Back</button>
-                    {page !== 4 && <button type="button" onClick={() => handlePageChange(page + 1)} disabled={page === 4}>Next</button>}
-                    {page == 4 && <button type="submit">{confirmCharge ? "Submit as a paid print" : "Submit"}</button>}
+                    {page === 3 && (
+                        <div className="usage-card__duration">
+                            <label htmlFor="hours">Usage Duration</label>
+                            <div className="usage-card__time">
+                                <input
+                                    id="hours"
+                                    type="number"
+                                    inputMode="numeric"
+                                    step="1"
+                                    min="0"
+                                    aria-label="Hours"
+                                    value={Number.isNaN(formData.hours) ? '' : formData.hours}
+                                    onChange={(e) => setFormData((prev) => ({ ...prev, hours: e.target.valueAsNumber }))}
+                                />
+                                <span>hr</span>
+                                <input
+                                    id="minutes"
+                                    type="number"
+                                    inputMode="numeric"
+                                    step="1"
+                                    min="0"
+                                    aria-label="Minutes"
+                                    value={Number.isNaN(formData.minutes) ? '' : formData.minutes}
+                                    onChange={(e) => setFormData((prev) => ({ ...prev, minutes: e.target.valueAsNumber }))}
+                                />
+                                <span>min</span>
+                            </div>
+                        </div>
+                    )}
+
+                    {page === 4 && (
+                        <>
+                            <AdminCheck
+                                id="policy"
+                                label={<>Do you agree to the Machine Usage Policy?<span className="usage-card__required" aria-hidden="true">*</span></>}
+                                checked={formData.policy}
+                                onChange={(checked) => setFormData((prev) => ({ ...prev, policy: checked }))}
+                            />
+                            <AdminCheck
+                                id="reprint"
+                                label="Is this a reprint?"
+                                checked={formData.reprint}
+                                onChange={(checked) => setFormData((prev) => ({ ...prev, reprint: checked }))}
+                            />
+                            {formData.reprint && schema && (
+                                <p className="reprint-note">
+                                    {schema.free_reprint_limit == null
+                                        ? "This machine type does not offer free reprints."
+                                        : `One reprint may be free on Forge material, up to ${Number(schema.free_reprint_limit).toFixed(2)}${schema.free_reprint_units ?? ""} and within ${Number(schema.free_reprint_tolerance ?? 0).toFixed(2)}${schema.free_reprint_units ?? ""} of the failed print's size.`}
+                                </p>
+                            )}
+                        </>
+                    )}
                 </div>
 
+                <p id="status-text" className={`usage-card__status usage-card__status--${status.type || "none"}`} role="status">
+                    {status.text}
+                </p>
+
+                <div className="usage-card__nav">
+                    <button
+                        type="button"
+                        className="admin-form__submit"
+                        onClick={() => { clearStatus(); setPage(page - 1); }}
+                        disabled={page === 1}
+                    >
+                        Back
+                    </button>
+                    {page !== LAST_PAGE ? (
+                        <button key="next" type="button" className="admin-form__submit" onClick={() => handlePageChange(page + 1)}
+                            disabled={page === 1 ? machineListState !== 'ready' || machineOptions.length === 0 : !schema}>
+                            Next
+                        </button>
+                    ) : (
+                        <button key="submit" type="submit" className="admin-form__submit" disabled={submitting || !schema}>
+                            {submitting ? 'Submitting…' : confirmCharge ? 'Submit Paid Print' : 'Submit'}
+                        </button>
+                    )}
+                </div>
             </form>
-        </div >
+        </div>
     );
 };
 
 
-/** This interface will serve as the master version of the schema - not the editable state version */
+interface MachineSchemaResponse {
+    name?: string;
+    manual_hourly?: boolean;
+    manual_materials?: boolean;
+    hourly_rate?: string | number;
+    hourly_occupied?: boolean;
+    hourly_session_id?: string | null;
+    resource_slots: ResourceSlotSchema[];
+    free_reprint_limit?: string | number | null;
+    free_reprint_units?: string;
+    free_reprint_tolerance?: string | number;
+}
+
 interface ResourceSlotSchema {
     resource_slot_id: string;
     display_name: string;
@@ -461,11 +496,6 @@ interface ResourceSlotSchema {
     allow_empty: boolean;
 }
 
-
-/** This is an interface to use as a template to populate the ResourceSlotElement into a state
- *  An instance should be created for each resource slot in the 
- *  machine schema, and then populated with the setSlots function
- */
 interface ResourceSlotElement {
     slot_id: string;
     resource_id?: string;
@@ -475,182 +505,91 @@ interface ResourceSlotElement {
     cost: number;
 }
 
-/** Passing along a state object wouldn't have worked, so when slotValues updated, initialValues will need to be updated concurrently */
 interface ResourceUsageFormProps {
     slots: ResourceSlotSchema[];
-    initialValues: ResourceSlotElement[];
+    values: ResourceSlotElement[];
     setSlots: (updatedSlot: ResourceSlotElement) => void;
 }
 
-/* This is a CustomField for the CustomForm Component to use */
-const ResourceUsageForm: React.FC<ResourceUsageFormProps> = ({ slots, initialValues, setSlots }) => {
-
-    const [slotValues, setSlotValues] = useState<ResourceSlotElement[]>(initialValues);
-
-    const handleSlotChange = (slotValue: ResourceSlotElement) => {
-        const newSlotValues = [...slotValues];
-        const slotIndex = newSlotValues.findIndex((slot) => slot.slot_id === slotValue.slot_id);
-        newSlotValues[slotIndex] = slotValue;
-        setSlotValues(newSlotValues);
-    }
-
-    return (
-        <Suspense fallback={<div>Loading...</div>}>
-            <div className="resource-usage-form">
-                <label>2. Resource Selection</label>
-                <table>
-                    <thead>
-                        <tr>
-                            <th>Slot Name</th>
-                            <th>Material</th>
-                            <th className="amount">Amount</th>
-                            <th className="own-material">Personal Material</th>
-                            <th>Cost</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {slots.map((slot, index) => (
-                            <ResourceSlot
-                                key={slot.resource_slot_id + index}
-                                slot={slot}
-                                slotValue={initialValues[index]}
-                                setSlotValue={setSlots}
-                            />
-                        ))}
-                    </tbody>
-
-                </table>
-            </div >
-        </Suspense>
-    );
-};
+const ResourceUsageForm: React.FC<ResourceUsageFormProps> = ({ slots, values, setSlots }) => (
+    <>
+        {slots.map((slot, index) => (
+            <ResourceSlot
+                key={slot.resource_slot_id + index}
+                slot={slot}
+                value={values.find((v) => v.slot_id === slot.resource_slot_id) ?? blankSlot(slot.resource_slot_id)}
+                setSlotValue={setSlots}
+                showHeading={slots.length > 1}
+            />
+        ))}
+        {slots.length === 0 && <p className="admin-form__text">This machine doesn't use any material.</p>}
+    </>
+);
 
 interface ResourceSlotProps {
     slot: ResourceSlotSchema;
-    slotValue: ResourceSlotElement;
+    value: ResourceSlotElement;
     setSlotValue: (slotValue: ResourceSlotElement) => void;
+    showHeading?: boolean;
 }
 
-
-const ResourceSlot: React.FC<ResourceSlotProps> = ({ slot, slotValue, setSlotValue}) => {
-    const [selectedDetails, setSelectedDetails] = useState<ResourceSlotElement>({
-        slot_id: slot.resource_slot_id,
-        name: "_",
-        amount: 0,
-        own: false,
-        cost: 0,
-    });
-
-    const [cost, setCost] = useState(0);
-
+// Everything lives in the parent form, so nothing is lost when this page is hidden and shown again
+const ResourceSlot: React.FC<ResourceSlotProps> = ({ slot, value, setSlotValue, showHeading }) => {
     const validResources = slot.valid_resources;
 
-    // Get unique materials (always available)
-    const materialOptions = useMemo(() => [...new Set(validResources.map(resource => resource.name))], [validResources]);
+    const materialOptions = useMemo(() => [...new Set(validResources.map(r => r.name))], [validResources]);
 
-    // Find the best matching resource
-    const matchingResource = (name: string) => {
-        return validResources.find(resource =>
-            resource.name === name
-        ) ?? null;
-    };
-
-    const updateSelectedDetails = (name: string, newValue: string | boolean) => {
-        setSelectedDetails(prev => {
-            let updatedDetails = { ...prev, [name]: newValue };
-
-            // Find best resource with the selected options
-            const resource = matchingResource(updatedDetails.name);
-            const unitCost = parseFloat(resource?.cost ?? "0");
-            updatedDetails.cost = updatedDetails.own ? 0 : (updatedDetails.amount * unitCost);
-
-            return updatedDetails;
-        });
-    };
+    const matchingResource = (name: string) =>
+        validResources.find(r => r.name === name) ?? null;
 
     const handleChange = (event: ChangeEvent<HTMLSelectElement | HTMLInputElement>) => {
-        const { name, value, type } = event.target;
-        const newValue = type === "checkbox" ? (event.target as HTMLInputElement).checked : value;
-        updateSelectedDetails(name, newValue);
+        const { name, value: raw, type } = event.target;
+        const newValue = type === "checkbox" ? (event.target as HTMLInputElement).checked : raw;
+
+        const updated: ResourceSlotElement = { ...value, [name]: newValue };
+        const resource = matchingResource(updated.name);
+        const unitCost = parseFloat(String(resource?.cost ?? "0"));
+        const amount = Number(updated.amount);
+        updated.resource_id = resource?.id;
+        updated.cost = updated.own || Number.isNaN(amount) ? 0 : amount * unitCost;
+        setSlotValue(updated);
     };
 
-    useEffect(() => {
-        const matchedResource = validResources.find(resource =>
-            resource.name === selectedDetails.name
-        );
-
-        setSlotValue({
-            slot_id: selectedDetails.slot_id,
-            resource_id: matchedResource?.id,
-            name: selectedDetails.name,
-            amount: Number.isNaN(selectedDetails.amount) ? 0 : selectedDetails.amount,
-            own: selectedDetails.own,
-            cost: cost,
-        });
-    }, [selectedDetails, setSlotValue]);
-
-    useEffect(() => {
-        setCost(selectedDetails.cost);
-    }, [selectedDetails.cost]);
+    const cost = value.cost ?? 0;
+    const selectedDetails = value;
+    const selected = matchingResource(selectedDetails.name);
+    const idBase = `slot-${slot.resource_slot_id}`;
 
     return (
-        <tr>
-            <td data-label="Slot Name">{slot.display_name}</td>
-            {/* Material Dropdown (Always available) */}
-            <td data-label="Material">
-                <Select.Root
-                    value={selectedDetails.name}
-                    onValueChange={(value) => updateSelectedDetails("name", value)}
-                    required={!slot.allow_empty}
-                >
-                    <Select.Trigger className="resource-select-trigger" aria-label="Select material">
-                        <Select.Value />
-                        <Select.Icon aria-hidden>
-                            <ChevronDownIcon />
-                        </Select.Icon>
-                    </Select.Trigger>
-                    <Select.Portal>
-                        <Select.Content className="resource-select-content" position="popper" sideOffset={4}>
-                            <Select.Viewport>
-                                <Select.Item className="resource-select-item" value="_">
-                                    <Select.ItemText>--Material--</Select.ItemText>
-                                </Select.Item>
-                                {materialOptions.map(name => (
-                                    <Select.Item className="resource-select-item" key={name} value={name}>
-                                        <Select.ItemText>{name}</Select.ItemText>
-                                    </Select.Item>
-                                ))}
-                            </Select.Viewport>
-                        </Select.Content>
-                    </Select.Portal>
-                </Select.Root>
-            </td>
-
-            {/* Amount Input */}
-            <td data-label="Amount">
+        <section className="usage-card__slot" aria-label={slot.display_name}>
+            {showHeading && <AdminFormHeading>{slot.display_name}</AdminFormHeading>}
+            <AdminField label="Material Quantity" htmlFor={`${idBase}-amount`}>
                 <input
+                    id={`${idBase}-amount`}
                     type="number"
+                    inputMode="decimal"
+                    min="0"
+                    step="any"
                     name="amount"
                     value={selectedDetails.amount}
                     onChange={handleChange}
-                    required={!slot.allow_empty}
+                    placeholder={selected?.units ? `Amount in ${selected.units}` : undefined}
                 />
-            </td>
-
-            {/* Own Checkbox */}
-            <td data-label="Personal Material">
-                <input
-                    type="checkbox"
-                    name="own"
-                    checked={selectedDetails.own}
-                    onChange={handleChange}
-                />
-            </td>
-
-            {/* Cost Display */}
-            <td data-label="Cost">
-                {"$" + cost.toFixed(2)}
-            </td>
-        </tr>
+            </AdminField>
+            <AdminField label="Material" htmlFor={`${idBase}-material`}>
+                <select id={`${idBase}-material`} name="name" value={selectedDetails.name} onChange={handleChange}>
+                    <option value="_">Select a material</option>
+                    {materialOptions.map(n => <option key={n} value={n}>{n}</option>)}
+                </select>
+            </AdminField>
+            <img className="admin-form__divider usage-card__slot-divider" src={dividerLine} alt="" aria-hidden="true" />
+            <AdminField label="Estimated Cost" htmlFor={`${idBase}-cost`}>
+                <output id={`${idBase}-cost`} className="usage-card__cost">{"$" + cost.toFixed(2)}</output>
+            </AdminField>
+            <div className="admin-form__check">
+                <input id={`${idBase}-own`} type="checkbox" name="own" checked={!!selectedDetails.own} onChange={handleChange} />
+                <label htmlFor={`${idBase}-own`}>Are you using your own material?</label>
+            </div>
+        </section>
     );
 };

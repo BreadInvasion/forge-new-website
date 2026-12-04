@@ -40,6 +40,7 @@ branch_labels = None
 depends_on = None
 
 UNIQUE_NAME = "machine_usages_reprint_of_id_key"
+UI_UNIQUE_NAME = "uq_machine_usages_reprint_of_id"
 # The abandoned attempt enforced the same rule with a partial unique index.
 OLD_UNIQUE_INDEX = "ix_machine_usages_reprint_of_id"
 
@@ -109,11 +110,18 @@ def upgrade():
 
 
 def downgrade():
+    ui_revision_remains = op.get_bind().execute(sa.text("""
+        SELECT EXISTS (
+            SELECT 1 FROM alembic_version WHERE version_num = '9c4d1e7f2a86'
+        )
+    """)).scalar_one()
+    if ui_revision_remains and UI_UNIQUE_NAME not in _unique_constraints("machine_usages"):
+        op.create_unique_constraint(UI_UNIQUE_NAME, "machine_usages", ["reprint_of_id"])
     if UNIQUE_NAME in _unique_constraints("machine_usages"):
         op.drop_constraint(UNIQUE_NAME, "machine_usages", type_="unique")
-    if "fk_reprint_of" in _foreign_keys("machine_usages"):
+    if not ui_revision_remains and "fk_reprint_of" in _foreign_keys("machine_usages"):
         op.drop_constraint("fk_reprint_of", "machine_usages", type_="foreignkey")
-    if "reprint_of_id" in _columns("machine_usages"):
+    if not ui_revision_remains and "reprint_of_id" in _columns("machine_usages"):
         op.drop_column("machine_usages", "reprint_of_id")
     if "free_reprint_limit" in _columns("machines"):
         op.drop_column("machines", "free_reprint_limit")

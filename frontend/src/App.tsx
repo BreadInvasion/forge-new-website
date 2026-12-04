@@ -1,5 +1,5 @@
 import React, { Suspense, lazy } from 'react';
-import { BrowserRouter as Router, Route, Routes } from 'react-router-dom';
+import { BrowserRouter as Router, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from './components/Auth/AuthContext';
 import { ProtectedRoute } from './components/Auth/ProtectedRoute';
 
@@ -16,14 +16,13 @@ const VerifyEmail = lazy(() => import('./components/Forms/VerifyEmail'));
 const ResetPassword = lazy(() => import('./components/Forms/ResetPassword'));
 const ComingSoon = lazy(() => import('./components/Home/ComingSoon'));
 const MyForge = lazy(() => import('./components/MyForge/MyForge'));
+const Admin = lazy(() => import('./components/Admin/Admin'));
 const Hours = lazy(() => import('./components/Hours/Hours'));
-const Wiki = lazy(() => import('./components/Learn/Wiki'));
-const AboutUs = lazy(() => import('./components/AboutUs/AboutUs'));
-
-// import Home from './components/Home/Home';
-// import Login from './components/Forms/Login';
-// import Register from './components/Forms/Register';
-// import ComingSoon from './components/Home/ComingSoon';
+const GettingStarted = lazy(() => import('./components/GettingStarted/GettingStarted'));
+const Materials = lazy(() => import('./components/Materials/Materials'));
+const Etiquette = lazy(() => import('./components/Etiquette/Etiquette'));
+const FAQ = lazy(() => import('./components/FAQ/FAQ'));
+const About = lazy(() => import('./components/About/About'));
 
 let partyMode: boolean = false;
 const konamiCode = ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'b', 'a', 'Enter'];
@@ -42,7 +41,6 @@ document.addEventListener('keydown', (event) => {
     }
 });
 
-
 export default function App() {
 
     const { isAuthenticated, user, setAuth } = useAuth();
@@ -51,6 +49,7 @@ export default function App() {
         <Router>
             <NavBar user={user} setAuth={setAuth} isAuthed={isAuthenticated}/>
             <Suspense fallback={<div>Loading...</div>}>
+                <main className="page-content">
                 <Routes>
                     <Route path="/" Component={Home} />
                     <Route path="/status" Component={Status} />
@@ -63,13 +62,30 @@ export default function App() {
                             <VerifyEmail />
                         </ProtectedRoute>
                     } />
-                    <Route path="/learn" Component={Wiki} />
-                    <Route path="/learn/about" Component={AboutUs} />
-                    <Route path="/learn/3d-printing-guide" Component={ComingSoon} />
-                    <Route path="/learn/laser-engraving-guide" Component={ComingSoon} />
-                    <Route path="/learn/sticker-preparation" Component={ComingSoon} />
-                    <Route path="/learn/troubleshooting" Component={ComingSoon} />
                     <Route path="/hours" Component={Hours} />
+
+                    {/* Legacy learn routes. The wiki's questions all live on /faq now,
+                        and the guides never had content. Kept as redirects so older
+                        links and bookmarks land on the page that replaced them. */}
+                    <Route path="/learn" element={<Navigate to="/faq" replace />} />
+                    <Route path="/learn/about" element={<Navigate to="/faq/about" replace />} />
+                    <Route path="/learn/3d-printing-guide" element={<Navigate to="/faq" replace />} />
+                    <Route path="/learn/laser-engraving-guide" element={<Navigate to="/faq" replace />} />
+                    <Route path="/learn/sticker-preparation" element={<Navigate to="/faq" replace />} />
+                    <Route path="/learn/troubleshooting" element={<Navigate to="/faq" replace />} />
+
+                    {/* New UX routes — pages coming soon */}
+                    <Route path="/getting-started" Component={GettingStarted} />
+                    <Route path="/faq" Component={FAQ} />
+                    <Route path="/faq/etiquette" Component={Etiquette} />
+                    <Route path="/faq/materials" Component={Materials} />
+                    <Route path="/faq/about" Component={About} />
+                    <Route path="/admin/*" element={
+                        <ProtectedRoute>
+                            <Admin />
+                        </ProtectedRoute>
+                    } />
+
                     <Route path="/myforge/*" element={
                         <ProtectedRoute>
                             <MyForge />
@@ -107,8 +123,9 @@ export default function App() {
                         </div>
                     } />
                 </Routes>
+                </main>
+                <Footer />
             </Suspense>
-            {/* <Footer /> */}
         </Router>
     );
 }

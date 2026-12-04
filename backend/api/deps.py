@@ -7,6 +7,7 @@ from fastapi import Depends, HTTPException, Query, status
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import joinedload
 
 from core import config, security
 from core.session import async_session
@@ -62,10 +63,12 @@ async def get_current_user(
             detail="Could not validate credentials, token expired or not yet valid",
         )
 
-    result = await session.execute(select(User).where(User.RCSID == token_data.sub))
-    user = result.scalars().first()
+    result = await session.execute(
+        select(User).where(User.RCSID == token_data.sub).options(joinedload(User.roles))
+    )
+    user = result.unique().scalar_one_or_none()
 
-    if not user:
+    if not user or (token_data.user_id is not None and token_data.user_id != user.id):
         raise HTTPException(status_code=404, detail="User not found.")
     return user
 
@@ -76,10 +79,9 @@ class PermittedUserChecker:
 
     async def __call__(
         self,
-        session: AsyncSession = Depends(get_session),
         current_user: User = Depends(get_current_user),
     ) -> User:
-        user_permissions = await utils.get_user_permissions(session, current_user.id)
+        user_permissions = utils.resolve_role_permissions(current_user.roles)
 
         if Permissions.IS_SUPERUSER in user_permissions:
             return current_user

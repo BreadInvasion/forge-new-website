@@ -1,180 +1,85 @@
-import { Pencil1Icon, ExclamationTriangleIcon, Cross2Icon, EraserIcon } from "@radix-ui/react-icons";
-import React, { useEffect } from "react";
-import { useNavigate } from "react-router-dom";
-import styled from "styled-components";
-import Filter from "./Filter";
-import { ToolButton, FilterItem, FilterX } from "./FilterComponents";
-import { Toggle } from "@radix-ui/react-toggle";
-import { UserPermission } from "../../../enums";
-import { OmniAPI } from "src/apis/OmniAPI";
-import useAuth from "../../Auth/useAuth";
-
-const ToolbarContainer = styled.div`
-    grid-area: tools;
-    display: flex;
-    padding: 0.5rem;
-    padding-bottom: 1rem;
-    gap: 10px;
-`;
+import React from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Pencil1Icon, ExclamationTriangleIcon, EraserIcon, CheckCircledIcon } from '@radix-ui/react-icons';
+import { UserPermission } from '../../../enums';
+import useAuth from '../../Auth/useAuth';
+import Filter, { type FilterGroupDef } from './Filter';
 
 interface ToolbarProps {
-    highlightFailed?: boolean;
-    setHighlightFailed: (value : boolean) => void;
+    highlightFailed: boolean;
+    setHighlightFailed: (value: boolean) => void;
+    filters: FilterGroupDef[];
     activeFilters: string[];
-    setActiveFilters: React.Dispatch<React.SetStateAction<string[]>>;
+    toggleFilter: (value: string) => void;
+    onClearFinished: () => void;
+    clearingFinished: boolean;
 }
-const ActiveFilters = styled.div`
-    display: flex;
-    gap: 5px;
-    align-items: center;
-    overflow-x: scroll;
-    padding-bottom: 5px;
-    font-size: 1rem;
-    font-family: Montserrat;
-    font-weight: 600;
 
-    &::-webkit-scrollbar {
-        height: 0px;
-        background: transparent;
-    }
 
-    &::-webkit-scrollbar-track {
-        background: #f1f1f1; 
-    }
-
-    &::-webkit-scrollbar-thumb {
-        background: #999; 
-    }
-
-    &::-webkit-scrollbar-thumb:hover {
-        background: #555; 
-    }
-
-`;
-
-const Toolbar: React.FC<ToolbarProps> = ({highlightFailed, setHighlightFailed, activeFilters, setActiveFilters}) => {
-
+const Toolbar: React.FC<ToolbarProps> = ({
+    highlightFailed,
+    setHighlightFailed,
+    filters,
+    activeFilters,
+    toggleFilter,
+    onClearFinished,
+    clearingFinished,
+}) => {
     const { hasPermission } = useAuth();
-   
     const navigate = useNavigate();
 
-    const handleEditClick = () => {
-        // Navigate to the "Edit Machine" form
-        navigate("/myforge/machines");
-    };
-
-    const handleFailClick = () => {
-        // Navigate to the "Fail Machine" form
-        navigate("/myforge/fail");
-    };  
-
-    const [groups, setGroups] = React.useState<{ id: string; name: string }[]>([]);
-
-    useEffect(() => {
-        const container = document.getElementById('active-filters') as HTMLElement; // .MAIN is a class since I think It could be more useful
-    
-        container?.addEventListener('wheel', function(e: WheelEvent) {
-            e.preventDefault();
-
-            container.scrollBy({
-                top: 0,
-                left: e.deltaY,
-                behavior: 'smooth'
-            });
-        });
-
-        return () => {
-            container?.removeEventListener('wheel', () => {});
-        }
-    }, []);
-
-    useEffect(() => {
-        const fetchFilterData = async () => {
-            try {
-                const [machinestatus] = await Promise.all([
-                    OmniAPI.getPublic('machinestatus'),
-                ]);
-
-                if (machinestatus.groups) {
-                    const groupNames = machinestatus.groups.map((g: { machines: { group_id: any; }[]; name: any; }) => ({ id: g.machines[0].group_id, name: g.name }))
-                    setGroups(groupNames);
-                }
-            } catch (err) {console.error('Error fetching filter data:', err);}
-        };
-
-        fetchFilterData();
-
-        return () => {};
-    }, []);
-
-    const filters: { name: string; value: string[] }[] = [
-        {
-            name: "Machine Group",
-            value: groups.map(g => g.name) || []
-        },
-        {
-            name: "Status",
-            value: ["In Progress", "Completed", "Available", "Failed", "Maintenance"]
-        }
-    ];
-    
-    const handleFilterClick = (value: string) => {
-        if(!activeFilters.includes(value)) {
-            setActiveFilters((prevFilters) => [...prevFilters, value]);
-        }
-    };
-
-    const handleDeleteFilter = (e: any, value: string) => {
-        e.stopPropagation();
-        setActiveFilters((prevFilters) =>prevFilters.filter((filter) => filter !== value));
-    };
-
     return (
-        <ToolbarContainer>
+        <div className="status-toolbar" role="toolbar" aria-label="Machine tools">
             {hasPermission(UserPermission.CAN_EDIT_MACHINES) && (
-            <ToolButton aria-label="Edit" data-tooltip="Edit" onClick={handleEditClick}>
-                <Pencil1Icon />
-            </ToolButton>
+                <button
+                    type="button"
+                    className="status-tool"
+                    title="Edit machines"
+                    aria-label="Edit machines"
+                    onClick={() => navigate('/admin/machines')}
+                >
+                    <Pencil1Icon />
+                </button>
+            )}
+            {hasPermission(UserPermission.CAN_CLEAR_MACHINES) && (
+                <button
+                    type="button"
+                    className="status-tool"
+                    title="Clear machines"
+                    aria-label="Clear machines"
+                    aria-pressed={highlightFailed}
+                    data-state={highlightFailed ? 'on' : 'off'}
+                    onClick={() => setHighlightFailed(!highlightFailed)}
+                >
+                    <EraserIcon />
+                </button>
             )}
             {hasPermission(UserPermission.CAN_FAIL_MACHINES) && (
-            <ToolButton aria-label="Fail" data-tooltip="Failure Form" onClick={handleFailClick}>
-               <ExclamationTriangleIcon />
-            </ToolButton>
-            )}
-             {hasPermission(UserPermission.CAN_CLEAR_MACHINES) && (
-            <ToolButton aria-label="Clear" data-tooltip="Clear Machine"> 
-                <Toggle
-                    pressed={highlightFailed}
-                    onPressedChange={setHighlightFailed}
-                    asChild
+                <button
+                    type="button"
+                    className="status-tool"
+                    title="Failure form"
+                    aria-label="Failure form"
+                    onClick={() => navigate('/myforge/fail')}
                 >
-                <div>
-                    <EraserIcon />
-                </div>
-                </Toggle>    
-            </ToolButton>
+                    <ExclamationTriangleIcon />
+                </button>
             )}
-            <Filter 
-                filters={filters} 
-                activeFilters={activeFilters} 
-                handleDeleteFilter={handleDeleteFilter}
-                handleFilterClick={handleFilterClick}
-            />
-            {activeFilters.length !== 0 && 
-                <ActiveFilters id='active-filters'>
-                    Filters:  
-                    {activeFilters.map((filter, index) => (
-                        <FilterItem key={index} data-state="active">
-                            <FilterX onClick={(e) => handleDeleteFilter(e, filter)}>
-                                <Cross2Icon />
-                            </FilterX>
-                            {filter}
-                        </FilterItem>
-                    ))}
-                </ActiveFilters>
-            }
-        </ToolbarContainer>
+            {hasPermission(UserPermission.CAN_CLEAR_MACHINES) && (
+                <button
+                    type="button"
+                    className="status-tool"
+                    aria-label={clearingFinished ? 'Clearing finished machines' : 'Clear finished machines'}
+                    title="Clear finished machines"
+                    onClick={onClearFinished}
+                    disabled={clearingFinished}
+                >
+                    <CheckCircledIcon />
+                </button>
+            )}
+            <Filter filters={filters} activeFilters={activeFilters} toggleFilter={toggleFilter} />
+        </div>
     );
-}
+};
 
 export default Toolbar;

@@ -219,6 +219,7 @@ RESTRICTED_PERMISSIONS = {
     Permissions.IS_SUPERUSER,
     Permissions.ROLE_CHANGE_IMMUNE,
     Permissions.LOCKOUT,
+    Permissions.CAN_EDIT_USER_CORE_INFO,
 }
 
 
