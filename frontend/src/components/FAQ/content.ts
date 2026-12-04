@@ -1,4 +1,5 @@
-// Copy for /faq, lifted from the Learn page on master (components/Learn/Wiki.tsx).
+// Copy for /faq, lifted from the Learn page on master (components/Learn/Wiki.tsx),
+// which this branch removed once /faq carried every one of its questions.
 
 import { FORGE_LOCATION } from '../shared/forgeLocation';
 
