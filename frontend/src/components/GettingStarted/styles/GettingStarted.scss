@@ -12,13 +12,59 @@
 // leave room for the strip down the left. --content-px already does that at
 // every width where the strip is drawn.
 $bp-ruler: 768px;
-$bp-wide: 1200px;
-$bp-mid: 900px;
 
 .gs-page {
+    position: relative;
     display: flex;
     flex-direction: column;
     flex: 1 0 auto;
+}
+
+.gs-hero {
+    position: relative;
+    background: linear-gradient(to right, var(--color-navy), var(--color-navy-light));
+
+    &::before {
+        content: '';
+        position: absolute;
+        inset: 0 max(0px, (100% - var(--max-width)) / 2) 0 auto;
+        width: min(54%, 720px);
+        background: url('/anvil_with_benchys_right.webp') right center / cover no-repeat;
+        opacity: 0.42;
+        pointer-events: none;
+    }
+}
+
+.gs-hero__inner {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: var(--space-5);
+    min-height: 361px;
+    max-width: var(--max-width);
+    margin: 0 auto;
+    padding: var(--space-8) var(--content-px);
+}
+
+.gs-hero__title,
+.gs-hero__subtitle {
+    margin: 0;
+    font-family: var(--font-display);
+    font-weight: 700;
+    line-height: 1.25;
+}
+
+.gs-hero__title {
+    max-width: 820px;
+    font-size: clamp(2.5rem, 5.2vw, 4.6875rem);
+    color: var(--color-white);
+}
+
+.gs-hero__subtitle {
+    max-width: 780px;
+    font-size: clamp(1.125rem, 2.2vw, 2rem);
+    color: var(--color-light-blue);
 }
 
 // -----------------------------------------------------------------------------
@@ -28,17 +74,27 @@ $bp-mid: 900px;
 .gs-steps {
     position: relative;
     background-color: var(--color-white);
-    // Figma draws this as a 1450x5 red rectangle sitting under the rail.
-    border-bottom: 5px solid var(--color-red);
-    padding: 6px var(--space-6);
+    padding: var(--space-3) var(--space-4) calc(var(--space-2) + 3px);
+}
+
+.gs-steps__divider {
+    position: absolute;
+    inset: auto 0 0;
+    height: 3px;
+    background-color: var(--color-red);
+    transform: translateY(var(--divider-shift, 0px));
+    z-index: 1;
+    pointer-events: none;
 }
 
 .gs-steps__list {
+    position: relative;
+    z-index: 1;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: center;
-    gap: var(--space-4) 30px;
+    gap: var(--space-2) clamp(16px, 2.5vw, 48px);
     margin: 0;
     padding: 0;
     list-style: none;
@@ -47,7 +103,7 @@ $bp-mid: 900px;
 .gs-steps__link {
     display: inline-flex;
     align-items: center;
-    gap: 15px;
+    gap: var(--space-3);
     text-decoration: none;
     border-radius: var(--radius-sm);
     padding: 2px 4px;
@@ -68,31 +124,36 @@ $bp-mid: 900px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 28px;
-    height: 28px;
+    width: 30px;
+    height: 30px;
     border-radius: 50%;
     background-color: var(--color-red);
     color: var(--color-white);
     font-family: var(--font-display), 'Funnel Display', sans-serif;
     font-weight: 700;
-    font-size: var(--text-xl);
+    font-size: var(--text-lg);
     line-height: 1;
 }
 
 .gs-steps__label {
     font-family: var(--font-display), 'Funnel Display', sans-serif;
     font-weight: 700;
-    font-size: 24px;
+    font-size: var(--text-2xl);
     line-height: 1.25;
     color: var(--color-navy);
     white-space: nowrap;
     transition: color 0.15s ease;
+
+    &--compact { display: none; }
 }
 
-@media (max-width: #{$bp-wide}) {
-    .gs-steps__label { font-size: var(--text-lg); }
-    .gs-steps__number { width: 24px; height: 24px; font-size: var(--text-md); }
-    .gs-steps__list { gap: var(--space-3) var(--space-5); }
+@media (max-width: 1300px) {
+    .gs-steps__list { column-gap: var(--space-4); }
+    .gs-steps__label { font-size: var(--text-md); }
+}
+
+@media (min-width: #{$bp-ruler + 1}) and (max-width: 960px) {
+    .gs-steps { padding-left: 80px; }
 }
 
 // -----------------------------------------------------------------------------
@@ -102,13 +163,18 @@ $bp-mid: 900px;
 .gs-section {
     position: relative;
     overflow: hidden;
-    padding: 50px 0 72px;
+    padding: var(--space-16) 0;
     // Anchored from the step rail, which would otherwise hide the heading
     // under the fixed nav bar.
     scroll-margin-top: var(--navbar-height);
 
-    // The site's line pattern. background-position carries the tile's phase
-    // across the band boundaries, so the bands do not each restart it.
+    &:first-of-type { padding-top: var(--space-12); }
+    &:nth-last-child(-n + 2) { padding-bottom: var(--space-20); }
+}
+
+// The offset keeps the pattern aligned across the bands.
+.gs-section,
+.gs-steps {
     &::before {
         content: '';
         position: absolute;
@@ -138,15 +204,16 @@ $bp-mid: 900px;
 
 // Step 5 puts its card beside the heading rather than under it.
 .gs-section__inner--split {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 48px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 56px;
     align-items: start;
 
-    .gs-section__header { margin-bottom: 0; }
-
-    @media (max-width: #{$bp-mid}) {
-        grid-template-columns: minmax(0, 1fr);
+    .gs-section__header {
+        flex: 1 1 320px;
+        max-width: 520px;
+        min-width: 0;
+        margin-bottom: 0;
     }
 }
 
@@ -157,7 +224,7 @@ $bp-mid: 900px;
     gap: var(--space-8);
     margin-bottom: var(--space-10);
 
-    @media (max-width: #{$bp-mid}) {
+    @media (max-width: #{$bp-ruler}) {
         flex-direction: column;
         align-items: flex-start;
         gap: var(--space-5);
@@ -234,19 +301,10 @@ $bp-mid: 900px;
         outline-offset: 2px;
     }
 
-    @media (max-width: #{$bp-mid}) {
-        min-width: 0;
-        font-size: var(--text-xl);
-    }
-
-    // Under the price cards rather than opposite the heading, as the original
-    // draws it: sized to its own text and aligned with the cards' left edge.
     &--under {
-        align-self: flex-start;
         min-width: 0;
         margin-top: var(--space-6);
-        gap: var(--space-2);
-        padding: 0 var(--space-6);
+        padding: 0 28px;
         font-size: var(--text-2xl);
     }
 }
@@ -263,35 +321,30 @@ $bp-mid: 900px;
 }
 
 .gs-cards--files {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    display: flex;
+    flex-wrap: wrap;
     gap: var(--space-6);
-
-    @media (max-width: #{$bp-wide}) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    @media (max-width: #{$bp-ruler}) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 .gs-cards--machines {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 48px;
-
-    @media (max-width: #{$bp-wide}) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-8); }
-    @media (max-width: #{$bp-ruler}) { grid-template-columns: minmax(0, 1fr); }
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-6);
 }
 
 .gs-cards--find {
-    grid-template-columns: repeat(2, minmax(0, 426px));
-    gap: 73px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: clamp(24px, 5vw, 72px);
     justify-content: center;
 
-    @media (max-width: #{$bp-wide}) { gap: var(--space-8); }
-    @media (max-width: #{$bp-mid}) { grid-template-columns: minmax(0, 1fr); }
+    > .gs-panel { flex: 1 1 340px; max-width: 426px; }
 }
 
 .gs-cards--register {
-    grid-template-columns: minmax(0, 350px);
-    justify-content: end;
-
-    @media (max-width: #{$bp-mid}) { justify-content: start; }
+    flex: 1 1 420px;
+    min-width: 0;
+    max-width: 560px;
 }
 
 // -----------------------------------------------------------------------------
@@ -299,10 +352,12 @@ $bp-mid: 900px;
 // -----------------------------------------------------------------------------
 
 .gs-file {
+    flex: 1 1 150px;
+    max-width: 171px;
     display: flex;
     flex-direction: column;
     min-height: 284px;
-    padding: 18px 16px 20px;
+    padding: 24px 16px 20px;
     background-color: var(--color-white);
     border: 1px solid var(--color-slate);
     border-radius: var(--radius-sm);
@@ -318,9 +373,9 @@ $bp-mid: 900px;
     color: var(--color-navy);
 }
 
-.gs-file__dot { color: var(--color-red); }
+.gs-file__dot { color: var(--color-red); font-size: var(--text-xl); }
 
-.gs-file__body { margin-top: var(--space-6); }
+.gs-file__body { margin-top: 10px; }
 
 .gs-file__machines {
     margin: 0;
@@ -329,7 +384,7 @@ $bp-mid: 900px;
     font-size: var(--text-lg);
     line-height: 1.25;
     letter-spacing: 1.4px;
-    color: var(--color-slate);
+    color: var(--color-navy);
 }
 
 .gs-file__desc {
@@ -341,15 +396,49 @@ $bp-mid: 900px;
     color: var(--color-slate);
 }
 
+// Step 2 uses the same price data as the Materials page.
+.gs-page .gs-pricing {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-12);
+    margin-bottom: var(--space-8);
+
+    .material-card {
+        flex: 1 1 250px;
+        max-width: 352px;
+        min-height: 0;
+        padding: 0;
+        background-color: var(--color-bg-light);
+    }
+
+    .material-card__name {
+        margin: 0;
+        padding: 16px 24px 10px;
+        font-size: var(--text-2xl);
+    }
+
+    .material-card__rows { margin: 0; }
+
+    .material-card__row {
+        min-height: 42px;
+        padding: 8px 24px;
+        border-color: var(--color-divider);
+    }
+
+    .material-card__price { letter-spacing: normal; }
+}
+
 // -----------------------------------------------------------------------------
 // Step 3 — machine cards
 // -----------------------------------------------------------------------------
 
 .gs-machine {
+    flex: 1 1 200px;
+    max-width: 256px;
     display: flex;
     flex-direction: column;
     min-height: 284px;
-    padding: 13px 22px 28px;
+    padding: 12px 16px 20px;
     background-color: var(--color-white);
     border: 1px solid var(--color-slate);
     border-radius: var(--radius-sm);
@@ -358,8 +447,7 @@ $bp-mid: 900px;
 .gs-machine__tag {
     align-self: flex-start;
     margin: 0;
-    padding: 0 10px;
-    height: 27px;
+    padding: 5px 12px;
     display: inline-flex;
     align-items: center;
     background-color: var(--color-light-blue);
@@ -369,21 +457,21 @@ $bp-mid: 900px;
     font-size: 15px;
     line-height: 1.25;
     letter-spacing: 1.05px;
-    color: var(--color-white);
+    color: var(--color-navy);
 }
 
 .gs-machine__name {
-    margin: var(--space-1) 0 0;
+    margin: 10px 0 0;
     font-family: var(--font-display), 'Funnel Display', sans-serif;
     font-weight: 700;
-    font-size: 24px;
+    font-size: var(--text-2xl);
     line-height: 1.25;
     letter-spacing: 1.68px;
     color: var(--color-navy);
 }
 
 .gs-machine__desc {
-    margin: var(--space-4) 0 0;
+    margin: var(--space-2) 0 0;
     font-family: var(--font-display), 'Funnel Display', sans-serif;
     font-weight: 600;
     font-size: 15px;
@@ -396,7 +484,7 @@ $bp-mid: 900px;
 // above them runs to.
 .gs-machine__best-label {
     margin: auto 0 0;
-    padding-top: var(--space-6);
+    padding-top: 10px;
     font-family: var(--font-display), 'Funnel Display', sans-serif;
     font-weight: 600;
     font-size: 15px;
@@ -408,8 +496,8 @@ $bp-mid: 900px;
 .gs-machine__chips {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--space-3);
-    margin: var(--space-2) 0 0;
+    gap: 6px;
+    margin: 6px 0 0;
     padding: 0;
     list-style: none;
 }
@@ -417,9 +505,8 @@ $bp-mid: 900px;
 .gs-chip {
     display: inline-flex;
     align-items: center;
-    height: 27px;
-    padding: 0 5px;
-    background-color: var(--color-red-muted);
+    padding: 4px 8px;
+    background-color: var(--color-red);
     border-radius: var(--radius-sm);
     font-family: var(--font-display), 'Funnel Display', sans-serif;
     font-weight: 600;
@@ -436,7 +523,6 @@ $bp-mid: 900px;
 .gs-panel {
     display: flex;
     flex-direction: column;
-    min-height: 260px;
     border: 1px solid var(--color-navy-light);
     border-radius: var(--radius-sm);
     overflow: hidden;
@@ -445,9 +531,8 @@ $bp-mid: 900px;
 .gs-panel__head {
     display: flex;
     align-items: center;
-    gap: var(--space-5);
-    min-height: 84px;
-    padding: 0 var(--space-8);
+    gap: var(--space-3);
+    padding: 20px 28px;
     background: linear-gradient(to right, var(--color-navy) 0%, var(--color-navy-light) 100%);
 }
 
@@ -455,15 +540,15 @@ $bp-mid: 900px;
     margin: 0;
     font-family: var(--font-display), 'Funnel Display', sans-serif;
     font-weight: 700;
-    font-size: 36px;
+    font-size: 34px;
     line-height: 1.25;
     letter-spacing: 2.52px;
     color: var(--color-white);
 }
 
 .gs-panel__pin {
-    width: 25px;
-    height: 34px;
+    width: 34px;
+    height: 40px;
     flex: 0 0 auto;
 }
 
@@ -472,15 +557,18 @@ $bp-mid: 900px;
 // Hours rows
 .gs-hours { margin: 0; }
 
+.gs-panel:has(.gs-hours) .gs-panel__head {
+    background: linear-gradient(to right, var(--color-navy), var(--color-navy-mid));
+}
+
 .gs-hours__row {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: var(--space-3);
-    min-height: 52px;
-    padding: 0 var(--space-8);
+    padding: 10px 28px;
 
-    & + & { border-top: 1px solid rgba(49, 81, 156, 0.8); }
+    & + & { border-top: 1px solid var(--color-divider); }
 }
 
 .gs-hours__day {
@@ -498,7 +586,6 @@ $bp-mid: 900px;
     font-weight: 700;
     font-size: var(--text-lg);
     line-height: 1.25;
-    letter-spacing: 1.26px;
     text-align: right;
     color: var(--color-navy-mid);
 }
@@ -512,7 +599,7 @@ $bp-mid: 900px;
 
 .gs-location {
     margin: 0;
-    padding: var(--space-4) var(--space-8) var(--space-6);
+    padding: 18px 28px 20px;
     font-family: var(--font-display), 'Funnel Display', sans-serif;
     font-weight: 500;
     font-size: var(--text-xl);
@@ -531,36 +618,23 @@ $bp-mid: 900px;
 // -----------------------------------------------------------------------------
 
 .gs-panel--register {
-    min-height: 0;
     background-color: var(--color-white);
-    border-color: var(--color-slate);
-    border-radius: 6px;
-}
-
-.gs-panel__title--sm {
-    font-size: var(--text-2xl);
-    letter-spacing: normal;
-}
-
-.gs-panel--register .gs-panel__head {
-    min-height: 0;
-    padding: var(--space-4) var(--space-5);
 }
 
 .gs-register {
     display: flex;
     flex-direction: column;
-    gap: 14px;
-    padding: 18px var(--space-5) var(--space-5);
+    gap: var(--space-5);
+    padding: 24px 28px 28px;
 }
 
 .gs-register__lead {
     margin: 0;
     font-family: var(--font-body), 'Funnel Display', sans-serif;
     font-weight: 500;
-    font-size: var(--text-base);
-    line-height: 20px;
-    color: var(--color-navy);
+    font-size: var(--text-lg);
+    line-height: 1.4;
+    color: var(--color-slate);
 
     strong {
         font-weight: 700;
@@ -571,7 +645,7 @@ $bp-mid: 900px;
 .gs-register__benefits {
     display: flex;
     flex-direction: column;
-    gap: 14px;
+    gap: 10px;
     margin: 0;
     padding: 0;
     list-style: none;
@@ -583,9 +657,9 @@ $bp-mid: 900px;
     gap: var(--space-3);
     font-family: var(--font-body), 'Funnel Display', sans-serif;
     font-weight: 500;
-    font-size: var(--text-base);
-    line-height: 20px;
-    color: var(--color-navy);
+    font-size: var(--text-md);
+    line-height: 1.4;
+    color: var(--color-navy-mid);
 }
 
 .gs-register__check {
@@ -593,8 +667,9 @@ $bp-mid: 900px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 20px;
-    height: 20px;
+    width: 16px;
+    height: 16px;
+    margin-top: 3px;
     border-radius: 50%;
     background-color: var(--color-red);
     color: var(--color-white);
@@ -607,6 +682,7 @@ $bp-mid: 900px;
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-3);
+    width: 100%;
 
     > * {
         flex: 1 1 auto;
@@ -619,11 +695,12 @@ $bp-mid: 900px;
     justify-content: center;
     padding: 14px 18px;
     background-color: var(--color-red);
-    border-radius: 4px;
+    border: 2px solid var(--color-navy);
+    border-radius: var(--radius-md);
     color: var(--color-white);
     font-family: var(--font-body), 'Funnel Display', sans-serif;
     font-weight: 700;
-    font-size: 15px;
+    font-size: var(--text-xl);
     line-height: 1.2;
     text-decoration: none;
     transition: filter 0.15s ease, transform 0.15s ease;
@@ -647,13 +724,118 @@ $bp-mid: 900px;
 // Narrow screens
 // -----------------------------------------------------------------------------
 
-@media (max-width: #{$bp-mid}) {
-    .gs-section {
-        padding-top: var(--space-8);
-        padding-bottom: var(--space-10);
+@media (max-width: #{$bp-ruler}) {
+    .gs-hero::before {
+        inset: 0;
+        width: auto;
+        background: url('../../../assets/img/background_mobile_crop.webp') center / cover;
+        opacity: 0.2;
     }
 
+    .gs-hero__inner {
+        min-height: 260px;
+        padding: 36px 30px;
+        gap: var(--space-3);
+    }
+
+    .gs-hero__title { font-size: 1.875rem; }
+    .gs-hero__subtitle { font-size: 1rem; }
+
+    .gs-steps {
+        padding: var(--space-3) clamp(8px, 3vw, 20px);
+        background-color: var(--color-bg-light);
+    }
+
+    .gs-steps__divider { display: none; }
+
+    .gs-steps__list {
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 0;
+    }
+
+    .gs-steps__link {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        padding: 4px 0;
+    }
+
+    .gs-steps__number {
+        width: 28px;
+        height: 28px;
+        font-size: var(--text-base);
+    }
+
+    .gs-steps__label {
+        display: none;
+
+        &--compact {
+            display: block;
+            max-width: 100%;
+            color: var(--color-slate);
+            font-size: 0.8125rem;
+            text-align: center;
+            white-space: normal;
+            overflow-wrap: anywhere;
+        }
+    }
+
+    .gs-page .gs-section { padding: 28px 0; }
+    .gs-section__inner { padding-inline: var(--space-5); }
+    .gs-section__inner--split { gap: var(--space-6); }
+    .gs-section__header { margin-bottom: var(--space-4); }
     .gs-section__title { font-size: 26px; }
-    .gs-panel__title { font-size: 28px; }
-    .gs-steps__link { padding: 2px; }
+    .gs-section__subtitle { letter-spacing: normal; }
+
+    .gs-cards--files {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: var(--space-3);
+    }
+
+    .gs-file {
+        max-width: none;
+        min-height: 0;
+        padding: 14px;
+    }
+
+    .gs-file__ext { font-size: var(--text-2xl); letter-spacing: normal; }
+    .gs-file__machines { font-size: var(--text-base); letter-spacing: normal; }
+
+    .gs-page .gs-pricing {
+        gap: var(--space-3);
+        margin-bottom: 0;
+
+        .material-card { flex-basis: 100%; max-width: none; padding-inline: 16px; }
+        .material-card__name { padding: 12px 0; font-size: var(--text-lg); }
+        .material-card__row { padding-inline: 0; border-color: var(--color-light-blue); }
+        .material-card__label { font-size: var(--text-base); letter-spacing: normal; }
+    }
+
+    .gs-button--under { font-size: var(--text-lg); }
+
+    .gs-cards--machines { display: grid; gap: var(--space-4); }
+    .gs-machine { max-width: none; min-height: 0; padding-top: 16px; }
+    .gs-machine__desc { line-height: 1.5; }
+    .gs-machine__best-label { margin-top: 0; padding-top: 14px; }
+
+    .gs-cards--find { gap: var(--space-5); }
+    .gs-cards--find > .gs-panel,
+    .gs-cards--register { flex-basis: 100%; max-width: none; }
+
+    .gs-panel__title { font-size: 24px; letter-spacing: 1.4px; }
+    .gs-hours__day,
+    .gs-hours__value,
+    .gs-location { font-size: var(--text-md); }
+
+    .gs-register { gap: 14px; padding: 18px 20px 20px; }
+    .gs-register__lead { font-size: var(--text-md); }
+
+    .gs-register__cta {
+        flex-basis: 100%;
+        border: 0;
+        border-radius: 4px;
+        font-size: var(--text-md);
+    }
 }

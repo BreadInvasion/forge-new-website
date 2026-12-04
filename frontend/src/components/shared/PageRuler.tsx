@@ -14,6 +14,9 @@ export interface PageRulerProps {
 }
 
 const NATIVE_WIDTH = 76.8649;
+const DEFAULT_WIDTH = 77;
+const DEFAULT_TILE_PITCH = 74.5514;
+export const DEFAULT_RULER_REPEAT_HEIGHT = DEFAULT_TILE_PITCH * (DEFAULT_WIDTH / NATIVE_WIDTH);
 
 const Strip = styled.div<{
   $src: string;
@@ -57,8 +60,8 @@ const PageRuler: React.FC<PageRulerProps> = ({
   src,
   side = 'left',
   color = 'var(--color-red)',
-  width = 77,
-  tilePitch = 74.5514,
+  width = DEFAULT_WIDTH,
+  tilePitch = DEFAULT_TILE_PITCH,
   phaseOffset = 0,
   zIndex = 1,
   style,

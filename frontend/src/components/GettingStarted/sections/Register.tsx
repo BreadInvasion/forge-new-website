@@ -16,7 +16,7 @@ const Register: React.FC = () => (
         <div className="gs-cards gs-cards--register">
             <section className="gs-panel gs-panel--register" aria-labelledby="register-card">
                 <header className="gs-panel__head">
-                    <h3 className="gs-panel__title gs-panel__title--sm" id="register-card">Register!</h3>
+                    <h3 className="gs-panel__title" id="register-card">Register!</h3>
                 </header>
 
                 <div className="gs-panel__body gs-register">

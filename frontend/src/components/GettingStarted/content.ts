@@ -13,14 +13,15 @@ export interface StepDef {
      *  each section below it is captioned STEP 1..STEP 5. The number is taken
      *  from the step's position instead. */
     label: string;
+    compactLabel: string;
 }
 
 export const STEPS: StepDef[] = [
-    { id: 'file-types', label: 'File Types' },
-    { id: 'materials', label: 'Materials & Pricing' },
-    { id: 'machines', label: 'Pick a Machine' },
-    { id: 'find-us', label: 'Where to Find Us' },
-    { id: 'register', label: 'Register!' },
+    { id: 'file-types', label: 'File Types', compactLabel: 'Files' },
+    { id: 'materials', label: 'Materials & Pricing', compactLabel: 'Materials' },
+    { id: 'machines', label: 'Pick a Machine', compactLabel: 'Machines' },
+    { id: 'find-us', label: 'Where to Find Us', compactLabel: 'Location' },
+    { id: 'register', label: 'Register!', compactLabel: 'Register' },
 ];
 
 // -----------------------------------------------------------------------------

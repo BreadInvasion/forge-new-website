@@ -22,9 +22,9 @@ const Materials: React.FC = () => (
             </>
         }
     >
-        <MaterialPrices />
+        <MaterialPrices className="gs-pricing" />
         <Link className="gs-button gs-button--under" to={BANNED_FILAMENTS_PATH}>
-            Banned Filaments <span aria-hidden="true">&rarr;</span>
+            Banned Filaments
         </Link>
     </StepSection>
 );

@@ -1,8 +1,6 @@
 import React, { useLayoutEffect, useRef } from 'react';
-import styled from 'styled-components';
 import rulerMask from 'src/assets/img/ruler-mask-tile.svg?url';
-import HeroBanner from '../shared/HeroBanner';
-import PageRuler from '../shared/PageRuler';
+import PageRuler, { DEFAULT_RULER_REPEAT_HEIGHT } from '../shared/PageRuler';
 import StepNav from './components/StepNav';
 import FileTypes from './sections/FileTypes';
 import Materials from './sections/Materials';
@@ -12,88 +10,54 @@ import Register from './sections/Register';
 
 import './styles/GettingStarted.scss';
 
-const HERO_IMAGE = '/anvil_with_benchys_right.webp';
-
-/**
- * The landing hero stretches to fill the viewport and sets its text in a
- * narrow column beside the anvil. This one is a fixed band whose subtitle runs
- * most of the frame's width, so both are overridden here rather than in the
- * shared component, which the landing page still uses as it stands.
- */
-const Hero = styled(HeroBanner)`
-    flex: 0 0 auto;
-    min-height: 361px;
-    background: linear-gradient(to right, var(--color-navy) 0%, var(--color-navy-light) 100%);
-
-    & > div:has(h1) {
-        width: min(1210px, 85%);
-        padding-left: clamp(80px, 6.6vw, 95px);
-        padding-right: var(--space-6);
-        gap: var(--space-5);
-    }
-
-    @media (max-width: 768px) {
-        min-height: 0;
-
-        & > div:has(h1) {
-            width: 100%;
-            padding: var(--space-10) var(--space-6) 120px;
-        }
-    }
-`;
-
-const Title = styled.h1`
-    margin: 0;
-    font-family: var(--font-display), 'Funnel Display', sans-serif;
-    font-weight: 700;
-    font-size: clamp(32px, 5.21vw, 75px);
-    line-height: 1.25;
-    color: var(--color-white);
-`;
-
-const Subtitle = styled.p`
-    margin: 0;
-    font-family: var(--font-display), 'Funnel Display', sans-serif;
-    font-weight: 700;
-    font-size: clamp(16px, 2.22vw, 32px);
-    line-height: 1.25;
-    color: var(--color-light-blue);
-`;
-
 export default function GettingStarted() {
     const pageRef = useRef<HTMLDivElement>(null);
 
-    // Each band tiles the pattern from its own top, which would break the
-    // tiling at every boundary; offsetting by the band's own Y re-joins it.
     useLayoutEffect(() => {
         const page = pageRef.current;
         if (!page) return;
-        page.querySelectorAll<HTMLElement>('.gs-section').forEach((band) => {
-            band.style.setProperty('--pattern-y', `-${band.offsetTop}px`);
-        });
+        const bands = page.querySelectorAll<HTMLElement>('.gs-steps, .gs-section');
+        const hero = page.querySelector<HTMLElement>('.gs-hero');
+        const nav = page.querySelector<HTMLElement>('.gs-steps');
+        const divider = page.querySelector<HTMLElement>('.gs-steps__divider');
+        if (!hero || !nav || !divider) return;
+
+        const alignDecorations = () => {
+            // Offset each band's pattern so it continues across section boundaries.
+            bands.forEach((band) => {
+                band.style.setProperty('--pattern-y', `-${band.offsetTop}px`);
+            });
+
+            // The mask has five medium or long ticks per repeat, anchored to
+            // document Y. Match PageRuler's rounded strip origin.
+            const tickSpacing = DEFAULT_RULER_REPEAT_HEIGHT / 5;
+            const navBounds = nav.getBoundingClientRect();
+            const navTop = Math.round(navBounds.top + window.scrollY);
+            const dividerY = navTop + navBounds.height - divider.offsetHeight;
+            const tickY = Math.round(dividerY / tickSpacing) * tickSpacing;
+            divider.style.setProperty('--divider-shift', `${tickY - dividerY}px`);
+        };
+
+        alignDecorations();
+        const observer = new ResizeObserver(alignDecorations);
+        observer.observe(page);
+        observer.observe(hero);
+        bands.forEach((band) => observer.observe(band));
+        return () => observer.disconnect();
     }, []);
 
     return (
         <div className="gs-page" ref={pageRef}>
-            <Hero
-                variant="hero"
-                imageSrc={HERO_IMAGE}
-                ruler={
-                    <PageRuler
-                        src={rulerMask}
-                        color="var(--color-white)"
-                        width={79}
-                        zIndex={4}
-                    />
-                }
-                title={<Title>Getting Started at The Forge</Title>}
-                subtitle={
-                    <Subtitle>
+            <header className="gs-hero">
+                <PageRuler src={rulerMask} color="var(--color-white)" />
+                <div className="gs-hero__inner">
+                    <h1 className="gs-hero__title">Getting Started at The Forge</h1>
+                    <p className="gs-hero__subtitle">
                         Everything you need to know before your first visit — what machines we
                         have, where to find us, what files to bring, and what materials cost.
-                    </Subtitle>
-                }
-            />
+                    </p>
+                </div>
+            </header>
 
             <StepNav />
 

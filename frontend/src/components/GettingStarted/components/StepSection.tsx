@@ -35,7 +35,7 @@ const StepSection: React.FC<StepSectionProps> = ({
         className={`gs-section gs-section--${tone}`}
         aria-labelledby={`${id}-title`}
     >
-        <PageRuler src={rulerMask} color={rulerColor} width={79} zIndex={2} />
+        <PageRuler src={rulerMask} color={rulerColor} zIndex={2} />
 
         <div className={`gs-section__inner gs-section__inner--${layout}`}>
             <header className="gs-section__header">

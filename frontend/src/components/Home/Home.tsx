@@ -45,8 +45,9 @@ const Hero = styled(HeroBanner)`
         }
 
         & > div:has(> img) {
-            -webkit-mask-image: linear-gradient(to bottom, transparent 35%, black 60%);
-            mask-image: linear-gradient(to bottom, transparent 35%, black 60%);
+            inset: 35% 0 0;
+            -webkit-mask-image: linear-gradient(to bottom, transparent, black 38%);
+            mask-image: linear-gradient(to bottom, transparent, black 38%);
 
             img {
                 object-position: right bottom;
