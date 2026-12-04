@@ -21,7 +21,6 @@ export const STATUS_FILTERS = [
     'Disabled',
 ];
 
-/** Flatten the grouped response into cards, keeping each machine's group name. */
 const toMachines = (data: AllMachinesStatusResponse): MachineProps[] => {
     const fromGroup = (machine: MachineStatus, group?: string): MachineProps => ({
         id: machine.id,
@@ -45,21 +44,8 @@ const toMachines = (data: AllMachinesStatusResponse): MachineProps[] => {
     ];
 };
 
-/**
- * Every case asks getMode, deliberately.
- *
- * These used to read the raw flags, which let a filter and the card it
- * selects disagree: the flags are not mutually exclusive, so a machine with
- * both `disabled` and an open usage matched "In Progress" while its card
- * read "Disabled", and one in maintenance mid-print matched "Maintenance"
- * while its card read "In Use". getMode is what decides the label, so it has
- * to be what decides the filter too, or the grid shows cards that contradict
- * the filter the viewer picked.
- *
- * In Progress and Completed split the one mode that has a proportion, on the
- * same figure and the same boundary getStatusText uses to choose between
- * "In Use" and "Completed".
- */
+// Every case asks getMode, deliberately: the raw flags are not mutually
+// exclusive, so filtering on them contradicts the label on the card.
 export const matchesStatusFilter = (machine: MachineProps, filter: string) => {
     const mode = getMode(machine);
     const progress = getProgress(machine.usage_start, machine.usage_duration);
@@ -81,13 +67,7 @@ export const matchesStatusFilter = (machine: MachineProps, filter: string) => {
     }
 };
 
-/**
- * The selection that survives clearing `cleared`.
- *
- * Only the cleared machine's own panel has gone stale. This used to drop the
- * selection outright, so clearing one machine blanked the sidebar for a
- * different one the viewer was reading.
- */
+// Only the cleared machine's own panel has gone stale.
 export const selectionAfterClear = (
     prev: MachineProps | null,
     cleared: MachineProps,
@@ -95,8 +75,6 @@ export const selectionAfterClear = (
 
 const StatusPage: React.FC = () => {
     const [machines, setMachines] = useState<MachineProps[]>([]);
-    // Distinct from "no machines": until the first response lands, an empty
-    // list means nothing, and saying "no machines" would be a lie.
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [highlightFailed, setHighlightFailed] = useState(false);
@@ -120,8 +98,6 @@ const StatusPage: React.FC = () => {
         load();
     }, [load]);
 
-    // One request feeds the grid, the sidebar and the filter list, so the three
-    // can never disagree about what a machine is doing.
     const groupNames = useMemo(
         () => [...new Set(machines.map((m) => m.group).filter((g): g is string => !!g))].sort(),
         [machines],
@@ -148,7 +124,6 @@ const StatusPage: React.FC = () => {
         const groupFilters = activeFilters.filter((f) => !STATUS_FILTERS.includes(f));
 
         return machines.filter((machine) => {
-            // Within a kind, any match will do; across kinds, both must hold.
             const statusOk =
                 statusFilters.length === 0 ||
                 statusFilters.some((f) => matchesStatusFilter(machine, f));
@@ -162,7 +137,6 @@ const StatusPage: React.FC = () => {
         [setSelectedMachine],
     );
 
-    // Clearing a machine changes what every panel should show, so refetch.
     const handleCleared = useCallback(
         (cleared: MachineProps) => {
             setSelectedMachine((prev) => selectionAfterClear(prev, cleared));

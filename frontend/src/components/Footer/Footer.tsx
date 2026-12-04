@@ -6,10 +6,20 @@ import footerContacts from "./footerContacts.json";
 // Converts "518-276-8295" -> "+15182768295" for tel: links
 const toTelHref = (phone: string) => `tel:+1${phone.replace(/\D/g, "")}`;
 
+// Pages that end in the compact footer rather than the full one: the signed-in
+// app areas, and the marketing pages whose Figma frames draw it that way.
+const COMPACT_FOOTER_PATHS = [
+  "/myforge",
+  "/admin",
+  "/hours",
+  "/getting-started",
+  "/faq",
+];
+
 export default function Footer() {
   const { pathname } = useLocation();
 
-  if (pathname.startsWith("/myforge") || pathname.startsWith("/admin")) {
+  if (COMPACT_FOOTER_PATHS.some((prefix) => pathname.startsWith(prefix))) {
     return (
       <footer className="footer footer--compact">
         <div className="footer-compact">

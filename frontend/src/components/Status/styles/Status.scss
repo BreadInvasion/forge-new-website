@@ -1,16 +1,7 @@
-// =============================================================================
-// Status page — Figma frame "Status Page" (97:2663)
-// =============================================================================
-// Layout: a left rail of circular tools, a grid of machine cards, and a right
-// sidebar holding the "Selected Machine" and "Machines Up Next" panels.
-//
-// The card is one component used in all three places, so its rules live under
-// .machine-card and the panels only constrain the width around it.
-// =============================================================================
+// Status page — Figma 97:2663.
 
 $bp-stack: 900px;
-// PageRuler hides itself at exactly this width; above it the content has to
-// leave room for the strip down the left.
+// PageRuler hides itself at exactly this width.
 $bp-ruler: 768px;
 $bp-mobile: 640px;
 
@@ -24,7 +15,6 @@ $bp-mobile: 640px;
     font-family: var(--font-display), 'Funnel Display', sans-serif;
     overflow-x: hidden;
 
-    // The hex pattern, drawn at the one size the rest of the site uses.
     &::before {
         content: '';
         position: absolute;
@@ -46,14 +36,12 @@ $bp-mobile: 640px;
     display: flex;
     align-items: flex-start;
     gap: 24px;
-    // Clears the ruler strip on the left.
     padding: 24px 24px 48px 110px;
     box-sizing: border-box;
 
     @media (max-width: #{$bp-stack}) {
         flex-direction: column;
         gap: 16px;
-        // The ruler is still drawn at this width, so keep clearing it.
         padding: 16px 16px 32px 110px;
     }
 
@@ -62,9 +50,6 @@ $bp-mobile: 640px;
     }
 }
 
-// -----------------------------------------------------------------------------
-// Tool rail
-// -----------------------------------------------------------------------------
 
 .status-toolbar {
     display: flex;
@@ -115,7 +100,6 @@ $bp-mobile: 640px;
         transform: scale(0.95);
     }
 
-    // The eraser is a toggle: show it held down while "clear" mode is on.
     &[data-state='on'] {
         background-color: var(--color-red);
         border-color: var(--color-red);
@@ -123,9 +107,6 @@ $bp-mobile: 640px;
     }
 }
 
-// -----------------------------------------------------------------------------
-// Main column
-// -----------------------------------------------------------------------------
 
 .status-main {
     flex: 1 1 auto;
@@ -158,8 +139,8 @@ $bp-mobile: 640px;
     text-align: center;
 }
 
-// Active filter chips. The Figma frame has no such row, but the filter popover
-// it does have needs somewhere to show what is currently applied.
+// Not in the Figma, but the filter popover needs somewhere to show what is
+// currently applied.
 .status-filters {
     display: flex;
     align-items: center;
@@ -191,15 +172,11 @@ $bp-mobile: 640px;
     }
 }
 
-// The chip doubles as the toggle inside the filter popover.
 .status-filter-chip[aria-pressed='true'] {
     background-color: var(--color-navy);
     color: var(--color-white);
 }
 
-// -----------------------------------------------------------------------------
-// Filter popover
-// -----------------------------------------------------------------------------
 
 .status-filter-popover {
     position: relative;
@@ -264,13 +241,14 @@ $bp-mobile: 640px;
     fill: var(--color-white);
 }
 
-// -----------------------------------------------------------------------------
-// Machine card
-// -----------------------------------------------------------------------------
 
 .machine-card-wrap {
     position: relative;
     display: flex;
+
+    &--clearing .machine-card {
+        opacity: 0.4;
+    }
 }
 
 .machine-card {
@@ -292,62 +270,41 @@ $bp-mobile: 640px;
     overflow: hidden;
 }
 
-// A failed machine is the one state worth spotting from across the room, so
-// it recolours the card's own edge rather than adding a ring. Applies to the
-// sidebar copies too, so a failed machine still reads as failed there.
-// Nothing else sets border-color now that hover and selection have moved off
-// the edge, so this survives both rather than flickering back to navy.
+// Failed recolours the card's own edge; nothing else sets border-color, so
+// hover and selection cannot flicker it back to navy.
 .machine-card[data-mode='failed'] {
     border-color: var(--color-red);
 }
 
-// Maintenance means the machine is equally unusable, so it earns an edge too,
-// in the slate its own progress bar already uses. Deliberately not red: it is
-// expected and scheduled, not a fault, and two reds would make a routine state
-// look like a problem.
+// Slate, not red: scheduled, not a fault.
 .machine-card[data-mode='maintenance'] {
     border-color: var(--color-slate);
 }
 
-// Disabled is not maintenance: the machine is out of service by decision
-// rather than being worked on, and may stay that way. It keeps maintenance's
-// slate, since neither is a fault, but goes dashed. A fifth colour two shades
-// off the fourth would be a guessing game at a glance; a broken edge reads as
-// "not in service" on its own.
+// Maintenance's slate, but dashed: out of service rather than being worked on.
 .machine-card[data-mode='disabled'] {
     border-style: dashed;
     border-color: var(--color-slate);
 }
 
 // Only the grid cards are clickable; the sidebar renders the same card inert.
-// The card is a div either way now, with the click target overlaid on top of
-// it, so hover and selection hang off this modifier and a data attribute
-// rather than off the button -- the button is inside the card, not around it.
 .machine-card--selectable {
     transition: background-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
 
-    // Tint and lift rather than recolour the edge. The resting border is
-    // already navy, so a navy hover border is a no-op -- that is why hover
-    // looked dead. Leaving the edge alone also keeps it free to carry a
-    // per-state colour without hover overriding it.
-    //
-    // The overlay covers the card, so the pointer is always over both: this
-    // still fires for every hover it used to.
+    // Tint and lift rather than recolour the edge, which is navy at rest
+    // and has to stay free for the per-state colours.
     &:hover {
         background-color: var(--color-nav-highlight);
         transform: translateY(-1px);
     }
 
-    // Selection is the ring alone, for the same reason.
     &[data-selected='true'] {
-        box-shadow: 0 0 0 1px var(--color-navy-mid), 0 3px 1px rgba(0, 0, 0, 0.25);
+        box-shadow: 0 0 0 2px var(--color-navy), 0 2px 1px rgba(0, 0, 0, 0.25);
     }
 }
 
-// The click target, covering the whole card and drawing nothing: the card
-// underneath is the visual, and this only has to take the click and the focus.
-// Sits above the card's content but below .machine-card__clear, which is a
-// sibling of the card with a z-index of its own.
+// The click target: covers the card, draws nothing, and sits below
+// .machine-card__clear.
 .machine-card__select {
     position: absolute;
     inset: 0;
@@ -356,8 +313,7 @@ $bp-mobile: 640px;
     background: none;
     cursor: pointer;
 
-    // Drawn inside, because the card clips its overflow: an outline offset
-    // outwards would be cut off at the card's own edge.
+    // Inside, because the card clips its overflow.
     &:focus-visible {
         outline: 1px solid var(--color-navy);
         outline-offset: -3px;
@@ -376,8 +332,6 @@ $bp-mobile: 640px;
 .machine-card__rows {
     display: flex;
     flex-direction: column;
-    // Right-aligned as a block, so the values line up even though the labels
-    // are different lengths. This is what the Figma does.
     align-items: flex-end;
     width: 100%;
     margin: 0;
@@ -418,11 +372,22 @@ $bp-mobile: 640px;
     white-space: nowrap;
 }
 
-// The design draws an empty rule where a value is missing.
+// A dash rather than the Figma's fill-in-the-blank rule, which read as
+// loudly as a real value.
 .machine-card__value--blank {
-    width: 80px;
-    height: 10px;
-    border-bottom: 1px solid var(--color-black);
+    color: var(--color-slate);
+}
+
+.machine-card__sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
 }
 
 .machine-card__progress {
@@ -449,37 +414,48 @@ $bp-mobile: 640px;
         background-color: var(--color-slate);
     }
 
-    // Lighter than maintenance's slate: out of service, not being attended to.
     &[data-mode='disabled'] {
         background-color: var(--color-light-blue);
     }
 }
 
+// A sibling of the card, so it keeps full contrast while the card dims.
 .machine-card__clear {
     position: absolute;
-    top: 6px;
-    right: 6px;
+    top: 50%;
+    left: 50%;
     z-index: 2;
-    min-height: 32px;
-    padding: 4px 10px;
+    transform: translate(-50%, -50%);
+    min-height: 40px;
+    padding: 8px 24px;
     border: none;
     border-radius: var(--radius-sm);
     background-color: var(--color-red);
+    box-shadow: 0 2px 8px rgba(17, 28, 54, 0.35);
     color: var(--color-white);
     font-family: inherit;
-    font-size: var(--text-sm);
+    font-size: var(--text-md);
     font-weight: 700;
+    letter-spacing: 0.5px;
     cursor: pointer;
+    transition: background-color 0.15s ease, transform 0.15s ease;
 
     &:hover,
     &:focus-visible {
         background-color: var(--color-navy);
+        transform: translate(-50%, -50%) scale(1.04);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        transition: none;
+
+        &:hover,
+        &:focus-visible {
+            transform: translate(-50%, -50%);
+        }
     }
 }
 
-// -----------------------------------------------------------------------------
-// Sidebar panels
-// -----------------------------------------------------------------------------
 
 .status-sidebar {
     flex: 0 0 238px;
@@ -489,10 +465,7 @@ $bp-mobile: 640px;
     gap: 22px;
 
     @media (max-width: #{$bp-stack}) {
-        // Below the grid once stacked. The panels are mostly empty, and the
-        // card already carries the same three fields as "Selected Machine",
-        // so putting them first would push the machines themselves -- the
-        // reason anyone opens this page -- off the top of a phone screen.
+        // Below the grid once stacked, so the machines stay at the top.
         order: 1;
         flex: 1 1 auto;
         width: 100%;
@@ -543,8 +516,7 @@ $bp-mobile: 640px;
     text-align: center;
 }
 
-// The panel cards are a fixed 215px in the Figma; let them shrink below that
-// rather than overflow the panel on a narrow phone.
+// Fixed 215px in the Figma; allowed to shrink rather than overflow.
 .status-panel .machine-card-wrap {
     width: 100%;
     max-width: 215px;

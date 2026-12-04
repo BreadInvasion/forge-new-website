@@ -20,6 +20,11 @@ const Admin = lazy(() => import('./components/Admin/Admin'));
 const Hours = lazy(() => import('./components/Hours/Hours'));
 const Wiki = lazy(() => import('./components/Learn/Wiki'));
 const AboutUs = lazy(() => import('./components/AboutUs/AboutUs'));
+const GettingStarted = lazy(() => import('./components/GettingStarted/GettingStarted'));
+const Materials = lazy(() => import('./components/Materials/Materials'));
+const Etiquette = lazy(() => import('./components/Etiquette/Etiquette'));
+const FAQ = lazy(() => import('./components/FAQ/FAQ'));
+const About = lazy(() => import('./components/About/About'));
 
 let partyMode: boolean = false;
 const konamiCode = ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'b', 'a', 'Enter'];
@@ -70,10 +75,11 @@ export default function App() {
                     <Route path="/learn/troubleshooting" Component={ComingSoon} />
 
                     {/* New UX routes — pages coming soon */}
-                    <Route path="/getting-started" Component={ComingSoon} />
-                    <Route path="/faq/etiquette" Component={ComingSoon} />
-                    <Route path="/faq/materials" Component={ComingSoon} />
-                    <Route path="/faq/about" Component={ComingSoon} />
+                    <Route path="/getting-started" Component={GettingStarted} />
+                    <Route path="/faq" Component={FAQ} />
+                    <Route path="/faq/etiquette" Component={Etiquette} />
+                    <Route path="/faq/materials" Component={Materials} />
+                    <Route path="/faq/about" Component={About} />
                     <Route path="/admin/*" element={
                         <ProtectedRoute>
                             <Admin />

@@ -83,10 +83,10 @@ const MobileAnvilBackground = styled.div`
     @media (max-width: ${breakpoints.mobile}) {
         display: block;
         position: absolute;
-        inset: 0;
+        inset: 0 0 0 24%;
         background-image: url("${anvilMobileImg}");
-        background-size: 72%;
-        background-position: right 10% top 8%;
+        background-size: cover;
+        background-position: right center;
         background-repeat: no-repeat;
         opacity: 0.55;
         pointer-events: none;
@@ -159,19 +159,19 @@ const TitleBlock = styled.div``;
 
 const DesktopImagePanel = styled.div`
     position: absolute;
-    inset: 0;
+    inset: 0 0 0 36%;
     overflow: hidden;
     pointer-events: none;
     z-index: 0;
-    -webkit-mask-image: linear-gradient(to right, transparent 25%, black 55%);
-    mask-image: linear-gradient(to right, transparent 25%, black 55%);
+    -webkit-mask-image: linear-gradient(to right, transparent, black 30%);
+    mask-image: linear-gradient(to right, transparent, black 30%);
 
     img {
         position: absolute;
         inset: 0;
         width: 100%;
         height: 100%;
-        object-fit: contain;
+        object-fit: cover;
         object-position: right center;
     }
 
@@ -187,7 +187,7 @@ const BannerAnvilAccent = styled.div<{ $img: string }>`
     bottom: 0;
     width: 45%;
     background-image: url("${p => p.$img}");
-    background-size: contain;
+    background-size: cover;
     background-position: right center;
     background-repeat: no-repeat;
     opacity: 0.18;

@@ -99,15 +99,18 @@ export const NavBar: React.FC<NavBarProps> = ({ user, setAuth, isAuthed }) => {
             Hours
           </NavMenu.Link>
         </NavMenu.Item>
-        <NavMenu.Item className="user-item nav-faq-item">
+        <NavMenu.Item className="user-item nav-info-item">
           <NavMenu.Trigger className="user-trigger">
-            FAQ{" "}
+            Info{" "}
             <CaretDownIcon
               className="caret-down dropdown-spinner"
               aria-hidden
             />
           </NavMenu.Trigger>
           <NavMenu.Content className="user-content">
+            <NavMenu.Link className="link" href="/faq">
+              FAQ
+            </NavMenu.Link>
             <NavMenu.Link className="link" href="/faq/etiquette">
               Etiquette
             </NavMenu.Link>

@@ -27,49 +27,24 @@ const Page = styled.div`
 
 const Anvil = styled.div`
     position: absolute;
-    top: 10px;
-    bottom: 42px;
-    left: 4.65%;
-    width: 96.4%;
+    inset: 0;
     overflow: hidden;
     pointer-events: none;
 
     img {
-        position: absolute;
-        top: 0;
-        left: -4.49%;
+        display: block;
+        width: 100%;
         height: 100%;
-        width: auto;
-        max-width: none;
+        object-fit: cover;
+        object-position: left center;
     }
 
     @media (max-width: 1099px) {
-        top: 0;
-        bottom: 0;
-        left: 0;
-        width: 100%;
         opacity: 0.35;
-
-        img {
-            top: 50%;
-            left: 0;
-            width: 100%;
-            height: auto;
-            transform: translateY(-50%);
-        }
     }
 
     @media (max-width: 600px) {
-        bottom: auto;
-        height: 320px;
         opacity: 0.3;
-
-        img {
-            top: 0;
-            left: -25%;
-            width: 160%;
-            transform: none;
-        }
     }
 `;
 

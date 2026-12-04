@@ -1,11 +1,4 @@
-/**
- * What the card actually renders and what clicking it does.
- *
- * These cover behaviour, not usability: that a disabled machine says so, that
- * selecting one reports the selection, that the Clear button only acts when
- * the viewer is signed in. Whether the page is pleasant to use is not
- * something a test can answer.
- */
+// What the card renders and what clicking it does.
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
@@ -24,7 +17,6 @@ const machine = (over: Partial<MachineProps> = {}): MachineProps => ({
     ...over,
 });
 
-/** The "Status : X" row, read off the card. */
 const statusValue = () => {
     const label = screen.getByText('Status');
     const row = label.closest('.machine-card__row')!;
@@ -117,9 +109,7 @@ describe('the progress bar', () => {
     });
 
     it('claims no proportion for a state that has none', () => {
-        // These draw a full bar as a state marker, not as progress. A
-        // progressbar announcing 100% would tell a screen-reader user the
-        // print had finished.
+        // A full bar here is a state marker, not progress.
         for (const over of [{ failed: true }, { maintenance_mode: true }, { disabled: true }]) {
             const { unmount } = render(<MachineCard machine={machine(over)} />);
             expect(screen.queryByRole('progressbar')).toBeNull();
@@ -139,9 +129,7 @@ describe('selecting a card', () => {
     const selectButton = (c: HTMLElement) => c.querySelector('button.machine-card__select');
 
     it('keeps the heading and the rows out of the button', () => {
-        // A button may only contain phrasing content, so the card itself
-        // cannot be one: that was invalid markup, and it flattened every row
-        // into a single run-on button name.
+        // A button may only contain phrasing content.
         const { container } = render(<MachineCard machine={machine()} onSelect={() => {}} />);
         expect(container.querySelector('button.machine-card')).toBeNull();
         expect(container.querySelector('button h3')).toBeNull();
@@ -160,7 +148,6 @@ describe('selecting a card', () => {
 
         const inert = render(<MachineCard machine={machine()} />);
         expect(selectButton(inert.container)).toBeNull();
-        // Without the modifier the card draws no hover and no ring.
         expect(inert.container.querySelector('.machine-card--selectable')).toBeNull();
     });
 
@@ -196,16 +183,16 @@ describe('clearing a machine', () => {
 
     it('offers Clear only when the viewer may clear', () => {
         const { unmount } = render(<MachineCard machine={failed} />);
-        expect(screen.queryByRole('button', { name: 'Clear' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Clear Prusa MK4' })).toBeNull();
         unmount();
 
         render(<MachineCard machine={failed} clearable />);
-        expect(screen.getByRole('button', { name: 'Clear' })).toBeTruthy();
+        expect(screen.getByRole('button', { name: 'Clear Prusa MK4' })).toBeTruthy();
     });
 
     it('refuses to call the API when nobody is signed in', () => {
         render(<MachineCard machine={failed} clearable />);
-        fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Clear Prusa MK4' }));
         expect(clear).not.toHaveBeenCalled();
         expect(window.alert).toHaveBeenCalled();
     });
@@ -216,10 +203,9 @@ describe('clearing a machine', () => {
         const onCleared = vi.fn();
 
         render(<MachineCard machine={failed} clearable onCleared={onCleared} />);
-        fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Clear Prusa MK4' }));
 
         await waitFor(() => expect(clear).toHaveBeenCalledWith('m1'));
-        // Passes the machine, so the page can tell whose panel to drop.
         await waitFor(() => expect(onCleared).toHaveBeenCalledWith(failed));
     });
 
@@ -230,7 +216,7 @@ describe('clearing a machine', () => {
         vi.spyOn(console, 'error').mockImplementation(() => {});
 
         render(<MachineCard machine={failed} clearable onCleared={onCleared} />);
-        fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Clear Prusa MK4' }));
 
         await waitFor(() => expect(window.alert).toHaveBeenCalled());
         expect(onCleared).not.toHaveBeenCalled();
@@ -242,18 +228,26 @@ describe('clearing a machine', () => {
         const onSelect = vi.fn();
 
         render(<MachineCard machine={failed} clearable onSelect={onSelect} />);
-        fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Clear Prusa MK4' }));
         expect(onSelect).not.toHaveBeenCalled();
     });
 
     it('leaves Clear reachable rather than buried under the overlay', () => {
-        // The overlay covers the card; Clear is a sibling of the card with a
-        // z-index of its own, so it has to stay outside.
+        // Clear is a sibling of the card, so the overlay cannot bury it.
         const { container } = render(
             <MachineCard machine={failed} clearable onSelect={() => {}} />,
         );
-        const clearButton = screen.getByRole('button', { name: 'Clear' });
+        const clearButton = screen.getByRole('button', { name: 'Clear Prusa MK4' });
         expect(container.querySelector('.machine-card')!.contains(clearButton)).toBe(false);
-        expect(clearButton.parentElement?.className).toBe('machine-card-wrap');
+        expect(clearButton.parentElement?.classList.contains('machine-card-wrap')).toBe(true);
+    });
+
+    it('dims the card only while it is clearable', () => {
+        const { container, rerender } = render(<MachineCard machine={failed} />);
+        const wrap = () => container.querySelector('.machine-card-wrap')!;
+        expect(wrap().classList.contains('machine-card-wrap--clearing')).toBe(false);
+
+        rerender(<MachineCard machine={failed} clearable />);
+        expect(wrap().classList.contains('machine-card-wrap--clearing')).toBe(true);
     });
 });
