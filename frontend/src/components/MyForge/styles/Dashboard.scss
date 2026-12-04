@@ -94,6 +94,10 @@
     // axis the item takes its max-content width and min-width does not bound
     // it. This does.
     max-width: 100%;
+
+    .current-role {
+        margin-top: 0.65rem;
+    }
 }
 
 .dash-title {
@@ -630,4 +634,8 @@
 .dash-use-btn--outline {
     background-color: var(--color-white);
     color: var(--color-navy);
+}
+
+.dash-use-btn--navy {
+    background-color: var(--color-navy);
 }

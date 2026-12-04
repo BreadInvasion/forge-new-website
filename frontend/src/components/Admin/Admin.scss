@@ -80,6 +80,21 @@
     background-color: var(--color-navy-mid);
 }
 
+.admin-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1rem;
+    margin-bottom: 1rem;
+    color: var(--color-navy);
+
+    h1 {
+        margin: 0;
+        font-size: clamp(1.5rem, 3vw, 2.1rem);
+        line-height: 1.2;
+    }
+}
+
 .admin-content {
     position: relative;
     z-index: 1;

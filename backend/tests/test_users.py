@@ -11,9 +11,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from api.routes import users as users_route
 from core import security
 from main import app
-from models import User
+from models import Role, User
 from models.auth_token import AuthToken
-from schemas.enums import TokenType
+from schemas.enums import Permissions, TokenType
 
 from .conftest import default_user_object, default_user_password
 
@@ -34,6 +34,60 @@ async def test_read_current_user(client: AsyncClient, default_user_headers):
     assert body["last_name"] == default_user_object.last_name
     # Never on its way out, whatever else changes.
     assert "hashed_password" not in body
+
+
+async def test_member_can_edit_profile_but_cannot_submit_identifiers(
+    client: AsyncClient, default_user: User, default_user_headers
+):
+    changed = await client.post("/users/edit", headers=default_user_headers, json={"first_name": " Updated "})
+    assert changed.status_code == 200, changed.text
+
+    rejected = await client.post(
+        "/users/edit", headers=default_user_headers,
+        json={"RCSID": "different", "RIN": "987654321", "first_name": "Rejected"},
+    )
+    assert rejected.status_code == 422
+    rejected = await client.post(
+        f"/users/edit/{default_user.id}", headers=default_user_headers, json={"RIN": "987654321"},
+    )
+    assert rejected.status_code == 403
+    profile = (await client.get("/me", headers=default_user_headers)).json()
+    assert profile["first_name"] == "Updated"
+    assert profile["RCSID"] == default_user.RCSID
+    assert profile["RIN"] == default_user.RIN
+
+
+async def test_only_identifier_editor_can_make_core_changes(
+    client: AsyncClient, default_user: User, default_user_headers, session: AsyncSession
+):
+    profile_role = Role(name="Profile editor", permissions=[Permissions.CAN_EDIT_USERS],
+                        inverse_permissions=[], display_role=False, priority=1)
+    target = User(
+        RCSID="targetuser", RIN="716235894", first_name="Test", last_name="Member",
+        gender_identity=default_user.gender_identity, pronouns=default_user.pronouns,
+        hashed_password=default_user.hashed_password, is_email_verified=True,
+        is_rpi_staff=False, is_graduating=False,
+    )
+    actor = await session.get(User, default_user.id)
+    await session.refresh(actor, ["roles"])
+    actor.roles.append(profile_role)
+    session.add(target)
+    await session.commit()
+    path = f"/users/edit/{target.id}"
+
+    result = await client.post(path, headers=default_user_headers, json={"last_name": "Updated"})
+    assert result.status_code == 200, result.text
+    result = await client.post(path, headers=default_user_headers, json={"RIN": "819273645"})
+    assert result.status_code == 403, result.text
+
+    profile_role.permissions = [Permissions.CAN_EDIT_USERS, Permissions.CAN_EDIT_USER_CORE_INFO]
+    await session.commit()
+    result = await client.post(path, headers=default_user_headers, json={"RIN": "819273645", "RCSID": "NewID"})
+    assert result.status_code == 200, result.text
+    await session.refresh(target)
+    assert (target.RCSID, target.RIN, target.last_name, target.is_email_verified) == (
+        "newid", "819273645", "Updated", False,
+    )
 
 
 async def test_resetting_a_password_with_a_token(

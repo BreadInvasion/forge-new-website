@@ -3,7 +3,8 @@ from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import ScalarSelect, and_, func, or_, select
+from sqlalchemy import ScalarSelect, and_, delete, func, or_, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload, InstrumentedAttribute
 
 from models.state import State
@@ -540,30 +541,11 @@ async def edit_self(
     request: UserSelfEditRequest,
     session: DBSession,
     current_user: Annotated[
-        User, Depends(PermittedUserChecker({Permissions.CAN_EDIT_SELF}))
+        User, Depends(PermittedUserChecker(set()))
     ]
 ) -> None:
-    user = await session.scalar(
-        select(User).where(User.id == current_user.id)
-    )
-
-    if not user:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="User with provided ID not found",
-        )
-
-    if request.first_name is not None:
-        user.first_name = request.first_name
-    if request.last_name is not None:
-        user.last_name = request.last_name
-    if request.major is not None:
-        user.major = request.major
-    if request.gender_identity is not None:
-        user.gender_identity = request.gender_identity
-    if request.pronouns is not None:
-        user.pronouns = request.pronouns
-
+    for field, value in request.model_dump(exclude_none=True).items():
+        setattr(current_user, field, value)
     await session.commit()
 
 
@@ -587,6 +569,17 @@ async def edit_user(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="User with provided ID not found",
         )
+
+    changing_rcsid = request.RCSID is not None and request.RCSID.lower() != user.RCSID
+    changing_rin = request.RIN is not None and request.RIN != user.RIN
+    if changing_rcsid or changing_rin:
+        editor_permissions = await get_user_permissions(session, current_user.id)
+        if Permissions.IS_SUPERUSER not in editor_permissions:
+            if Permissions.CAN_EDIT_USER_CORE_INFO not in editor_permissions:
+                raise HTTPException(status_code=403, detail="You cannot change RCS IDs or RINs.")
+            target_permissions = await get_user_permissions(session, user.id)
+            if Permissions.IS_SUPERUSER in target_permissions:
+                raise HTTPException(status_code=403, detail="Only a superuser can change another superuser’s identifiers.")
 
     # RCSIDs are stored and matched lowercase everywhere else (registration,
     # login, password reset), so compare case-insensitively here too — otherwise
@@ -616,10 +609,12 @@ async def edit_user(
         user.is_rpi_staff = request.is_rpi_staff
     if request.RCSID is not None:
         new_rcsid = request.RCSID.lower()
-        if user.RCSID != new_rcsid:
+        if changing_rcsid:
             needs_audit_log = True
             logContent["target_old_rcsid"] = user.RCSID
             logContent["target_new_rcsid"] = new_rcsid
+            user.is_email_verified = False
+            await session.execute(delete(AuthToken).where(AuthToken.user_id == user.id))
         user.RCSID = new_rcsid
     if request.RIN is not None:
         if user.RIN != request.RIN:
@@ -649,7 +644,11 @@ async def edit_user(
 
         session.add(audit_log)
 
-    await session.commit()
+    try:
+        await session.commit()
+    except IntegrityError:
+        await session.rollback()
+        raise HTTPException(status_code=409, detail="A user with that RCSID or RIN already exists")
 
 
 # HARD DELETE USER

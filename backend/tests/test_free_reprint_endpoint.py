@@ -550,6 +550,40 @@ async def test_simultaneous_bookings_charge_for_only_one_usage(
     assert active_usage_id == usage.id
 
 
+async def test_member_usage_summary_and_history_pages(
+    client: AsyncClient, default_user: User, default_user_headers, forge_over_http, session: AsyncSession
+):
+    machine_id = await make_machine(client, default_user_headers, forge_over_http, LIMIT)
+    semester_id = await session.scalar(select(State.active_semester_id))
+    session.add_all([
+        MachineUsage(machine_id=machine_id, user_id=default_user.id, semester_id=semester_id,
+                     duration_seconds=60, cost=Decimal("1"))
+        for _ in range(6)
+    ])
+    session.add(MachineUsage(machine_id=machine_id, user_id=default_user.id,
+                             duration_seconds=60, cost=Decimal("10")))
+    await session.commit()
+
+    summary = await client.get("/usages/me/summary", headers=default_user_headers)
+    assert summary.status_code == 200, summary.text
+    assert summary.json() == {
+        "active_semester_id": str(semester_id),
+        "semesters": [{"id": str(semester_id), "label": "Fall 2026"}],
+        "has_unassigned": True,
+        "spending": [{"machine": "Prusa MK4", "cost": 6}],
+    }
+    first_page = await client.get("/usages/me", headers=default_user_headers,
+                                  params={"limit": 5, "semester_id": str(semester_id)})
+    assert first_page.status_code == 200, first_page.text
+    assert len(first_page.json()) == 5
+    second_page = await client.get("/usages/me", headers=default_user_headers,
+                                   params={"limit": 5, "offset": 5, "semester_id": str(semester_id)})
+    assert len(second_page.json()) == 1
+    unassigned = await client.get("/usages/me", headers=default_user_headers, params={"unassigned": True})
+    assert len(unassigned.json()) == 1
+    assert unassigned.json()[0]["semester"] is None
+
+
 # --- Previewing a usage ------------------------------------------------------
 #
 # The form asks what a submission would come to before making it, so a reprint

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { OmniAPI } from 'src/apis/OmniAPI';
 import rulerMask from 'src/assets/img/ruler-mask-tile.svg?url';
 import type { AllMachinesStatusResponse, MachineStatus } from 'src/interfaces';
@@ -82,24 +82,44 @@ const StatusPage: React.FC = () => {
     const [clearingFinished, setClearingFinished] = useState(false);
     const [clearNotice, setClearNotice] = useState('');
     const { selectedMachine, setSelectedMachine } = useSelectedMachine();
+    const currentRequest = useRef(0);
+    const loadingRequest = useRef(false);
 
     const load = useCallback(async () => {
+        const request = ++currentRequest.current;
+        loadingRequest.current = true;
         try {
             const response: AllMachinesStatusResponse = await OmniAPI.getPublic('machinestatus');
+            if (request !== currentRequest.current) return;
             const updatedMachines = toMachines(response);
             setMachines(updatedMachines);
+            setSelectedMachine((selected) => selected
+                ? updatedMachines.find((machine) => machine.id === selected.id) ?? null
+                : null);
             setError(null);
             return updatedMachines;
         } catch (err) {
-            console.error('Error fetching machines:', err);
-            setError('Could not load machine status. Please try again later.');
+            if (request === currentRequest.current) setError('Could not refresh machine status.');
         } finally {
-            setLoading(false);
+            if (request === currentRequest.current) {
+                loadingRequest.current = false;
+                setLoading(false);
+            }
         }
-    }, []);
+    }, [setSelectedMachine]);
 
     useEffect(() => {
         load();
+        const refreshVisible = () => {
+            if (!document.hidden && !loadingRequest.current) void load();
+        };
+        const timer = window.setInterval(refreshVisible, 30_000);
+        document.addEventListener('visibilitychange', refreshVisible);
+        return () => {
+            window.clearInterval(timer);
+            document.removeEventListener('visibilitychange', refreshVisible);
+            currentRequest.current++;
+        };
     }, [load]);
 
     const groupNames = useMemo(
@@ -207,7 +227,10 @@ const StatusPage: React.FC = () => {
 
                     {loading && <p className="status-empty">Loading machines…</p>}
 
-                    {error && <p className="status-empty">{error}</p>}
+                    {error && <p className="status-empty" role="status">
+                        {error}{machines.length > 0 && ' Showing the last result.'}{' '}
+                        <button type="button" className="status-filter-chip" onClick={() => load()}>Retry</button>
+                    </p>}
 
                     {!loading && !error && filteredMachines.length === 0 && (
                         <p className="status-empty">

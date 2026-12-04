@@ -1,6 +1,6 @@
 from decimal import Decimal
 from typing import Annotated, List, Optional
-from pydantic import UUID4, AfterValidator, BaseModel, EmailStr, Field, SecretStr, BeforeValidator
+from pydantic import UUID4, AfterValidator, BaseModel, ConfigDict, EmailStr, Field, SecretStr, BeforeValidator
 
 from .enums import GenderStatsType, Permissions, PronounType, SemesterType, TokenType
 
@@ -11,6 +11,7 @@ def check_RIN(RIN: str) -> str:
     return RIN
 
 RIN = Annotated[str, AfterValidator(check_RIN)]
+RinValue = RIN
 
 # --- Numbers a request may carry --------------------------------------------
 #
@@ -65,30 +66,21 @@ class UserCreateRequest(BaseRequest):
     is_graduating: bool
 
 
-class UserEditRequest(BaseRequest):
-    is_rpi_staff: Optional[bool]
-
-    RCSID: Optional[str]
-    RIN: Optional[RIN]
-
-    first_name: Optional[str]
-    last_name: Optional[str]
-
-    major: Optional[str]
-    gender_identity: Optional[GenderStatsType]
-
-    pronouns: Optional[PronounType]
-
-    is_graduating: Optional[bool]
-
 class UserSelfEditRequest(BaseRequest):
-    first_name: Optional[str]
-    last_name: Optional[str]
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
-    major: Optional[str]
-    gender_identity: Optional[GenderStatsType]
+    first_name: Optional[str] = Field(default=None, min_length=1, max_length=64)
+    last_name: Optional[str] = Field(default=None, min_length=1, max_length=64)
+    major: Optional[str] = Field(default=None, max_length=64)
+    gender_identity: Optional[GenderStatsType] = None
+    pronouns: Optional[PronounType] = None
 
-    pronouns: Optional[PronounType]
+
+class UserEditRequest(UserSelfEditRequest):
+    is_rpi_staff: Optional[bool] = None
+    RCSID: Optional[str] = Field(default=None, min_length=1, max_length=32, pattern=r"^[a-zA-Z0-9]+$")
+    RIN: Optional[RinValue] = None
+    is_graduating: Optional[bool] = None
 
 class UserUpdatePasswordRequest(BaseRequest):
     password: SecretStr

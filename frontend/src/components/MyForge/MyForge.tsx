@@ -10,6 +10,7 @@ import { FailAMachineForm } from './tabs/FailAMachine';
 
 const Summary = lazy(() => import('./tabs/Summary'));
 const Usages = lazy(() => import('./tabs/Usages'));
+const Profile = lazy(() => import('./tabs/Profile'));
 
 const MyForge: React.FC = () => {
     /** MyForge Component
@@ -38,6 +39,7 @@ const MyForge: React.FC = () => {
                         <Route path="create" element={<DynamicMachineForm />} />
                         <Route path="fail" element={<FailAMachineForm />} />
                         <Route path="usages" element={<Usages />} />
+                        <Route path="profile" element={<Profile />} />
                         {ADMIN_SECTIONS.map(({ path }) => (
                             <Route key={path} path={path} element={<Navigate to={`/admin/${path}`} replace />} />
                         ))}

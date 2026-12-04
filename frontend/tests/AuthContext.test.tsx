@@ -23,6 +23,7 @@ beforeEach(() => { refresh.mockReset(); });
 afterEach(() => {
     cleanup();
     localStorage.clear();
+    vi.useRealTimers();
 });
 
 describe('session refresh', () => {
@@ -59,5 +60,23 @@ describe('session refresh', () => {
 
         expect(localStorage.getItem('authToken')).toBeNull();
         expect(screen.getByRole('button', { name: 'Signed out' })).toBeTruthy();
+    });
+
+    it('keeps a valid session through a network failure and retries after the cooldown', async () => {
+        vi.useFakeTimers();
+        refresh.mockRejectedValueOnce(new Error('Offline'))
+            .mockResolvedValueOnce({ status: 200, data: { access_token: 'recovered-session' } });
+        renderSession();
+        await act(async () => { fireEvent.mouseMove(window); });
+        expect(screen.getByRole('button', { name: 'Sign out' })).toBeTruthy();
+        expect(localStorage.getItem('authToken')).toBe('sample-session');
+
+        fireEvent.mouseMove(window);
+        expect(refresh).toHaveBeenCalledTimes(1);
+        await act(async () => {
+            vi.advanceTimersByTime(5000);
+            fireEvent.mouseMove(window);
+        });
+        expect(localStorage.getItem('authToken')).toBe('recovered-session');
     });
 });

@@ -68,7 +68,7 @@ async def get_current_user(
     )
     user = result.unique().scalar_one_or_none()
 
-    if not user:
+    if not user or (token_data.user_id is not None and token_data.user_id != user.id):
         raise HTTPException(status_code=404, detail="User not found.")
     return user
 

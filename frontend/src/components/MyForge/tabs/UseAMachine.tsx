@@ -50,8 +50,12 @@ export const DynamicMachineForm: React.FC = () => {
 
     const [draft] = useState(loadDraft);
     const [machines, setMachines] = useState<Machine[]>([]);
+    const [machineListState, setMachineListState] = useState<'loading' | 'ready' | 'error'>('loading');
+    const [machineListAttempt, setMachineListAttempt] = useState(0);
     const [selectedMachineId, setSelectedMachineId] = useState<string>(draft?.selectedMachineId ?? "0");
-    const [schema, setSchema] = useState<MachineSchemaResponse>({});
+    const [schema, setSchema] = useState<MachineSchemaResponse | null>(null);
+    const [schemaError, setSchemaError] = useState(false);
+    const [schemaAttempt, setSchemaAttempt] = useState(0);
     const [formData, setFormData] = useState<{ [key: string]: any }>(draft?.formData ?? { hours: 0, minutes: 0, policy: false, reprint: false });
     const [slotValues, setSlotValues] = useState<ResourceSlotElement[]>(draft?.slotValues ?? []);
     const [page, setPage] = useState<number>(draft?.page ?? 1);
@@ -67,18 +71,22 @@ export const DynamicMachineForm: React.FC = () => {
     // Disabled machines are only listed for machine editors / superusers, and can't be selected by anyone
     const canSeeDisabled = hasPermission(UserPermission.CAN_EDIT_MACHINES);
 
-    /**
-     * Initial Step on Load
-     */
     useEffect(() => {
-        const fetchMachines = async () => {
-            const allMachines: Machine[] = await OmniAPI.getEvery("machines");
-            console.log("All machines:", allMachines);
+        let current = true;
+        OmniAPI.getEvery("machines").then((allMachines: Machine[]) => {
+            if (!current) return;
             setMachines(allMachines);
-        };
+            setMachineListState('ready');
+        }).catch(() => {
+            if (current) setMachineListState('error');
+        });
+        return () => { current = false; };
+    }, [machineListAttempt]);
 
-        fetchMachines();
-    }, []);
+    const retryMachines = () => {
+        setMachineListState('loading');
+        setMachineListAttempt((attempt) => attempt + 1);
+    };
 
     /**
      * Handle Machine Selection with placeholder protection
@@ -89,7 +97,8 @@ export const DynamicMachineForm: React.FC = () => {
         }
         // A different machine has different material slots, so start those over
         setSlotValues([]);
-        setSchema({});
+        setSchema(null);
+        setSchemaError(false);
         setSelectedMachineId(id);
     };
 
@@ -97,27 +106,26 @@ export const DynamicMachineForm: React.FC = () => {
      * Fetch Machine Schema on Machine Selection
      */
     useEffect(() => {
-        if (selectedMachineId == "0") return;
-
-        const fetchSchema = async () => {
-            const schemaData: MachineSchemaResponse = await OmniAPI.get("use", `${selectedMachineId}/schema`);
-            console.log("Schema for machine:", schemaData);
+        if (selectedMachineId === "0") return;
+        let current = true;
+        OmniAPI.get("use", `${selectedMachineId}/schema`).then((schemaData: MachineSchemaResponse) => {
+            if (!current) return;
+            const slots = schemaData.resource_slots;
+            if (!Array.isArray(slots)) throw new Error('Machine materials are missing');
+            setSlotValues((previous) => slots.map((slot) =>
+                previous.find((value) => value.slot_id === slot.resource_slot_id) ?? blankSlot(slot.resource_slot_id)
+            ));
             setSchema(schemaData);
-        };
+        }).catch(() => {
+            if (current) setSchemaError(true);
+        });
+        return () => { current = false; };
+    }, [selectedMachineId, schemaAttempt]);
 
-        fetchSchema();
-
-    }, [selectedMachineId]);
-
-    /**
-     * One entry per material slot, keeping anything already filled in for this machine
-     */
-    useEffect(() => {
-        if (!schema.resource_slots) return;
-        setSlotValues((prev) => schema.resource_slots.map((slot: ResourceSlotSchema) =>
-            prev.find((value) => value.slot_id === slot.resource_slot_id) ?? blankSlot(slot.resource_slot_id)
-        ));
-    }, [schema]);
+    const retrySchema = () => {
+        setSchemaError(false);
+        setSchemaAttempt((attempt) => attempt + 1);
+    };
 
     const updateSlot = useCallback((updatedSlot: ResourceSlotElement) => {
         setSlotValues((prevSlots) => prevSlots.map((slot) => slot.slot_id === updatedSlot.slot_id ? updatedSlot : slot));
@@ -143,7 +151,7 @@ export const DynamicMachineForm: React.FC = () => {
      */
     const handleSubmit = async (event: FormEvent) => {
         event.preventDefault();
-        if (submitting) return;
+        if (submitting || page !== LAST_PAGE || !schema) return;
 
         if (!formData.policy) {
             updateStatus("Please accept the usage policy.", "error");
@@ -232,13 +240,13 @@ export const DynamicMachineForm: React.FC = () => {
     };
 
     const validateResourceUsage = (slotValue: ResourceSlotElement) => {
-        if (!schema.resource_slots.find((slot: ResourceSlotSchema) => slot.resource_slot_id === slotValue.slot_id)?.allow_own_material && slotValue.own) {
-            const displayName = schema.resource_slots.find((slot: ResourceSlotSchema) => slot.resource_slot_id === slotValue.slot_id)?.display_name;
+        const slot = schema?.resource_slots.find((resource) => resource.resource_slot_id === slotValue.slot_id);
+        const displayName = slot?.display_name;
+        if (slot && !slot.allow_own_material && slotValue.own) {
             return `${displayName} does not allow personal material.`
         }
 
-        if (!schema.resource_slots.find((slot: ResourceSlotSchema) => slot.resource_slot_id === slotValue.slot_id)?.allow_empty && slotValue.amount <= 0 && !slotValue.own) {
-            const displayName = schema.resource_slots.find((slot: ResourceSlotSchema) => slot.resource_slot_id === slotValue.slot_id)?.display_name;
+        if (slot && !slot.allow_empty && slotValue.amount <= 0 && !slotValue.own) {
             return `Please enter an amount greater than 0 for ${displayName}.`
         }
 
@@ -246,6 +254,7 @@ export const DynamicMachineForm: React.FC = () => {
     }
 
     const handlePageChange = (page: number) => {
+        if (page > 2 && !schema) return;
         //Check if machine is selected
         if (page == 2 && selectedMachineId == "0") {
             updateStatus("Please select a machine first.", "error");
@@ -307,9 +316,10 @@ export const DynamicMachineForm: React.FC = () => {
                             <select
                                 id="machine-select"
                                 value={selectedMachineId === "0" ? "" : selectedMachineId}
+                                disabled={machineListState !== 'ready' || machineOptions.length === 0}
                                 onChange={(e) => handleSelectMachine(e.target.value)}
                             >
-                                <option value="" disabled>{machines.length ? "Select a machine" : "Loading…"}</option>
+                                <option value="" disabled>Select a machine</option>
                                 {machineOptions.map((machine: Machine) => (
                                     <option
                                         key={machine.id}
@@ -324,12 +334,31 @@ export const DynamicMachineForm: React.FC = () => {
                         </AdminField>
                     )}
 
-                    {/* Kept mounted so the material choices survive going Back and Next */}
-                    {page === 2 && (
+                    {page === 1 && machineListState === 'loading' && (
+                        <p className="admin-form__text" role="status">Loading machines…</p>
+                    )}
+                    {page === 1 && machineListState === 'error' && (
+                        <div>
+                            <p className="admin-form__text" role="alert">Could not load machines.</p>
+                            <button type="button" className="admin-form__submit" onClick={retryMachines}>Retry loading machines</button>
+                        </div>
+                    )}
+                    {page === 1 && machineListState === 'ready' && machineOptions.length === 0 && (
+                        <p className="admin-form__text" role="status">No machines to choose from.</p>
+                    )}
+                    {page > 1 && !schema && (
+                        schemaError ? (
+                            <div>
+                                <p className="admin-form__text" role="alert">Could not load materials for this machine.</p>
+                                <button type="button" className="admin-form__submit" onClick={retrySchema}>Retry loading materials</button>
+                            </div>
+                        ) : (
+                            <p className="admin-form__text" role="status">Loading materials…</p>
+                        )
+                    )}
+                    {page === 2 && schema && (
                         <div className="usage-card__materials">
-                            {schema.resource_slots
-                                ? <ResourceUsageForm slots={schema.resource_slots} values={slotValues} setSlots={updateSlot} />
-                                : <p className="admin-form__text">Loading materials…</p>}
+                            <ResourceUsageForm slots={schema.resource_slots} values={slotValues} setSlots={updateSlot} />
                         </div>
                     )}
 
@@ -377,7 +406,7 @@ export const DynamicMachineForm: React.FC = () => {
                                 checked={formData.reprint}
                                 onChange={(checked) => setFormData((prev) => ({ ...prev, reprint: checked }))}
                             />
-                            {formData.reprint && (
+                            {formData.reprint && schema && (
                                 <p className="reprint-note">
                                     {schema.free_reprint_limit == null
                                         ? "This machine type does not offer free reprints."
@@ -402,11 +431,12 @@ export const DynamicMachineForm: React.FC = () => {
                         Back
                     </button>
                     {page !== LAST_PAGE ? (
-                        <button key="next" type="button" className="admin-form__submit" onClick={() => handlePageChange(page + 1)}>
+                        <button key="next" type="button" className="admin-form__submit" onClick={() => handlePageChange(page + 1)}
+                            disabled={page === 1 ? machineListState !== 'ready' || machineOptions.length === 0 : !schema}>
                             Next
                         </button>
                     ) : (
-                        <button key="submit" type="submit" className="admin-form__submit" disabled={submitting}>
+                        <button key="submit" type="submit" className="admin-form__submit" disabled={submitting || !schema}>
                             {submitting ? 'Submitting…' : confirmCharge ? 'Submit Paid Print' : 'Submit'}
                         </button>
                     )}
@@ -417,7 +447,12 @@ export const DynamicMachineForm: React.FC = () => {
 };
 
 
-interface MachineSchemaResponse { [key: string]: any; }
+interface MachineSchemaResponse {
+    resource_slots: ResourceSlotSchema[];
+    free_reprint_limit?: string | number | null;
+    free_reprint_units?: string;
+    free_reprint_tolerance?: string | number;
+}
 
 interface ResourceSlotSchema {
     resource_slot_id: string;

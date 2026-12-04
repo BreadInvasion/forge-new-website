@@ -94,7 +94,7 @@ async def login_user(
     )
     await session.commit()
 
-    return create_token_response(user.RCSID)
+    return create_token_response(user.RCSID, user.id)
 
 
 @router.get("/refresh")
@@ -104,7 +104,7 @@ async def refresh_auth(
     """If the user has a valid access token, create and return a fresh one."""
 
     # Auth and permissions check is handled by the dependency injection, so we can just return a fresh token.
-    return create_token_response(current_user.RCSID)
+    return create_token_response(current_user.RCSID, current_user.id)
 
 
 @router.get("/me")

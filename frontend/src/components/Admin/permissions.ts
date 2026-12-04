@@ -6,7 +6,7 @@ const P = UserPermission;
 export const PERMISSION_GROUPS: { label: string; permissions: UserPermission[] }[] = [
     { label: 'Member', permissions: [P.CAN_USE_MACHINES, P.CAN_USE_MACHINES_BETWEEN_SEMESTERS] },
     { label: 'Volunteer', permissions: [P.CAN_CLEAR_MACHINES, P.CAN_FAIL_MACHINES, P.CAN_VIEW_FAILURE_LOGS] },
-    { label: 'Admin Page', permissions: [P.CAN_SEE_TABLES, P.CAN_SEE_USERS, P.CAN_EDIT_USER_CORE_INFO, P.CAN_CREATE_ORGS] },
+    { label: 'Admin Page', permissions: [P.CAN_SEE_TABLES, P.CAN_SEE_USERS, P.CAN_EDIT_USERS, P.CAN_EDIT_USER_CORE_INFO, P.CAN_CREATE_ORGS] },
     { label: 'Machines', permissions: [P.CAN_SEE_MACHINES, P.CAN_CREATE_MACHINES, P.CAN_EDIT_MACHINES, P.CAN_DELETE_MACHINES] },
     { label: 'Machine Types', permissions: [P.CAN_SEE_MACHINE_TYPES, P.CAN_CREATE_MACHINE_TYPES, P.CAN_EDIT_MACHINE_TYPES, P.CAN_DELETE_MACHINE_TYPES] },
     { label: 'Machine Groups', permissions: [P.CAN_SEE_MACHINE_GROUPS, P.CAN_CREATE_MACHINE_GROUPS, P.CAN_EDIT_MACHINE_GROUPS, P.CAN_DELETE_MACHINE_GROUPS] },
@@ -27,6 +27,8 @@ const PERMISSION_LABELS: Partial<Record<UserPermission, string>> = {
     [P.CAN_GET_CHARGES]: 'Get Charge Sheets',
     [P.CAN_CHANGE_SEMESTER]: 'Change the Current Semester',
     [P.CAN_CHANGE_USER_ROLES]: 'Change User Roles',
+    [P.CAN_EDIT_USERS]: 'Edit Other Users’ Profiles',
+    [P.CAN_EDIT_USER_CORE_INFO]: 'Change RCS IDs and RINs',
     [P.ROLE_CHANGE_IMMUNE]: 'Immune to Role Changes',
     [P.LOCKOUT]: 'Locked Out',
     [P.IS_SUPERUSER]: 'Superuser',

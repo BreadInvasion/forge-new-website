@@ -48,6 +48,8 @@ const aemenu = (props: aemenuprops): [ReactNode, (state: boolean, user: User | n
 
     const { hasPermission } = useAuth();
     const canEdit = hasPermission(UserPermission.CAN_EDIT_USERS);
+    const canEditIdentifiers = hasPermission(UserPermission.CAN_EDIT_USER_CORE_INFO) &&
+        (!user?.permissions?.includes(UserPermission.IS_SUPERUSER) || hasPermission(UserPermission.IS_SUPERUSER));
 
     const [isRpiStaff, setIsRpiStaff] = useState(false);
     const [RCSID, setRCSID] = useState("");
@@ -82,8 +84,8 @@ const aemenu = (props: aemenuprops): [ReactNode, (state: boolean, user: User | n
             return;
         }
         if (user == null) return;
-        if (!RCSID.trim() || !RIN.trim() || !firstName.trim() || !lastName.trim()) {
-            setError("RCS ID, RIN, first name and last name are all required.");
+        if (!firstName.trim() || !lastName.trim() || (canEditIdentifiers && (!RCSID.trim() || !RIN.trim()))) {
+            setError("Fill in all required fields.");
             return;
         }
         setBusy(true);
@@ -91,8 +93,7 @@ const aemenu = (props: aemenuprops): [ReactNode, (state: boolean, user: User | n
         try {
             await OmniAPI.edit("users/edit", user.id, {
                 is_rpi_staff: isRpiStaff,
-                RCSID: RCSID.trim(),
-                RIN: RIN.trim(),
+                ...(canEditIdentifiers && { RCSID: RCSID.trim(), RIN: RIN.trim() }),
                 first_name: firstName.trim(),
                 last_name: lastName.trim(),
                 // "_" is the placeholder option, i.e. nothing chosen. The backend
@@ -122,16 +123,16 @@ const aemenu = (props: aemenuprops): [ReactNode, (state: boolean, user: User | n
             error={error}
         >
             <AdminField label="RCS ID" htmlFor="user-rcsid">
-                <input id="user-rcsid" value={RCSID} onChange={e => setRCSID(e.target.value)} maxLength={10} required />
+                <input id="user-rcsid" value={RCSID} onChange={e => setRCSID(e.target.value)} maxLength={32} pattern="[a-zA-Z0-9]+" readOnly={!canEditIdentifiers} required />
             </AdminField>
             <AdminField label="RIN" htmlFor="user-rin">
-                <input id="user-rin" value={RIN} onChange={e => setRIN(e.target.value)} maxLength={9} required />
+                <input id="user-rin" value={RIN} onChange={e => setRIN(e.target.value)} maxLength={9} pattern="[0-9]{9}" inputMode="numeric" readOnly={!canEditIdentifiers} required />
             </AdminField>
             <AdminField label="First Name" htmlFor="user-first-name">
-                <input id="user-first-name" value={firstName} onChange={e => setFirstName(e.target.value)} maxLength={100} required />
+                <input id="user-first-name" value={firstName} onChange={e => setFirstName(e.target.value)} maxLength={64} required />
             </AdminField>
             <AdminField label="Last Name" htmlFor="user-last-name">
-                <input id="user-last-name" value={lastName} onChange={e => setLastName(e.target.value)} maxLength={100} required />
+                <input id="user-last-name" value={lastName} onChange={e => setLastName(e.target.value)} maxLength={64} required />
             </AdminField>
             <AdminField label="Major" htmlFor="user-major">
                 <select id="user-major" value={major} onChange={e => setMajor(e.target.value)}>

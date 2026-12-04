@@ -184,5 +184,5 @@ async def test_has_exact_permission_but_missing_superuser(
     assert response.status_code == codes.FORBIDDEN
     assert (
         response.json()["detail"]
-        == "Only superusers can create roles with IS_SUPERUSER, ROLE_CHANGE_IMMUNE, and LOCKOUT"
+        == "Only superusers can create roles with IS_SUPERUSER, ROLE_CHANGE_IMMUNE, LOCKOUT, and CAN_EDIT_USER_CORE_INFO"
     )

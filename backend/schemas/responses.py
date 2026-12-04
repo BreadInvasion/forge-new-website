@@ -86,7 +86,7 @@ class UserNoHash(BaseModel):
 
 class MachineStatus(BaseResponse):
     id: UUID4
-    group_id: UUID4
+    group_id: UUID4 | None
     type_id: UUID4
     name: str
     in_use: bool

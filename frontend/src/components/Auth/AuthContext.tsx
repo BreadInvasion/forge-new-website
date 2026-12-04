@@ -7,6 +7,7 @@ import React, {
     useCallback,
 } from "react";
 import { useResetRecoilState } from "recoil";
+import { isAxiosError } from "axios";
 import * as AlertDialog from "@radix-ui/react-alert-dialog";
 import { userState } from "src/GlobalAtoms";
 import { AuthAPI } from "src/apis/AuthAPI";
@@ -64,9 +65,9 @@ const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
 
     const [showWarningDialog, setShowWarningDialog] = useState(false);
 
-    const [logoutTimerId, setLogoutTimerId] = useState<number | null>(null);
-
-    const [lastActivity, setLastActivity] = useState<number>(Date.now());
+    const [refreshWarning, setRefreshWarning] = useState('');
+    const [stayingLoggedIn, setStayingLoggedIn] = useState(false);
+    const retryAfter = useRef(0);
 
 
 
@@ -74,13 +75,10 @@ const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
     //       LOGOUT HELPER
     // -------------------------
     const logout = useCallback(() => {
-        if (logoutTimerId) {
-            clearTimeout(logoutTimerId);
-            setLogoutTimerId(null);
-        }
-
         setShowWarningDialog(false);
         setWarningShown(false);
+        setRefreshWarning('');
+        retryAfter.current = 0;
 
         setSuppressAlertInProtectedRoute(true);
         setUser({} as User);
@@ -97,7 +95,7 @@ const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
     // -------------------------
     //       REFRESH HELPER
     // -------------------------
-    const pendingRefresh = useRef<{ token: string; request: Promise<void> } | null>(null);
+    const pendingRefresh = useRef<{ token: string; request: Promise<boolean> } | null>(null);
     const refreshToken = useCallback(() => {
         const currentToken = localStorage.getItem("authToken");
         if (!currentToken) return;
@@ -108,20 +106,18 @@ const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
         const request = (async () => {
             try {
                 const response = await AuthAPI.refresh();
-                if (localStorage.getItem("authToken") !== currentToken) return;
-
-                if (response.status === 200) {
-                    const expiration = Math.floor(Date.now() / 1000) + LOGOUT_TIME_LIMIT * 60;
-                    storeSessionToken(response.data.access_token, expiration);
-                    setAuth(true);
-                } else {
-                    logout();
-                }
+                if (localStorage.getItem("authToken") !== currentToken) return false;
+                const expiration = Math.floor(Date.now() / 1000) + LOGOUT_TIME_LIMIT * 60;
+                storeSessionToken(response.data.access_token, expiration);
+                retryAfter.current = 0;
+                setAuth(true);
+                return true;
             } catch (error) {
-                if (localStorage.getItem("authToken") === currentToken) {
-                    console.error('Could not refresh the session:', error);
-                    logout();
-                }
+                if (localStorage.getItem("authToken") !== currentToken) return false;
+                const status = isAxiosError(error) ? error.response?.status : undefined;
+                if (status === 401 || status === 403 || status === 404) logout();
+                else retryAfter.current = Date.now() + 5_000;
+                return false;
             } finally {
                 if (pendingRefresh.current?.token === currentToken) pendingRefresh.current = null;
             }
@@ -140,8 +136,6 @@ const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
         if (!isAuthenticated) return;
         if (showWarningDialog) return;
 
-        setLastActivity(Date.now());
-
         const tokenExp = localStorage.getItem("token_expiration");
         if (!tokenExp) return;
 
@@ -152,7 +146,7 @@ const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
         const shouldRefresh = refreshAfter === null
             ? timeLeft < (LOGOUT_TIME_LIMIT - 1) * 60 * 1000
             : Date.now() >= Number(refreshAfter);
-        if (timeLeft > 0 && shouldRefresh) {
+        if (timeLeft > 0 && shouldRefresh && Date.now() >= retryAfter.current) {
             await refreshToken();
         }
 
@@ -208,22 +202,11 @@ const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
                 return;
             }
 
-            // don't warn if there was recent activity
-            if (lastActivity + LOGOUT_TIME_LIMIT * 60 * 1000 < Date.now()) {
-                refreshToken();
-                return;
-            }
-
             // If less than LOGOUT_TIME_WARNING minutes remain, show the Radix AlertDialog (once)
             if (timeLeft < LOGOUT_TIME_WARNING * 60 * 1000 && !warningShown) {
                 setWarningShown(true);
                 setShowWarningDialog(true);
 
-                // Start a LOGOUT_TIME_WARNING-minute timer to auto-logout if no response
-                const timerId = window.setTimeout(() => {
-                    logout();
-                }, LOGOUT_TIME_LIMIT * 60 * 1000);
-                setLogoutTimerId(timerId);
             }
         }, 15_000); // check every 15s
 
@@ -236,16 +219,16 @@ const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
     //   MODAL "STAY LOGGED IN"
     // -------------------------
     const stayLoggedIn = useCallback(async () => {
-        setShowWarningDialog(false);
-        setWarningShown(false);
-
-        if (logoutTimerId) {
-            clearTimeout(logoutTimerId);
-            setLogoutTimerId(null);
+        setStayingLoggedIn(true);
+        setRefreshWarning('');
+        if (await refreshToken()) {
+            setShowWarningDialog(false);
+            setWarningShown(false);
+        } else if (localStorage.getItem('authToken')) {
+            setRefreshWarning('Could not renew your session. Check your connection and try again.');
         }
-
-        await refreshToken();
-    }, [logoutTimerId, refreshToken]);
+        setStayingLoggedIn(false);
+    }, [refreshToken]);
 
 
     // ---------------
@@ -253,7 +236,7 @@ const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
     // ---------------
     const confirmLogout = useCallback(() => {
         logout();
-    }, [logoutTimerId, logout]);
+    }, [logout]);
 
     
     // -------------------------
@@ -299,17 +282,18 @@ const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
                                 {`You have less than ${LOGOUT_TIME_WARNING} minutes remaining. `
                                     + `Would you like to stay logged in?`}
                             </AlertDialog.Description>
+                            {refreshWarning && <p role="alert">{refreshWarning}</p>}
                             <div className="AlertDialogActions">
                                 {/*
                                     "Cancel" = STAY LOGGED IN
                                     Radix will call "onOpenChange(false)" automatically.
                                 */}
                                 <AlertDialog.Cancel asChild>
-                                    <button className="Button" onClick={(e) => {
+                                    <button className="Button" disabled={stayingLoggedIn} onClick={(e) => {
                                         stayLoggedIn();
                                         e.preventDefault();
                                     }}>
-                                        Stay Logged In
+                                        {stayingLoggedIn ? 'Renewing…' : 'Stay Logged In'}
                                     </button>
                                 </AlertDialog.Cancel>
 

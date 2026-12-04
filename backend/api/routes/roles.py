@@ -18,7 +18,7 @@ from models.user import User
 router = APIRouter()
 
 
-RESTRICTED_NAMES = "IS_SUPERUSER, ROLE_CHANGE_IMMUNE, and LOCKOUT"
+RESTRICTED_NAMES = "IS_SUPERUSER, ROLE_CHANGE_IMMUNE, LOCKOUT, and CAN_EDIT_USER_CORE_INFO"
 
 
 async def _reject_restricted(session, current_user, *permission_lists, verb: str):

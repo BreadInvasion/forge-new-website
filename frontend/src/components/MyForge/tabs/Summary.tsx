@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useRef } from "react";
+import CurrentRole from '../../shared/CurrentRole';
 import { showAlert } from 'src/components/shared/SiteDialogs';
 import { useLocation, useNavigationType } from "react-router-dom";
 import useAuth from '../../Auth/useAuth';
@@ -28,11 +29,12 @@ const semesterLabel = (raw: string | null | undefined): string => {
     return year ? `${name} ${year}` : name;
 };
 
-const semesterFromDate = (date: Date): string => {
-    const month = date.getMonth();
-    const name = month <= 4 ? 'Spring' : month <= 7 ? 'Summer' : 'Fall';
-    return `${name} ${date.getFullYear()}`;
-};
+interface UsageSummary {
+    active_semester_id: string | null;
+    semesters: { id: string; label: string }[];
+    has_unassigned: boolean;
+    spending: { machine: string; cost: string | number }[];
+}
 
 const parseServerTime = (value: string | null | undefined): Date | null => {
     if (!value) return null;
@@ -63,7 +65,13 @@ const Summary: React.FC = () => {
 
     const [currentUsage, setCurrentUsage] = React.useState<MachineUsage | null>(null);
     const [currentUsageCount, setCount] = useState<number>(0)
-    const [machineUsages, setMachineUsages] = React.useState<MachineUsage[]>([]);
+    const [usageSummary, setUsageSummary] = useState<UsageSummary | null>(null);
+    const [summaryError, setSummaryError] = useState(false);
+    const [summaryAttempt, setSummaryAttempt] = useState(0);
+    const [historyAttempt, setHistoryAttempt] = useState(0);
+    const [activity, setActivity] = useState<{ filter: string; page: number; rows: MachineUsage[] | null } | null>(null);
+    const [sessionStatus, setSessionStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+    const [sessionAttempt, setSessionAttempt] = useState(0);
     
     const [showGraduationPrompt, setShowGraduationPrompt] = useState(false);
     const [savingGraduation, setSavingGraduation] = useState(false);
@@ -72,7 +80,6 @@ const Summary: React.FC = () => {
     const graduationTitle = useRef<HTMLHeadingElement>(null);
     const [showEmailVerificationPrompt, setShowEmailVerificationPrompt] = useState(false);
 
-    const [currentSemester, setCurrentSemester] = useState<string>(() => semesterFromDate(new Date()));
     const [semesterFilter, setSemesterFilter] = useState<string>('');
     const [page, setPage] = useState(1);
     const [now, setNow] = useState(() => Date.now());
@@ -83,9 +90,6 @@ const Summary: React.FC = () => {
 
         const checkGraduationAndVerification = async () => {
             const semester = await OmniAPI.get("semesters", "current").catch(() => null);
-            if (semester?.calendar_year !== undefined) {
-                setCurrentSemester(semesterLabel(`${semester.semester_type} ${semester.calendar_year}`));
-            }
 
             if (semester && user.checked_graduating !== semester.id) {
                 setShowGraduationPrompt(true);
@@ -132,26 +136,47 @@ const Summary: React.FC = () => {
         }
     };
 
+    const activeFilter = semesterFilter || usageSummary?.active_semester_id || 'all';
+
     useEffect(() => {
-        const getUsages = async () => {
-            try {
-                const data: MachineUsage[] = await OmniAPI.getEvery("usages/me", { order_by: "time_started", descending: true });
-                setMachineUsages(data);
-            } catch (error) {
-                console.error("Error fetching machine usages:", error);
-            }
-        };
+        let current = true;
+        setSummaryError(false);
+        OmniAPI.get('usages/me', 'summary').then((summary: UsageSummary) => {
+            if (current) setUsageSummary(summary);
+        }).catch(() => { if (current) setSummaryError(true); });
+        return () => { current = false; };
+    }, [summaryAttempt]);
 
-        const getCurrentUsage = async () => {
-            try {
-                const data: MachineUsage[] = await OmniAPI.get("usages/current", "me");
-                setCurrentUsage(data[0] ?? null);
-                setCount(data.length);
-            } catch (error) {
-                console.error("Error fetching current machine usages:", error);
-            }
-        };
+    useEffect(() => {
+        if (!usageSummary) return;
+        let current = true;
+        setActivity(null);
+        OmniAPI.getAll('usages/me', {
+            order_by: 'time_started', descending: true,
+            offset: (page - 1) * LOGS_PER_PAGE, limit: LOGS_PER_PAGE + 1,
+            semester_id: activeFilter === 'all' || activeFilter === 'unassigned' ? undefined : activeFilter,
+            unassigned: activeFilter === 'unassigned' || undefined,
+        }).then((rows: MachineUsage[]) => {
+            if (current) setActivity({ filter: activeFilter, page, rows });
+        }).catch(() => {
+            if (current) setActivity({ filter: activeFilter, page, rows: null });
+        });
+        return () => { current = false; };
+    }, [usageSummary, activeFilter, page, historyAttempt]);
 
+    useEffect(() => {
+        let current = true;
+        setSessionStatus('loading');
+        OmniAPI.get("usages/current", "me").then((data: MachineUsage[]) => {
+            if (!current) return;
+            setCurrentUsage(data[0] ?? null);
+            setCount(data.length);
+            setSessionStatus('ready');
+        }).catch(() => { if (current) setSessionStatus('error'); });
+        return () => { current = false; };
+    }, [sessionAttempt]);
+
+    useEffect(() => {
         // The user saved at login goes stale (e.g. semester_balance after a new usage),
         // so refresh it whenever the summary is opened.
         const refreshUser = async () => {
@@ -166,8 +191,6 @@ const Summary: React.FC = () => {
             }
         };
 
-        getUsages();
-        getCurrentUsage();
         if (navigationType !== 'PUSH' || !location.state?.profileLoaded) refreshUser();
     }, []);
 
@@ -195,38 +218,11 @@ const Summary: React.FC = () => {
         return () => window.clearInterval(timer);
     }, [sessionState]);
 
-    const semesters = React.useMemo(() => {
-        const labels = new Set<string>();
-        machineUsages.forEach((usage) => labels.add(semesterLabel(usage.semester)));
-        labels.add(currentSemester);
-        return Array.from(labels);
-    }, [machineUsages, currentSemester]);
-
-    const activeFilter = semesterFilter || currentSemester;
-
-    const filteredUsages = React.useMemo(
-        () => activeFilter === 'all'
-            ? machineUsages
-            : machineUsages.filter((usage) => semesterLabel(usage.semester) === activeFilter),
-        [machineUsages, activeFilter],
-    );
-
-    const pageCount = Math.max(1, Math.ceil(filteredUsages.length / LOGS_PER_PAGE));
-    const safePage = Math.min(page, pageCount);
-    const pageRows = filteredUsages.slice((safePage - 1) * LOGS_PER_PAGE, safePage * LOGS_PER_PAGE);
-
-    const spending = React.useMemo(() => {
-        const totals = new Map<string, number>();
-        machineUsages
-            .filter((usage) => semesterLabel(usage.semester) === currentSemester)
-            .forEach((usage) => {
-                const type = usage.machine_type_name || usage.machine_name;
-                totals.set(type, (totals.get(type) ?? 0) + Number(usage.cost));
-            });
-        const rows = Array.from(totals, ([machine, cost]) => ({ machine, cost })).sort((a, b) => b.cost - a.cost);
-        const max = Math.max(...rows.map((row) => row.cost), 0);
-        return rows.map((row) => ({ ...row, share: max > 0 ? row.cost / max : 0 }));
-    }, [machineUsages, currentSemester]);
+    const activeActivity = activity?.filter === activeFilter && activity.page === page ? activity : null;
+    const pageRows = activeActivity?.rows?.slice(0, LOGS_PER_PAGE) ?? [];
+    const hasNextPage = (activeActivity?.rows?.length ?? 0) > LOGS_PER_PAGE;
+    const spending = usageSummary?.spending ?? [];
+    const maxSpending = Math.max(0, ...spending.map((row) => Number(row.cost)));
 
     const canUseMachines = hasPermission(UserPermission.CAN_USE_MACHINES) || hasPermission(UserPermission.CAN_USE_MACHINES_BETWEEN_SEMESTERS);
     const canFailMachines = hasPermission(UserPermission.CAN_FAIL_MACHINES);
@@ -297,9 +293,10 @@ const Summary: React.FC = () => {
                         <div className='dash-header__titles'>
                             <h1 className='dash-title'>My Dashboard</h1>
                             <p className='dash-welcome'>Welcome back{user.first_name ? `, ${user.first_name}` : ''}!</p>
+                            <CurrentRole />
                         </div>
-                        {(canFailMachines || canUseMachines) && (
                             <div className='dash-actions'>
+                                <Link className='dash-use-btn dash-use-btn--navy' to='/myforge/profile'>Edit Profile</Link>
                                 {canFailMachines && (
                                     <Link className='dash-use-btn dash-use-btn--outline' to='/myforge/fail'>Failure Form</Link>
                                 )}
@@ -307,7 +304,6 @@ const Summary: React.FC = () => {
                                     <Link className='dash-use-btn' to='/myforge/create'>+ Use a Machine</Link>
                                 )}
                             </div>
-                        )}
                     </header>
 
                     <div className='dash-cards'>
@@ -359,7 +355,12 @@ const Summary: React.FC = () => {
                                     )}
                                 </>
                             ) : (
-                                <p className='dash-empty'>You’re not using a machine right now.</p>
+                                <p className='dash-empty' role="status">
+                                    {sessionStatus === 'loading' ? 'Loading your current session…' :
+                                        sessionStatus === 'error' ? <>Could not load your current session.{' '}
+                                            <button type="button" onClick={() => setSessionAttempt((attempt) => attempt + 1)}>Retry</button></> :
+                                            'You’re not using a machine right now.'}
+                                </p>
                             )}
                         </div>
                     </div>
@@ -374,13 +375,18 @@ const Summary: React.FC = () => {
                         <p className='dash-period'>This Semester</p>
                     </div>
                     <div className='dash-panel dash-spending'>
-                        {spending.length === 0 ? (
-                            <p className='dash-empty'>No machine usage in {currentSemester} yet.</p>
+                        {!usageSummary ? (
+                            <p className='dash-empty' role="status">{summaryError ? <>
+                                Could not load spending totals.{' '}
+                                <button type="button" onClick={() => setSummaryAttempt((attempt) => attempt + 1)}>Retry</button>
+                            </> : 'Loading spending totals…'}</p>
+                        ) : spending.length === 0 ? (
+                            <p className='dash-empty'>No machine usage this semester yet.</p>
                         ) : spending.map((row) => (
                             <div className='dash-bar-row' key={row.machine}>
                                 <span className='dash-bar-label'>{row.machine}</span>
                                 <span className='dash-bar-track'>
-                                    <span className='dash-bar-fill' style={{ width: `${Math.max(row.share * 100, 2)}%` }} />
+                                    <span className='dash-bar-fill' style={{ width: `${maxSpending > 0 ? Math.max(Number(row.cost) / maxSpending * 100, 2) : 2}%` }} />
                                 </span>
                                 <span className='dash-bar-value'>{money(row.cost)}</span>
                             </div>
@@ -399,11 +405,13 @@ const Summary: React.FC = () => {
                                 <span>Filter:</span>
                                 <select
                                     value={activeFilter}
+                                    disabled={!usageSummary}
                                     onChange={(e) => { setSemesterFilter(e.target.value); setPage(1); }}
                                 >
-                                    {semesters.map((label) => (
-                                        <option key={label} value={label}>{label}</option>
+                                    {usageSummary?.semesters.map(({ id, label }) => (
+                                        <option key={id} value={id}>{label}</option>
                                     ))}
+                                    {usageSummary?.has_unassigned && <option value='unassigned'>Unassigned semester</option>}
                                     <option value='all'>All semesters</option>
                                 </select>
                             </label>
@@ -421,7 +429,14 @@ const Summary: React.FC = () => {
                                 <tbody>
                                     {pageRows.length === 0 ? (
                                         <tr>
-                                            <td colSpan={4} className='dash-table-empty'>No machine logs for this semester.</td>
+                                            <td colSpan={4} className='dash-table-empty'>
+                                                {summaryError || activeActivity?.rows === null ? <>
+                                                    Could not load machine logs.{' '}
+                                                    <button type="button" onClick={() => summaryError
+                                                        ? setSummaryAttempt((attempt) => attempt + 1)
+                                                        : setHistoryAttempt((attempt) => attempt + 1)}>Retry</button>
+                                                </> : !activeActivity ? 'Loading machine logs…' : 'No machine logs for this filter.'}
+                                            </td>
                                         </tr>
                                     ) : pageRows.map((usage) => (
                                         <tr key={`${usage.time_started}-${usage.machine_name}`}>
@@ -438,10 +453,10 @@ const Summary: React.FC = () => {
                             </table>
                         </div>
                         <div className='dash-activity-foot'>
-                            <p>Displaying {pageRows.length} of {filteredUsages.length} machine logs</p>
+                            <p>Page {page}</p>
                             <div className='dash-pager'>
-                                <button type='button' aria-label='Previous page' disabled={safePage <= 1} onClick={() => setPage(safePage - 1)}>&lt;</button>
-                                <button type='button' aria-label='Next page' disabled={safePage >= pageCount} onClick={() => setPage(safePage + 1)}>&gt;</button>
+                                <button type='button' aria-label='Previous page' disabled={page <= 1} onClick={() => setPage(page - 1)}>&lt;</button>
+                                <button type='button' aria-label='Next page' disabled={!hasNextPage} onClick={() => setPage(page + 1)}>&gt;</button>
                             </div>
                         </div>
                     </div>

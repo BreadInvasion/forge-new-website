@@ -1,6 +1,7 @@
 import React, { Suspense, useEffect, useRef } from 'react';
 import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import useAuth from '../Auth/useAuth';
+import CurrentRole from '../shared/CurrentRole';
 import { ADMIN_SECTIONS } from './adminSections';
 
 import '../MyForge/styles/TabStyles.scss';
@@ -62,6 +63,10 @@ const Admin: React.FC = () => {
                 </ul>
             </nav>
             <main className="admin-content">
+                <header className="admin-heading">
+                    <h1>Admin</h1>
+                    <CurrentRole />
+                </header>
                 <Suspense fallback={<div className="admin-loading">Loading…</div>}>
                     <Routes>
                         <Route index element={<Navigate to={sections[0].path} replace />} />

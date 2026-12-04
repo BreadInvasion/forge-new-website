@@ -136,7 +136,7 @@ export interface Resource {
 // MachineStatus block
 export interface MachineStatus{
     id: string;
-    group_id: string;
+    group_id: string | null;
     type_id: string;
     name: string;
     in_use: boolean;
