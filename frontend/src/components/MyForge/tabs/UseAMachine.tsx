@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useState, ChangeEvent, FormEvent, useMemo } from "react";
 import { OmniAPI } from "src/apis/OmniAPI";
 import { Machine, Resource } from "src/interfaces";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import useAuth from "src/components/Auth/useAuth";
 import { UserPermission } from "src/enums";
 import { AdminCheck, AdminField, AdminFormHeading } from "src/components/Admin/AdminForm";
 import dividerLine from '../../../assets/img/auth-divider.svg?url';
+import HourlyMachineForm from './HourlyMachineForm';
 
 import '../styles/UsageForm.scss';
 
@@ -48,7 +49,11 @@ const blankSlot = (slotId: string): ResourceSlotElement => ({
 
 export const DynamicMachineForm: React.FC = () => {
 
-    const [draft] = useState(loadDraft);
+    const [searchParams] = useSearchParams();
+    const hourlyMachineId = searchParams.get('hourly');
+    const [draft] = useState(() => {
+        return hourlyMachineId ? { selectedMachineId: hourlyMachineId, formData: undefined, slotValues: [], page: 2 } : loadDraft();
+    });
     const [machines, setMachines] = useState<Machine[]>([]);
     const [machineListState, setMachineListState] = useState<'loading' | 'ready' | 'error'>('loading');
     const [machineListAttempt, setMachineListAttempt] = useState(0);
@@ -61,8 +66,8 @@ export const DynamicMachineForm: React.FC = () => {
     const [page, setPage] = useState<number>(draft?.page ?? 1);
 
     useEffect(() => {
-        saveDraft({ selectedMachineId, formData, slotValues, page });
-    }, [selectedMachineId, formData, slotValues, page]);
+        if (!hourlyMachineId) saveDraft({ selectedMachineId, formData, slotValues, page });
+    }, [selectedMachineId, formData, slotValues, page, hourlyMachineId]);
     const [status, setStatus] = useState<{ text: string; type: "error" | "success" | "warning" | "" }>({ text: "", type: "" });
     const [confirmCharge, setConfirmCharge] = useState(false);
     const [submitting, setSubmitting] = useState(false);
@@ -304,6 +309,28 @@ export const DynamicMachineForm: React.FC = () => {
 
     const machineOptions = machines.filter((machine: Machine) => canSeeDisabled || !machine.disabled);
 
+    if (page > 1 && schema?.manual_hourly) {
+        return <HourlyMachineForm
+            key={selectedMachineId}
+            machineId={selectedMachineId}
+            name={schema.name ?? 'Hourly machine'}
+            hourlyRate={schema.hourly_rate ?? 0}
+            occupied={schema.hourly_occupied ?? false}
+            ownSessionId={schema.hourly_session_id ?? null}
+            backLabel={hourlyMachineId ? 'Back to dashboard' : 'Back to machine list'}
+            onBack={() => {
+                if (hourlyMachineId) {
+                    navigate('/myforge');
+                    return;
+                }
+                setSchema(null);
+                setSchemaAttempt((attempt) => attempt + 1);
+                setPage(1);
+            }}
+            onSaved={() => { if (!hourlyMachineId) clearDraft(); }}
+        />;
+    }
+
     return (
         <div className="usage-page">
             <form className="usage-card" onSubmit={handleSubmit} noValidate>
@@ -448,6 +475,11 @@ export const DynamicMachineForm: React.FC = () => {
 
 
 interface MachineSchemaResponse {
+    name?: string;
+    manual_hourly?: boolean;
+    hourly_rate?: string | number;
+    hourly_occupied?: boolean;
+    hourly_session_id?: string | null;
     resource_slots: ResourceSlotSchema[];
     free_reprint_limit?: string | number | null;
     free_reprint_units?: string;

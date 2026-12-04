@@ -208,3 +208,83 @@
     color: var(--color-navy-mid);
     font-size: var(--text-base);
 }
+.hourly-form {
+    text-align: left;
+
+    h2 {
+        color: var(--color-navy);
+        font-size: 1.25rem;
+        margin: 1.25rem 0 0.5rem;
+    }
+
+    p {
+        margin: 0.6rem 0;
+    }
+}
+
+.hourly-form__start {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    padding: 0.85rem;
+    border: 1px solid var(--color-border);
+    border-radius: 0.5rem;
+    background: var(--color-bg-light);
+}
+
+.hourly-form__rate {
+    font-weight: 700;
+    color: var(--color-navy);
+}
+
+.hourly-form__time,
+.hourly-form__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.7rem;
+    margin-top: 0.85rem;
+}
+
+.hourly-form__time label {
+    display: grid;
+    flex: 1 1 8rem;
+    gap: 0.3rem;
+}
+
+.hourly-form__time input {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 2.75rem;
+    padding: 0.45rem;
+    border: 1px solid var(--color-navy-mid);
+    border-radius: 0.4rem;
+    font: inherit;
+}
+
+.hourly-form__actions {
+    justify-content: space-between;
+}
+
+.hourly-form__button {
+    min-height: 2.75rem;
+    padding: 0.5rem 0.9rem;
+    border: 1px solid var(--color-navy);
+    border-radius: 0.4rem;
+    background: var(--color-navy);
+    color: var(--color-white);
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.hourly-form__button--outline {
+    background: var(--color-white);
+    color: var(--color-navy);
+}
+
+.hourly-form__button:disabled {
+    opacity: 0.6;
+    cursor: default;
+}

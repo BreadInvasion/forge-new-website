@@ -38,6 +38,7 @@ class MachineType(Base):
     # How much to charge (in dollars per hour) when using this machine,
     # regardless of inputs.
     cost_per_hour: Mapped[Decimal] = mapped_column(DECIMAL(precision=10, scale=5), server_default="0")
+    manual_hourly: Mapped[bool] = mapped_column(default=False, server_default="false")
 
     # How much material a free reprint may use on machines of this type, in
     # the units of the type's own resources -- grams on a filament printer,

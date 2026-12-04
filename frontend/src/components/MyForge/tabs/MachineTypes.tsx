@@ -30,6 +30,7 @@ const aemenu = (props: aemenuprops): [ReactNode, (state: boolean, mach: MachineT
 
     const [name, setName] = useState("");
     const [cost, setCost] = useState<number | "">(0);
+    const [manualHourly, setManualHourly] = useState(false);
     const [offersFreeReprint, setOffersFreeReprint] = useState(false);
     const [freeReprintLimit, setFreeReprintLimit] = useState("");
     const [resourceSlots, setResourceSlots] = useState<ResourceSlot[] | null>(null);
@@ -61,6 +62,7 @@ const aemenu = (props: aemenuprops): [ReactNode, (state: boolean, mach: MachineT
         setName(mach?.name ?? "");
         setResourceSlotIDS(mach?.resource_slot_ids ?? []);
         setCost(mach?.cost_per_hour != null ? Number(mach.cost_per_hour) : 0);
+        setManualHourly(mach?.manual_hourly ?? false);
         setOffersFreeReprint(mach?.free_reprint_limit != null);
         setFreeReprintLimit(mach?.free_reprint_limit == null ? "" : String(mach.free_reprint_limit));
         if (isDialogOpen != state) setIsDialogOpen(state);
@@ -76,7 +78,7 @@ const aemenu = (props: aemenuprops): [ReactNode, (state: boolean, mach: MachineT
             return;
         }
         const limit = Number(freeReprintLimit);
-        if (offersFreeReprint && (!Number.isFinite(limit) || limit <= 0)) {
+        if (!manualHourly && offersFreeReprint && (!Number.isFinite(limit) || limit <= 0)) {
             setError("Enter a free reprint limit greater than zero.");
             return;
         }
@@ -87,7 +89,8 @@ const aemenu = (props: aemenuprops): [ReactNode, (state: boolean, mach: MachineT
                 name: name.trim(),
                 resource_slot_ids: resourceSlotIDS,
                 cost_per_hour: String(cost),
-                free_reprint_limit: offersFreeReprint ? freeReprintLimit : null,
+                manual_hourly: manualHourly,
+                free_reprint_limit: !manualHourly && offersFreeReprint ? freeReprintLimit : null,
             };
             if (machineType) await OmniAPI.edit("machinetypes", machineType.id, body);
             else await OmniAPI.create("machinetypes", body);
@@ -128,6 +131,10 @@ const aemenu = (props: aemenuprops): [ReactNode, (state: boolean, mach: MachineT
                     required
                 />
             </AdminField>
+            <AdminCheck id="type-manual-hourly" label="Manual hourly sessions" checked={manualHourly} onChange={setManualHourly} />
+            {manualHourly ? (
+                <p className="admin-form__text">Members enter actual time after use. Charges use the hourly rate only.</p>
+            ) : <>
             <AdminFormHeading>Resources</AdminFormHeading>
             <AdminCheckList empty={resourceSlots === null ? "Loading…" : "No resource slots yet."}>
                 {(resourceSlots ?? []).map((slot) => (
@@ -152,6 +159,7 @@ const aemenu = (props: aemenuprops): [ReactNode, (state: boolean, mach: MachineT
                         value={freeReprintLimit} onChange={(e) => setFreeReprintLimit(e.target.value)} required />
                 </AdminField>
             )}
+            </>}
         </AdminFormDialog>
     ), setOpenExtra];
 };

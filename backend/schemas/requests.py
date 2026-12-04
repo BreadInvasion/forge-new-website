@@ -146,6 +146,11 @@ class MachineUsageRequest(BaseRequest):
     is_reprint: bool = False
 
 
+class HourlyUsageRequest(BaseRequest):
+    duration_seconds: BookedDuration
+    usage_id: UUID4
+
+
 class MachineGetTypeRequest(BaseRequest):
     machine_id: UUID4
 
@@ -230,6 +235,7 @@ class MachineTypeEditRequest(BaseRequest):
     name: str
     resource_slot_ids: list[UUID4]
     cost_per_hour: Price
+    manual_hourly: bool | None = None
     # How much material a free reprint on this kind of machine may use, in
     # the units of its own material. Null means this kind of machine offers no
     # free reprint, which is what the box being unticked sends.
@@ -281,6 +287,7 @@ class MachineTypeCreateRequest(BaseRequest):
     name: str
     resource_slot_ids: list[UUID4]
     cost_per_hour: Price
+    manual_hourly: bool = False
     # How much material a free reprint on this kind of machine may use, in
     # the units of its own material. Left out, or null, means this kind of
     # machine offers no free reprint, which is what the box being unticked

@@ -3,6 +3,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import joinedload
 
 from models.machine import Machine
+from models.machine_hourly_session import MachineHourlySession
 from models.machine_usage import MachineUsage
 from schemas.responses import (
     AllMachinesStatusResponse,
@@ -28,6 +29,7 @@ async def get_machines_status(
             select(Machine)
             .where(Machine.disabled.is_(False))
             .options(joinedload(Machine.active_usage).joinedload(MachineUsage.user))
+            .options(joinedload(Machine.hourly_session).joinedload(MachineHourlySession.user))
             .options(joinedload(Machine.group))
         )
     ).all()
@@ -43,10 +45,15 @@ async def get_machines_status(
         machines = list(group)
         machines.sort(key=lambda machine: machine.name)
 
-        machine_statuses = [
-            MachineStatus.model_validate(
+        machine_statuses = []
+        for machine in machines:
+            usage = machine.active_usage
+            hourly = machine.hourly_session
+            member = hourly.user if hourly else usage.user if usage else None
+            machine_statuses.append(MachineStatus.model_validate(
                 {
-                    "in_use": machine.active_usage is not None and not machine.active_usage.failed,
+                    "in_use": hourly is not None or (usage is not None and not usage.failed),
+                    "hourly_session_id": hourly.id if hourly else None,
                     "group_id": machine.group_id,
                     "type_id": machine.type_id,
                     "failed": (
@@ -55,29 +62,16 @@ async def get_machines_status(
                     "failed_at": (
                         machine.active_usage.failed_at if machine.active_usage else None
                     ),
-                    "usage_start": (
-                        machine.active_usage.time_started
-                        if machine.active_usage
-                        else None
-                    ),
-                    "usage_duration": (
-                        machine.active_usage.duration_seconds
-                        if machine.active_usage
-                        else None
-                    ),
-                    "user_id": (
-                        machine.active_usage.user.id if machine.active_usage and machine.active_usage.user else None
-                    ),
+                    "usage_start": hourly.started_at if hourly else usage.time_started if usage else None,
+                    "usage_duration": usage.duration_seconds if usage else None,
                     "user_name": (
-                        f"{machine.active_usage.user.first_name} {machine.active_usage.user.last_name[:1]}."
-                        if machine.active_usage and machine.active_usage.user
+                        f"{member.first_name} {member.last_name[:1]}."
+                        if member
                         else None
                     ),
                     **machine.__dict__,
                 }
-            )
-            for machine in machines
-        ]
+            ))
 
         first_machine = machines[0]
         # We portray it like this just to make linter happy

@@ -71,6 +71,7 @@ async def clear_machine(
     current_user: Annotated[
         User, Depends(PermittedUserChecker({Permissions.CAN_CLEAR_MACHINES}))
     ],
+    hourly_session_id: UUID4 | None = None,
 ):
     """Clears the active usage of the machine with the provided ID."""
 
@@ -78,12 +79,26 @@ async def clear_machine(
         select(Machine)
         .where(Machine.id == machine_id)
         .options(selectinload(Machine.active_usage))
+        .options(selectinload(Machine.hourly_session))
+        .with_for_update(key_share=True)
     )
     if not machine:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Could not find a machine with the provided ID",
         )
+
+    if machine.hourly_session or hourly_session_id:
+        if not machine.hourly_session or machine.hourly_session.id != hourly_session_id:
+            raise HTTPException(409, "The hourly session changed. Refresh Status and try again.")
+        session.add(AuditLog(type=LogType.MACHINE_USAGE_CLEARED, content={
+            "hourly_session_id": str(machine.hourly_session.id),
+            "machine_id": str(machine.id),
+            "user_rcsid": current_user.RCSID,
+        }))
+        await session.delete(machine.hourly_session)
+        await session.commit()
+        return
 
     if not machine.active_usage:
         raise HTTPException(

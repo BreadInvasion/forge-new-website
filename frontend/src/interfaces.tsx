@@ -90,6 +90,7 @@ export interface MachineType {
     id: string;
     name: string;
     cost_per_hour: number;
+    manual_hourly?: boolean;
     resource_slot_ids: string[];
     // How much material a free reprint on this kind of machine may use, in
     // the type's own units. null means it offers no free reprint.
@@ -124,6 +125,8 @@ export interface MachineUsage {
     failed?: boolean
     failed_at?: string | null
     is_reprint?: boolean
+    hourly_active?: boolean
+    machine_id?: string
 };
 
 export interface Resource {
@@ -140,6 +143,7 @@ export interface MachineStatus{
     type_id: string;
     name: string;
     in_use: boolean;
+    hourly_session_id?: string | null;
     usage_start: Date;
     usage_duration: number;
     user_id: string;

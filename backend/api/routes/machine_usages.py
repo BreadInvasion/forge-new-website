@@ -7,11 +7,12 @@ from sqlalchemy import exists, func, select
 from sqlalchemy.orm import InstrumentedAttribute, contains_eager, joinedload
 
 from models.machine import Machine
+from models.machine_hourly_session import MachineHourlySession
 from models.machine_type import MachineType
 from models.machine_usage import MachineUsage
 from models.semester import Semester
 from models.state import State
-from schemas.responses import UsageResponse
+from schemas.responses import ActiveHourlyResponse, UsageResponse
 
 from ..deps import DBSession, Limit, Offset, PermittedUserChecker
 from models.user import User
@@ -152,6 +153,13 @@ async def get_my_current_usages(
         )
     ).all()
 
+    hourly_sessions = (await session.execute(
+        select(MachineHourlySession, Machine.name)
+        .join(Machine, Machine.id == MachineHourlySession.machine_id)
+        .where(MachineHourlySession.user_id == current_user.id)
+        .order_by(MachineHourlySession.started_at.desc())
+    )).all()
+
     return [
         UsageResponse(
             machine_name=usage.machine.name,
@@ -165,4 +173,10 @@ async def get_my_current_usages(
             is_reprint=usage.is_reprint,
         )
         for usage in machine_usages
+    ] + [
+        ActiveHourlyResponse(
+            machine_id=hourly.machine_id, machine_name=name, time_started=hourly.started_at,
+            semester=None, duration=0, cost=0,
+        )
+        for hourly, name in hourly_sessions
     ]

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { showAlert } from 'src/components/shared/SiteDialogs';
+import { showAlert, showConfirm } from 'src/components/shared/SiteDialogs';
 import axios from 'axios';
 import { OmniAPI } from 'src/apis/OmniAPI';
 
@@ -38,6 +38,7 @@ export interface MachineProps {
     in_use?: boolean;
     usage_start?: Date;
     usage_duration?: number;
+    hourly_session_id?: string;
     user?: string;
     maintenance_mode?: boolean;
     disabled?: boolean;
@@ -128,7 +129,7 @@ const MachineCard: React.FC<MachineCardProps> = ({
     const mode = getMode(machine);
     const progress = mode === 'available' ? 0 : getProgress(usage_start, usage_duration);
     const fill =
-        mode === 'failed' || mode === 'maintenance' || mode === 'disabled' ? 100 : progress;
+        machine.hourly_session_id || mode === 'failed' || mode === 'maintenance' || mode === 'disabled' ? 100 : progress;
 
     const handleClear = async (event: React.MouseEvent<HTMLButtonElement>) => {
         event.stopPropagation();
@@ -137,7 +138,12 @@ const MachineCard: React.FC<MachineCardProps> = ({
             return;
         }
         try {
-            await OmniAPI.clear(machine.id);
+            if (machine.hourly_session_id) {
+                if (!await showConfirm('This makes the machine available without recording a charge. The member can log their time afterward.', 'Clear hourly session?', 'Clear session')) return;
+                await OmniAPI.clear(machine.id, machine.hourly_session_id);
+            } else {
+                await OmniAPI.clear(machine.id);
+            }
             onCleared?.(machine);
         } catch (error) {
             console.error('Error clearing machine:', error);
@@ -164,16 +170,16 @@ const MachineCard: React.FC<MachineCardProps> = ({
             <h3 className="machine-card__name">{name}</h3>
             <dl className="machine-card__rows">
                 <Row label="User" value={user} />
-                <Row
+                {!machine.hourly_session_id && <Row
                     label="Est. Completion"
                     value={
                         usage_start && usage_duration && !failed
                             ? formatEndTime(usage_start, usage_duration)
                             : undefined
                     }
-                />
+                />}
                 <Row label="Status" value={getStatusText(machine)} />
-                {showProgress && (
+                {showProgress && !machine.hourly_session_id && (
                     <Row
                         label="Progress"
                         value={
@@ -184,7 +190,7 @@ const MachineCard: React.FC<MachineCardProps> = ({
             </dl>
             {/* Only a running machine has a proportion; elsewhere the full bar
                 is a state marker, so it carries no progressbar semantics. */}
-            {mode === 'in_use' ? (
+            {mode === 'in_use' && !machine.hourly_session_id ? (
                 <div
                     className="machine-card__progress"
                     role="progressbar"

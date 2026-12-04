@@ -26,6 +26,7 @@ const toMachines = (data: AllMachinesStatusResponse): MachineProps[] => {
         id: machine.id,
         name: machine.name,
         in_use: machine.in_use,
+        hourly_session_id: machine.hourly_session_id ?? undefined,
         usage_start: machine.usage_start ? new Date(machine.usage_start) : undefined,
         usage_duration: machine.usage_duration ?? undefined,
         user: machine.user_name ?? undefined,

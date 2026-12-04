@@ -65,6 +65,7 @@ const Summary: React.FC = () => {
 
     const [currentUsage, setCurrentUsage] = React.useState<MachineUsage | null>(null);
     const [currentUsageCount, setCount] = useState<number>(0)
+    const [hourlySessions, setHourlySessions] = useState<MachineUsage[]>([]);
     const [usageSummary, setUsageSummary] = useState<UsageSummary | null>(null);
     const [summaryError, setSummaryError] = useState(false);
     const [summaryAttempt, setSummaryAttempt] = useState(0);
@@ -169,8 +170,10 @@ const Summary: React.FC = () => {
         setSessionStatus('loading');
         OmniAPI.get("usages/current", "me").then((data: MachineUsage[]) => {
             if (!current) return;
-            setCurrentUsage(data[0] ?? null);
-            setCount(data.length);
+            const bookings = data.filter((usage) => !usage.hourly_active);
+            setCurrentUsage(bookings[0] ?? null);
+            setCount(bookings.length);
+            setHourlySessions(data.filter((usage) => usage.hourly_active));
             setSessionStatus('ready');
         }).catch(() => { if (current) setSessionStatus('error'); });
         return () => { current = false; };
@@ -354,7 +357,7 @@ const Summary: React.FC = () => {
                                         <p className='dash-session-note'>Your print should be done. Pick it up so a volunteer can clear the machine.</p>
                                     )}
                                 </>
-                            ) : (
+                            ) : hourlySessions.length === 0 && (
                                 <p className='dash-empty' role="status">
                                     {sessionStatus === 'loading' ? 'Loading your current session…' :
                                         sessionStatus === 'error' ? <>Could not load your current session.{' '}
@@ -362,6 +365,15 @@ const Summary: React.FC = () => {
                                             'You’re not using a machine right now.'}
                                 </p>
                             )}
+                            {hourlySessions.map((usage) => (
+                                <div className="dash-session-machine" key={usage.machine_id}>
+                                    <div>
+                                        <p className="dash-machine">{usage.machine_name}</p>
+                                        <p className="dash-muted">In use · Started at {clockTime(new Date(usage.time_started))}</p>
+                                    </div>
+                                    <Link to={`/myforge/create?hourly=${usage.machine_id}`}>Finish session</Link>
+                                </div>
+                            ))}
                         </div>
                     </div>
                 </div>

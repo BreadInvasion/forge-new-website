@@ -62,6 +62,7 @@ async def create_machine_type(
         name=request.name,
         resource_slots=resource_slots,
         cost_per_hour=request.cost_per_hour,
+        manual_hourly=request.manual_hourly,
         free_reprint_limit=request.free_reprint_limit,
     )
     session.add(new_machine_type)
@@ -289,6 +290,9 @@ async def edit_machine_type(
     machine_type.name = request.name
     machine_type.resource_slots = list(resource_slots)
     machine_type.cost_per_hour = Decimal(request.cost_per_hour)
+    if request.manual_hourly is not None and request.manual_hourly != machine_type.manual_hourly:
+        differences["manual_hourly"] = request.manual_hourly
+        machine_type.manual_hourly = request.manual_hourly
     machine_type.free_reprint_limit = request.free_reprint_limit
 
     audit_log = AuditLog(

@@ -12,6 +12,7 @@ this is where the scaffolding for a real POST /use already lives.
 
 import asyncio
 from decimal import Decimal
+from uuid import uuid4
 
 import pytest
 import pytest_asyncio
@@ -91,7 +92,7 @@ async def forge_over_http(
 
 
 async def make_machine(
-    client: AsyncClient, headers, forge: dict[str, str], limit
+    client: AsyncClient, headers, forge: dict[str, str], limit, *, manual_hourly=False
 ) -> str:
     """Create a type offering `limit`, and a machine of it. Returns machine id."""
     created_type = await client.post(
@@ -100,7 +101,8 @@ async def make_machine(
         json={
             "name": "Prusa MK4",
             "resource_slot_ids": [forge["slot_id"]],
-            "cost_per_hour": "0",
+            "cost_per_hour": "18" if manual_hourly else "0",
+            "manual_hourly": manual_hourly,
             "free_reprint_limit": None if limit is None else str(limit),
         },
     )
@@ -582,6 +584,52 @@ async def test_member_usage_summary_and_history_pages(
     unassigned = await client.get("/usages/me", headers=default_user_headers, params={"unassigned": True})
     assert len(unassigned.json()) == 1
     assert unassigned.json()[0]["semester"] is None
+
+
+async def test_hourly_sessions_and_completed_logs_have_separate_effects(
+    client: AsyncClient, default_user_headers, forge_over_http,
+):
+    headers = default_user_headers
+    machine_id = await make_machine(client, headers, forge_over_http, None, manual_hourly=True)
+    path = f"/use/{machine_id}/hourly"
+
+    async def status():
+        data = (await client.get("/machinestatus")).json()
+        return data["groups"][0]["machines"][0]
+
+    start = await client.post(f"{path}/start", headers=headers)
+    assert start.status_code == 200, start.text
+    session_id = start.json()["session_id"]
+    assert (await client.post(f"{path}/start", headers=headers)).json()["session_id"] == session_id
+    live = await status()
+    assert (live["in_use"], live["hourly_session_id"], live["usage_duration"]) == (True, session_id, None)
+    assert (await client.get("/usages/me", headers=headers)).json() == []
+    assert (await client.get("/usages/current/me", headers=headers)).json()[0]["hourly_active"]
+
+    previous = {"usage_id": str(uuid4()), "duration_seconds": 1200}
+    response = await client.post(f"{path}/completed", headers=headers, json=previous)
+    assert response.status_code == 200, response.text
+    assert Decimal(response.json()["cost"]) == Decimal("6")
+    assert (await client.post(f"{path}/completed", headers=headers, json=previous)).status_code == 200
+    assert (await status())["hourly_session_id"] == session_id
+
+    finish = {"usage_id": session_id, "duration_seconds": 2700}
+    response = await client.post(f"{path}/finish", headers=headers, json=finish)
+    assert response.status_code == 200, response.text
+    assert Decimal(response.json()["cost"]) == Decimal("13.50")
+    assert (await client.post(f"{path}/finish", headers=headers, json=finish)).status_code == 200
+    assert not (await status())["in_use"]
+    assert len((await client.get("/usages/me", headers=headers)).json()) == 2
+
+    next_id = (await client.post(f"{path}/start", headers=headers)).json()["session_id"]
+    wrong = await client.post(f"/clear/{machine_id}", headers=headers, params={"hourly_session_id": session_id})
+    assert wrong.status_code == 409
+    assert (await client.post("/clear-finished", headers=headers)).json() == []
+    assert (await status())["hourly_session_id"] == next_id
+    clear = await client.post(f"/clear/{machine_id}", headers=headers, params={"hourly_session_id": next_id})
+    assert clear.status_code == 200, clear.text
+    assert not (await status())["in_use"]
+    assert len((await client.get("/usages/me", headers=headers)).json()) == 2
 
 
 # --- Previewing a usage ------------------------------------------------------

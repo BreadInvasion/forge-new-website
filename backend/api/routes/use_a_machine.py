@@ -50,6 +50,7 @@ async def get_usage_schema(
             .selectinload(ResourceSlot.valid_resources)
         )
         .options(selectinload(Machine.active_usage))
+        .options(selectinload(Machine.hourly_session))
     )
 
     can_edit_machines_permissions = await has_permissions_any(
@@ -58,8 +59,8 @@ async def get_usage_schema(
         {Permissions.CAN_EDIT_MACHINES, Permissions.IS_SUPERUSER},
     )
 
-    # Disabled machines are hidden from regular users, but machine editors / superusers can still use them
-    if not machine or (machine.disabled and not can_edit_machines_permissions):
+    owns_hourly_session = bool(machine and machine.hourly_session and machine.hourly_session.user_id == current_user.id)
+    if not machine or (machine.disabled and not can_edit_machines_permissions and not owns_hourly_session):
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Machine with provided ID not found",
@@ -76,6 +77,18 @@ async def get_usage_schema(
     return MachineUsageSchema(
         group_name=machine.group.name if machine.group else None,
         type_name=machine.type.name,
+        manual_hourly=machine.type.manual_hourly or machine.hourly_session is not None,
+        hourly_rate=(
+            machine.hourly_session.rate
+            if machine.hourly_session and owns_hourly_session
+            else machine.type.cost_per_hour
+        ),
+        hourly_occupied=machine.hourly_session is not None or machine.active_usage_id is not None,
+        hourly_session_id=(
+            machine.hourly_session.id
+            if machine.hourly_session and owns_hourly_session
+            else None
+        ),
         free_reprint_limit=machine.type.free_reprint_limit,
         free_reprint_units=units.pop() if len(units) == 1 else "",
         free_reprint_tolerance=TOLERANCE,
@@ -138,6 +151,7 @@ async def price_usage(
             .selectinload(ResourceSlot.valid_resources)
         )
         .options(selectinload(Machine.active_usage))
+        .options(selectinload(Machine.hourly_session))
     )
     if lock_machine:
         # Serialize bookings for this machine before checking its active usage.
@@ -157,6 +171,9 @@ async def price_usage(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Machine with provided ID not found",
         )
+
+    if machine.type.manual_hourly or machine.hourly_session:
+        raise HTTPException(status_code=409, detail="Use the hourly session controls for this machine.")
 
     if machine.active_usage:
         raise HTTPException(
