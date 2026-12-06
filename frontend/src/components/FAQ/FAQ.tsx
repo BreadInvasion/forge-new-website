@@ -25,7 +25,7 @@ const rulerFor = (index: number) =>
 
 export default function FAQ() {
     return (
-        <div className="faq-page">
+        <Accordion.Root className="faq-page" type="single" collapsible>
             <section className="faq-hero">
                 {leftRuler('var(--color-white)', 2)}
                 <div className="faq-hero__inner">
@@ -45,12 +45,12 @@ export default function FAQ() {
                         <h2 className="faq-section__title" id={slug(section.title)}>
                             {section.title}
                         </h2>
-                        <Accordion.Root className="faq-accordion" type="multiple">
+                        <div className="faq-accordion">
                             {section.items.map((item) => (
                                 <Accordion.Item
                                     className="faq-item"
                                     key={item.title}
-                                    value={slug(item.title)}
+                                    value={`${slug(section.title)}/${slug(item.title)}`}
                                 >
                                     <Accordion.Header className="faq-item__header">
                                         <Accordion.Trigger className="faq-item__trigger">
@@ -76,7 +76,7 @@ export default function FAQ() {
                                     </Accordion.Content>
                                 </Accordion.Item>
                             ))}
-                        </Accordion.Root>
+                        </div>
                     </div>
                 </section>
             ))}
@@ -90,6 +90,9 @@ export default function FAQ() {
                     <h2 className="faq-section__title" id="training-slides">
                         {TRAINING_TITLE}
                     </h2>
+                    <p className="faq-slides__note">
+                        Use these slides to review the material. Complete hands-on training with a Forge volunteer before using equipment that requires it.
+                    </p>
                     <ul className="faq-slides__grid">
                         {TRAININGS.map((deck) => (
                             <li className="faq-slide" key={deck.src}>
@@ -106,6 +109,6 @@ export default function FAQ() {
                     </ul>
                 </div>
             </section>
-        </div>
+        </Accordion.Root>
     );
 }

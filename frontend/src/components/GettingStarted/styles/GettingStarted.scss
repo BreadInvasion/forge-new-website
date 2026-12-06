@@ -163,13 +163,11 @@ $bp-ruler: 768px;
 .gs-section {
     position: relative;
     overflow: hidden;
-    padding: var(--space-16) 0;
+    padding: var(--space-10) 0;
     // Anchored from the step rail, which would otherwise hide the heading
     // under the fixed nav bar.
     scroll-margin-top: var(--navbar-height);
 
-    &:first-of-type { padding-top: var(--space-12); }
-    &:nth-last-child(-n + 2) { padding-bottom: var(--space-20); }
 }
 
 // The offset keeps the pattern aligned across the bands.
@@ -222,7 +220,7 @@ $bp-ruler: 768px;
     align-items: center;
     justify-content: space-between;
     gap: var(--space-8);
-    margin-bottom: var(--space-10);
+    margin-bottom: var(--space-6);
 
     @media (max-width: #{$bp-ruler}) {
         flex-direction: column;

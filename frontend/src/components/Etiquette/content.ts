@@ -62,11 +62,11 @@ export const COLUMNS: EtiquetteColumn[] = [
                     + 'changing and trying to help as many people as possible.',
             },
             {
-                title: 'Make Boxes',
+                title: 'Print a Box by Default',
                 body:
-                    'Unless the container being made is hyper specialized, please consider '
-                    + 'buying a box, or using the laser cutter. Both options are cheaper '
-                    + 'and faster!',
+                    'Buying a box or making one with the laser cutter is usually faster '
+                    + 'and cheaper than 3D printing. Consider 3D printing if you need a '
+                    + 'specialized shape those options cannot provide.',
             },
         ],
     },

@@ -92,14 +92,14 @@ $divider: #e2e8f0;
     z-index: 1;
     max-width: var(--max-width);
     margin: 0 auto;
-    padding: 56px 174px 64px 127px;
+    padding: 36px 174px 40px 127px;
 
     @media (max-width: 1024px) {
-        padding: 48px 80px;
+        padding: 32px 80px;
     }
 
     @media (max-width: 640px) {
-        padding: 36px var(--space-6) 44px;
+        padding: 28px var(--space-6);
     }
 }
 
@@ -116,7 +116,7 @@ $divider: #e2e8f0;
 .faq-accordion {
     display: flex;
     flex-direction: column;
-    gap: var(--space-3);
+    gap: var(--space-2);
 }
 
 .faq-item {
@@ -152,8 +152,8 @@ $divider: #e2e8f0;
     gap: var(--space-4);
     box-sizing: border-box; // the project sets no global border-box
     width: 100%;
-    min-height: 56px;
-    padding: var(--space-4) var(--space-5);
+    min-height: 48px;
+    padding: var(--space-3) var(--space-5);
     border: none;
     background: none;
     font-family: var(--font-display), 'Funnel Display', sans-serif;
@@ -208,9 +208,16 @@ $divider: #e2e8f0;
     a { color: var(--color-navy-mid); }
     font-family: var(--font-display), 'Funnel Display', sans-serif;
     font-weight: 500;
-    font-size: var(--text-base);
+    font-size: var(--text-md);
     line-height: 1.55;
     letter-spacing: 0.4px;
+    color: var(--color-slate);
+}
+
+.faq-slides__note {
+    max-width: 65ch;
+    margin: 0 0 var(--space-5);
+    line-height: 1.55;
     color: var(--color-slate);
 }
 

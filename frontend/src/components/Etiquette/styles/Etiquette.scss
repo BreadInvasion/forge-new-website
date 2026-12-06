@@ -95,6 +95,7 @@
 
 .etq-column__heading {
     margin: 0 0 28px;
+    padding-inline-start: 45px;
     font-family: var(--font-display), 'Funnel Display', sans-serif;
     font-weight: 700;
     font-size: clamp(34px, 3.5vw, 50px);
@@ -118,7 +119,9 @@
 }
 
 .etq-item__head {
-    display: flex;
+    display: grid;
+    grid-template-columns: 35px minmax(0, 1fr);
+    justify-items: start;
     align-items: center;
     gap: 10px;
 }
@@ -149,9 +152,10 @@
 
 .etq-item__body {
     margin: 0;
+    padding-inline-start: 45px;
     font-family: var(--font-display), 'Funnel Display', sans-serif;
     font-weight: 700;
-    font-size: 15px;
-    line-height: 1.25;
+    font-size: var(--text-md);
+    line-height: 1.5;
     color: var(--color-navy-mid);
 }

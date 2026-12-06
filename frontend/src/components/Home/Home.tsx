@@ -102,7 +102,7 @@ const Title = styled.h1`
 `;
 
 const Offerings = styled.ul`
-    margin: calc(var(--hero-title-size) * 0.73) 0 0 calc(var(--hero-title-size) * 1.02);
+    margin: clamp(16px, calc(var(--hero-title-size) * 0.38), 42px) 0 0 calc(var(--hero-title-size) * 1.02);
     padding: 0;
     list-style: none;
     font-family: 'Funnel Display', sans-serif;
