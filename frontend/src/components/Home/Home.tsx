@@ -34,6 +34,25 @@ const Hero = styled(HeroBanner)`
     background: linear-gradient(to right, var(--color-navy-mid) 10.1%, var(--color-red) 100%);
     flex: 1 0 auto;
     min-height: var(--hero-h);
+    --hero-gutter: max(0px, (100% - var(--max-width)) / 2);
+
+    & > div:has(h1) {
+        margin-inline-start: var(--hero-gutter);
+    }
+
+    @media (min-width: 1301px) and (orientation: landscape) {
+        & > div:has(h1) {
+            width: min(640px, 52%);
+        }
+    }
+
+    @media (min-width: 1441px) and (orientation: landscape) {
+        & > div:has(> img) {
+            left: calc(var(--hero-gutter) + 518px);
+            right: var(--hero-gutter);
+            mask-image: linear-gradient(to right, transparent, black 30%, black 94%, transparent);
+        }
+    }
 
     @media (min-width: 769px) and (orientation: portrait) {
         flex-direction: column;
@@ -99,7 +118,7 @@ const Offerings = styled.ul`
     @media (max-width: 768px) {
         margin-left: clamp(24px, 10vw, 60px);
         margin-top: clamp(14px, 3svh, 28px);
-        font-size: clamp(18px, min(5.6vw, 3.4svh), 28px);
+        font-size: clamp(16px, min(5.6vw, 3.4svh), 28px);
     }
 `;
 

@@ -64,6 +64,57 @@ $ruler-clearance: 80px;
     }
 }
 
+.hours-intro {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: $card-max-width;
+    margin: 0 auto var(--space-5);
+    padding: clamp(1rem, 3vw, 2rem);
+    border: var(--border-card);
+    border-radius: var(--radius-lg);
+    background-color: var(--color-white);
+    color: var(--color-navy);
+
+    h1 {
+        margin: 0 0 var(--space-2);
+        font-size: clamp(1.75rem, 4vw, 2.5rem);
+        line-height: 1.2;
+    }
+
+    p {
+        max-width: 65ch;
+        margin: 0;
+        line-height: 1.5;
+    }
+
+    h2 {
+        margin: var(--space-5) 0 var(--space-2);
+        font-size: var(--text-lg);
+    }
+}
+
+.hours-intro__schedule {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-2);
+    margin: 0;
+
+    > div {
+        padding: var(--space-3) var(--space-4);
+        border-radius: var(--radius-md);
+        background-color: var(--color-bg-light);
+    }
+
+    dt { font-weight: 700; }
+    dd { margin: var(--space-1) 0 0; }
+    a { color: var(--color-navy-mid); }
+
+    @media (max-width: 560px) {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
 .hours-calendar {
     position: relative;
     // Above the pattern drawn on the parent's ::before.

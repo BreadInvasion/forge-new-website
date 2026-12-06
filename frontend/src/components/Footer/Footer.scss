@@ -17,6 +17,8 @@
 
 .footer-inner {
   display: grid;
+  max-width: var(--max-width);
+  margin-inline: auto;
   grid-template-columns: 1.4fr 1fr 1fr 1fr 1fr 0.8fr;
   gap: 28px;
   padding: 32px 40px 24px 40px;

@@ -46,7 +46,7 @@ const Card = styled.div`
     background: ${C.white};
     border: 4px solid ${C.navy};
     border-radius: 12px;
-    width: clamp(340px, 50vw, 600px);
+    width: min(100%, clamp(340px, 50vw, 600px));
     overflow: hidden;
     display: flex;
     flex-direction: column;
@@ -241,6 +241,9 @@ const CheckLabel = styled.label`
 // ── Submit button ─────────────────────────────────────────────────────────────
 
 const SubmitBtn = styled.button`
+    display: flex;
+    align-items: center;
+    justify-content: center;
     height: 44px;
     width: calc(100% - 40px);
     background: ${C.red};

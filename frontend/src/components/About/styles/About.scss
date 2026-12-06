@@ -57,6 +57,12 @@ $divider: #e2e8f0;
     letter-spacing: 7px;
     white-space: nowrap;
     color: var(--color-white);
+
+    @media (max-width: 480px) {
+        font-size: clamp(32px, 9vw, 40px);
+        letter-spacing: 0.06em;
+        white-space: normal;
+    }
 }
 
 .about-banner__actions {

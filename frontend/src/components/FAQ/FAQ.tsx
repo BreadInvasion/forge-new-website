@@ -62,7 +62,17 @@ export default function FAQ() {
                                         </Accordion.Trigger>
                                     </Accordion.Header>
                                     <Accordion.Content className="faq-item__panel">
-                                        <p className="faq-item__answer">{item.content}</p>
+                                        <div className="faq-item__answer">
+                                            <p>{item.content}</p>
+                                            {item.links && (
+                                                <ul>
+                                                    {item.links.map(({ label, href }) => (
+                                                        <li key={href}><a href={href}>{label}</a></li>
+                                                    ))}
+                                                </ul>
+                                            )}
+                                            {item.note && <p>{item.note}</p>}
+                                        </div>
                                     </Accordion.Content>
                                 </Accordion.Item>
                             ))}

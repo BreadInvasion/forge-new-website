@@ -6,6 +6,7 @@
   width: 100%;
   min-height: 63px;
   max-height: 72px;
+  padding-inline: max(0px, (100% - var(--max-width)) / 2);
   overflow: visible;
   border-bottom: 1px solid nav.$border-color;
   box-shadow: 0px 1px 3px 0px rgba(0, 0, 0, 0.06);
@@ -296,10 +297,12 @@
 
 .nav-avatar-root {
   @extend .avatar-root !optional;
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 32px;
   height: 32px;
   width: 32px;
-  border-radius: 100%;
-  text-align: center;
+  border-radius: 50%;
   background-color: nav.$highlight-color;
   color: nav.$text-color;
 }
@@ -307,6 +310,8 @@
 .nav-avatar-fallback {
   @extend .avatar-fallback !optional;
   font-size: 10pt;
+  line-height: 1;
+  letter-spacing: normal;
 }
 
 .nav-avatar-image {

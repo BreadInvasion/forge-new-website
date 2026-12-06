@@ -27,13 +27,15 @@ interface AuthContextType {
     hasPermission: (permission: UserPermission) => boolean;
 }
 
-const LOGOUT_TIME_LIMIT = 5;    // minutes user can stay logged in
-const LOGOUT_TIME_WARNING = 2;  // minutes before loguot when warning will show
+const SESSION_WINDOW_MS = 5 * 60_000;
+const REFRESH_INTERVAL_MS = 60_000;
+const LOGOUT_TIME_WARNING = 2;
 
-export function storeSessionToken(token: string, expiresAt: number) {
+export function storeSessionToken(token: string) {
+    const now = Date.now();
     localStorage.setItem('authToken', token);
-    localStorage.setItem('token_expiration', String(expiresAt));
-    localStorage.setItem('token_refresh_after', String(Date.now() + 60_000));
+    localStorage.setItem('token_expiration', String(Math.floor((now + SESSION_WINDOW_MS) / 1000)));
+    localStorage.setItem('token_refresh_after', String(now + REFRESH_INTERVAL_MS));
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -61,13 +63,12 @@ const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
         if (isAuthenticated) setSuppressAlertInProtectedRoute(false);
     }, [isAuthenticated]);
 
-    const [warningShown, setWarningShown] = useState(false);
-
     const [showWarningDialog, setShowWarningDialog] = useState(false);
 
     const [refreshWarning, setRefreshWarning] = useState('');
     const [stayingLoggedIn, setStayingLoggedIn] = useState(false);
     const retryAfter = useRef(0);
+    const lastActivity = useRef<number | null>(null);
 
 
 
@@ -76,9 +77,9 @@ const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
     // -------------------------
     const logout = useCallback(() => {
         setShowWarningDialog(false);
-        setWarningShown(false);
         setRefreshWarning('');
         retryAfter.current = 0;
+        lastActivity.current = null;
 
         setSuppressAlertInProtectedRoute(true);
         setUser({} as User);
@@ -107,8 +108,7 @@ const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
             try {
                 const response = await AuthAPI.refresh();
                 if (localStorage.getItem("authToken") !== currentToken) return false;
-                const expiration = Math.floor(Date.now() / 1000) + LOGOUT_TIME_LIMIT * 60;
-                storeSessionToken(response.data.access_token, expiration);
+                storeSessionToken(response.data.access_token);
                 retryAfter.current = 0;
                 setAuth(true);
                 return true;
@@ -132,36 +132,35 @@ const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
     // -------------------------
     //   HANDLE USER ACTIVITY
     // -------------------------
-    const handleUserActivity = useCallback(async () => {
-        if (!isAuthenticated) return;
-        if (showWarningDialog) return;
+    const handleUserActivity = useCallback(() => {
+        if (!isAuthenticated || showWarningDialog || document.hidden) return;
+
+        const now = Date.now();
+        lastActivity.current = now;
 
         const tokenExp = localStorage.getItem("token_expiration");
         if (!tokenExp) return;
 
-        const timeLeft = Number(tokenExp) * 1000 - Date.now();
+        const timeLeft = Number(tokenExp) * 1000 - now;
         const refreshAfter = localStorage.getItem("token_refresh_after");
 
         // Older sessions may lack a refresh timestamp.
         const shouldRefresh = refreshAfter === null
-            ? timeLeft < (LOGOUT_TIME_LIMIT - 1) * 60 * 1000
-            : Date.now() >= Number(refreshAfter);
-        if (timeLeft > 0 && shouldRefresh && Date.now() >= retryAfter.current) {
-            await refreshToken();
+            ? timeLeft < SESSION_WINDOW_MS - REFRESH_INTERVAL_MS
+            : now >= Number(refreshAfter);
+        if (timeLeft > 0 && shouldRefresh && now >= retryAfter.current) {
+            void refreshToken();
         }
 
     }, [isAuthenticated, showWarningDialog, refreshToken]);
 
-    // Attach activity listeners (mousemove, click, keydown)
     useEffect(() => {
-        window.addEventListener("mousemove", handleUserActivity);
-        window.addEventListener("click", handleUserActivity);
-        window.addEventListener("keydown", handleUserActivity);
+        const activityEvents = ["mousemove", "pointerdown", "click", "keydown", "scroll"];
+        const options = { capture: true, passive: true };
+        activityEvents.forEach((event) => window.addEventListener(event, handleUserActivity, options));
 
         return () => {
-            window.removeEventListener("mousemove", handleUserActivity);
-            window.removeEventListener("click", handleUserActivity);
-            window.removeEventListener("keydown", handleUserActivity);
+            activityEvents.forEach((event) => window.removeEventListener(event, handleUserActivity, options));
         };
     }, [handleUserActivity]);
 
@@ -202,16 +201,24 @@ const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
                 return;
             }
 
-            // If less than LOGOUT_TIME_WARNING minutes remain, show the Radix AlertDialog (once)
-            if (timeLeft < LOGOUT_TIME_WARNING * 60 * 1000 && !warningShown) {
-                setWarningShown(true);
-                setShowWarningDialog(true);
-
+            // A different tab can renew the shared session while the warning is open.
+            if (timeLeft >= LOGOUT_TIME_WARNING * 60_000) {
+                setShowWarningDialog(false);
+                return;
             }
+            if (showWarningDialog || pendingRefresh.current?.token === localStorage.getItem('authToken')) return;
+
+            const now = Date.now();
+            const recentlyActive = lastActivity.current !== null && now - lastActivity.current < REFRESH_INTERVAL_MS;
+            if (!document.hidden && recentlyActive && retryAfter.current === 0) {
+                void refreshToken();
+                return;
+            }
+            setShowWarningDialog(true);
         }, 15_000); // check every 15s
 
         return () => clearInterval(intervalId);
-    }, [isAuthenticated, warningShown, logout]);
+    }, [isAuthenticated, showWarningDialog, logout, refreshToken]);
 
 
 
@@ -223,7 +230,6 @@ const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
         setRefreshWarning('');
         if (await refreshToken()) {
             setShowWarningDialog(false);
-            setWarningShown(false);
         } else if (localStorage.getItem('authToken')) {
             setRefreshWarning('Could not renew your session. Check your connection and try again.');
         }

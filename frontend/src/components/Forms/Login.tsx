@@ -57,8 +57,7 @@ export default function Login() {
             if (response.status === 200) {
                 const result = response.data;
                 const token = result.access_token;
-                const expiration = Math.floor(Date.now() / 1000) + 3 * 60;
-                storeSessionToken(token, expiration);
+                storeSessionToken(token);
                 setAuth(true);
                 const userData = await getUserData();
                 if (userData) {

@@ -1,6 +1,7 @@
 import React from 'react';
 import rulerMask from 'src/assets/img/ruler-mask-tile.svg?url';
 import PageRuler from '../shared/PageRuler';
+import { HOURS_ROWS } from '../shared/forgeLocation';
 
 import './Hours.scss';
 
@@ -22,7 +23,21 @@ const Hours: React.FC = () => (
     <div className="hours-page">
         <PageRuler src={rulerMask} color="var(--color-red)" width={70} zIndex={2} />
 
-        <div className="hours-calendar">
+        <header className="hours-intro">
+            <h1>The Forge Hours</h1>
+            <p>Volunteers staff the shop. Check the calendar for this week’s shifts before you visit.</p>
+            <h2>Typical hours</h2>
+            <dl className="hours-intro__schedule">
+                {HOURS_ROWS.map(({ day, value, href }) => (
+                    <div key={day}>
+                        <dt>{day}</dt>
+                        <dd>{href ? <a href="#hours-calendar">{value}</a> : value}</dd>
+                    </div>
+                ))}
+            </dl>
+        </header>
+
+        <div className="hours-calendar" id="hours-calendar">
             <iframe
                 className="hours-calendar__frame"
                 src={CALENDAR_EMBED_SRC}

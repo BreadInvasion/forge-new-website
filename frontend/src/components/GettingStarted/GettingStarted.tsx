@@ -1,5 +1,7 @@
 import React, { useLayoutEffect, useRef } from 'react';
+import { Link } from 'react-router-dom';
 import rulerMask from 'src/assets/img/ruler-mask-tile.svg?url';
+import useAuth from '../Auth/useAuth';
 import PageRuler, { DEFAULT_RULER_REPEAT_HEIGHT } from '../shared/PageRuler';
 import StepNav from './components/StepNav';
 import FileTypes from './sections/FileTypes';
@@ -12,6 +14,8 @@ import './styles/GettingStarted.scss';
 
 export default function GettingStarted() {
     const pageRef = useRef<HTMLDivElement>(null);
+    const { isAuthenticated } = useAuth();
+    const machineForm = '/myforge/create';
 
     useLayoutEffect(() => {
         const page = pageRef.current;
@@ -56,6 +60,13 @@ export default function GettingStarted() {
                         Everything you need to know before your first visit — what machines we
                         have, where to find us, what files to bring, and what materials cost.
                     </p>
+                    <Link
+                        className="gs-button gs-button--hero"
+                        to={isAuthenticated ? machineForm : '/login'}
+                        state={isAuthenticated ? undefined : { from: { pathname: machineForm } }}
+                    >
+                        Use a Machine
+                    </Link>
                 </div>
             </header>
 

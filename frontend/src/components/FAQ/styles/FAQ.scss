@@ -202,6 +202,10 @@ $divider: #e2e8f0;
 .faq-item__answer {
     margin: 0;
     padding: 0 var(--space-5) var(--space-5);
+
+    p { margin: 0; }
+    ul { margin: var(--space-2) 0; }
+    a { color: var(--color-navy-mid); }
     font-family: var(--font-display), 'Funnel Display', sans-serif;
     font-weight: 500;
     font-size: var(--text-base);

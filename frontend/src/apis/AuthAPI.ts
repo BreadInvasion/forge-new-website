@@ -11,6 +11,7 @@ export const AuthAPI = {
         return authApi.request({
             url: "/refresh",
             method: "GET",
+            timeout: 10_000,
             headers: {
                 "Content-Type": "application/json",
                 Authorization: `Bearer ${localStorage.getItem("authToken")}`,

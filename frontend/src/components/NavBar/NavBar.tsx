@@ -34,6 +34,9 @@ const UserMenu: React.FC<NavBarProps> = ({ user, isAuthed }) => {
           <NavMenu.Link className="link" href="/myforge">
             Summary
           </NavMenu.Link>
+          <NavMenu.Link className="link" href="/myforge/create">
+            Create
+          </NavMenu.Link>
           <NavMenu.Link className="link" href="/" onSelect={() => logout()}>
             Logout
           </NavMenu.Link>

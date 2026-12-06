@@ -301,6 +301,16 @@ $bp-ruler: 768px;
         outline-offset: 2px;
     }
 
+    &--hero {
+        align-self: flex-start;
+        min-width: 0;
+        min-height: 44px;
+        border-color: transparent;
+        font-size: var(--text-lg);
+
+        &:focus-visible { outline-color: var(--color-white); }
+    }
+
     &--under {
         min-width: 0;
         margin-top: var(--space-6);
