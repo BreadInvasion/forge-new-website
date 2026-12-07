@@ -136,6 +136,12 @@ const StatusPage: React.FC = () => {
         [groupNames],
     );
 
+    const menuOrder = [...new Set(filters.flatMap((group) => group.value))];
+    const orderedActiveFilters = [
+        ...menuOrder.filter((filter) => activeFilters.includes(filter)),
+        ...activeFilters.filter((filter) => !menuOrder.includes(filter)),
+    ];
+
     const toggleFilter = useCallback((value: string) => {
         setActiveFilters((prev) =>
             prev.includes(value) ? prev.filter((f) => f !== value) : [...prev, value],
@@ -194,6 +200,7 @@ const StatusPage: React.FC = () => {
 
     return (
         <div className="status-page">
+            <h1 className="visually-hidden">Machine Status</h1>
             <PageRuler src={rulerMask} color="var(--color-navy)" width={79} zIndex={2} />
             <div className="status-page__inner">
                 <Toolbar
@@ -211,7 +218,7 @@ const StatusPage: React.FC = () => {
                     {activeFilters.length > 0 && (
                         <div className="status-filters">
                             Filters:
-                            {activeFilters.map((filter) => (
+                            {orderedActiveFilters.map((filter) => (
                                 <button
                                     type="button"
                                     key={filter}
@@ -241,6 +248,7 @@ const StatusPage: React.FC = () => {
                         </p>
                     )}
 
+                    <h2 className="visually-hidden">Machines</h2>
                     <div className="status-grid">
                         {filteredMachines.map((machine) => (
                             <MachineCard

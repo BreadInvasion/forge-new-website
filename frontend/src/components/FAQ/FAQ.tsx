@@ -97,6 +97,9 @@ export default function FAQ() {
                         {TRAININGS.map((deck) => (
                             <li className="faq-slide" key={deck.src}>
                                 <h3 className="faq-slide__title">{deck.title}</h3>
+                                <a className="faq-slide__link" href={deck.src.replace(/\/embed\?$/, '/edit')}>
+                                    Open {deck.title} in Google Slides
+                                </a>
                                 <div className="faq-slides__frame">
                                     <iframe
                                         src={deck.src}

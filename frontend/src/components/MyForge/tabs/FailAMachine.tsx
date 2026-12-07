@@ -76,7 +76,7 @@ const TitleBand = styled.div`
     flex-shrink: 0;
 `;
 
-const Title = styled.h2`
+const Title = styled.h1`
     font-family: var(--font-display, 'Funnel Display', sans-serif);
     font-size: clamp(20px, 2.5vw, 28px);
     font-weight: 700;
@@ -97,20 +97,16 @@ const FieldsArea = styled.div`
 `;
 
 const FieldRow = styled.div`
-    display: flex;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: center;
-    gap: 20px;
-    padding: 6px 10px;
+    gap: 16px;
+    padding: 6px 0;
     width: 100%;
-    justify-content: flex-end;
 
     @media screen and (max-width: 600px) {
-        flex-direction: column;
-        align-items: stretch;
+        grid-template-columns: minmax(0, 1fr);
         gap: 6px;
-        padding: 6px 0;
-
-        select, input, div { width: 100%; }
     }
 `;
 
@@ -119,13 +115,12 @@ const FieldLabel = styled.label`
     font-size: clamp(14px, 1.5vw, 20px);
     font-weight: 700;
     color: ${C.black};
-    white-space: nowrap;
-    flex-shrink: 0;
+    overflow-wrap: anywhere;
 `;
 
 const FieldInput = styled.input`
     height: 32px;
-    width: clamp(120px, 25vw, 300px);
+    width: 100%;
     border: 2px solid ${C.black};
     border-radius: 5px;
     background: ${C.white};
@@ -149,7 +144,7 @@ const FieldInput = styled.input`
 
 const FieldSelect = styled.select`
     height: 32px;
-    width: clamp(120px, 25vw, 300px);
+    width: 100%;
     border: 2px solid ${C.black};
     border-radius: 5px;
     background: ${C.white};
@@ -504,12 +499,11 @@ export const FailAMachineForm: React.FC = () => {
                             )}
 
                             <FieldRow>
-                                <FieldLabel htmlFor="error-message">Error Message</FieldLabel>
+                                <FieldLabel htmlFor="error-message">What went wrong?</FieldLabel>
                                 <FieldInput
                                     id="error-message"
                                     type="text"
                                     value={printerErrorMessage}
-                                    placeholder="Printer Error Message"
                                     onChange={(e) => setPrinterErrorMessage(e.target.value)}
                                     required
                                 />

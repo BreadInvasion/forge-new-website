@@ -245,6 +245,13 @@ $divider: #e2e8f0;
     color: var(--color-navy-mid);
 }
 
+.faq-slide__link {
+    display: inline-block;
+    margin-bottom: var(--space-2);
+    color: var(--color-navy-mid);
+    text-decoration: underline;
+}
+
 .faq-slides__frame {
     overflow: hidden;
     border: 1px solid var(--color-navy-light);

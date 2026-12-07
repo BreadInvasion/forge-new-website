@@ -6,11 +6,13 @@ $bp-ruler: 768px;
 $bp-mobile: 640px;
 
 .status-page {
+    --page-top-rule-width: 4px;
+    --page-ruler-mask-y: calc(0px - var(--page-top-rule-width));
     position: relative;
     flex: 1 0 auto;
     display: flex;
     flex-direction: column;
-    border-top: 4px solid var(--color-red);
+    border-top: var(--page-top-rule-width) solid var(--color-red);
     background: linear-gradient(to bottom, var(--color-white), var(--color-border));
     font-family: var(--font-display), 'Funnel Display', sans-serif;
     overflow-x: hidden;
@@ -122,8 +124,8 @@ $bp-mobile: 640px;
 
 .status-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(166px, 1fr));
-    gap: 16px;
+    grid-template-columns: repeat(auto-fill, minmax(216px, 1fr));
+    gap: 20px;
 
     @media (max-width: #{$bp-mobile}) {
         grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr));
@@ -145,6 +147,10 @@ $bp-mobile: 640px;
     display: flex;
     align-items: center;
     flex-wrap: wrap;
+    max-height: 8rem;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    padding: 3px;
     gap: 8px;
     font-size: var(--text-base);
     font-weight: 600;
@@ -155,6 +161,8 @@ $bp-mobile: 640px;
     display: inline-flex;
     align-items: center;
     gap: 6px;
+    max-width: 100%;
+    overflow-wrap: anywhere;
     min-height: 32px;
     padding: 4px 10px;
     border: 1px solid var(--color-navy);
@@ -182,15 +190,29 @@ $bp-mobile: 640px;
     position: relative;
     z-index: 20;
     width: min(320px, calc(100vw - 24px));
+    max-height: min(70vh, var(--radix-popover-content-available-height, 70vh));
     display: flex;
     flex-direction: column;
-    gap: 16px;
-    padding: 16px;
+    padding: 40px 12px 12px;
     border: 1.5px solid var(--color-border);
     border-radius: var(--radius-md);
     background-color: var(--color-white);
     box-shadow: 0 8px 24px rgba(17, 28, 54, 0.18);
     font-family: var(--font-display), 'Funnel Display', sans-serif;
+}
+
+.status-filter-popover__body {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-height: 0;
+    padding: 3px;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+}
+
+.status-filter-popover__section {
+    flex: 0 0 auto;
 }
 
 .status-filter-popover__title {
@@ -339,8 +361,10 @@ $bp-mobile: 640px;
 
 .machine-card__row {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 5px;
+    justify-content: center;
+    gap: 2px 5px;
     padding: 2px 5px;
     max-width: 100%;
 }
@@ -354,22 +378,21 @@ $bp-mobile: 640px;
     white-space: nowrap;
 }
 
-.machine-card__colon {
-    flex: 0 0 auto;
-    font-size: 10px;
-    font-weight: 700;
-    color: var(--color-black);
-}
-
 .machine-card__value {
     margin: 0;
     min-width: 0;
+    max-width: 100%;
     font-size: var(--text-sm);
     font-weight: 700;
     color: var(--color-black);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
+}
+
+@media (min-width: #{$bp-mobile + 1}) {
+    .status-grid .machine-card {
+        min-height: 140px;
+        padding: 12px;
+    }
 }
 
 .machine-card__progress {
@@ -467,6 +490,7 @@ $bp-mobile: 640px;
 
 .status-panel {
     flex: 1 1 0;
+    min-width: 0;
     display: flex;
     flex-direction: column;
     align-items: center;

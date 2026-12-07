@@ -82,7 +82,6 @@ $bp-ruler: 768px;
     inset: auto 0 0;
     height: 3px;
     background-color: var(--color-red);
-    transform: translateY(var(--divider-shift, 0px));
     z-index: 1;
     pointer-events: none;
 }
@@ -231,6 +230,38 @@ $bp-ruler: 768px;
 
 .gs-section__heading { max-width: 640px; }
 
+@media (min-width: #{$bp-ruler + 1}) {
+    .gs-section__header--with-action {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        row-gap: 0;
+
+        .gs-section__heading { display: contents; }
+
+        .gs-section__step {
+            grid-column: 1;
+            grid-row: 1;
+            margin-bottom: var(--space-3);
+        }
+
+        .gs-section__title {
+            grid-column: 1;
+            grid-row: 2;
+            margin-top: 0;
+        }
+
+        .gs-section__subtitle {
+            grid-column: 1;
+            grid-row: 3;
+        }
+
+        .gs-button--section {
+            grid-column: 2;
+            grid-row: 2;
+        }
+    }
+}
+
 .gs-section__step {
     margin: 0;
     font-family: var(--font-display), 'Funnel Display', sans-serif;
@@ -309,9 +340,8 @@ $bp-ruler: 768px;
         &:focus-visible { outline-color: var(--color-white); }
     }
 
-    &--under {
+    &--section {
         min-width: 0;
-        margin-top: var(--space-6);
         padding: 0 28px;
         font-size: var(--text-2xl);
     }
@@ -409,7 +439,6 @@ $bp-ruler: 768px;
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-12);
-    margin-bottom: var(--space-8);
 
     .material-card {
         flex: 1 1 250px;
@@ -813,7 +842,6 @@ $bp-ruler: 768px;
 
     .gs-page .gs-pricing {
         gap: var(--space-3);
-        margin-bottom: 0;
 
         .material-card { flex-basis: 100%; max-width: none; padding-inline: 16px; }
         .material-card__name { padding: 12px 0; font-size: var(--text-lg); }
@@ -821,7 +849,10 @@ $bp-ruler: 768px;
         .material-card__label { font-size: var(--text-base); letter-spacing: normal; }
     }
 
-    .gs-button--under { font-size: var(--text-lg); }
+    .gs-button--section {
+        align-self: flex-end;
+        font-size: var(--text-lg);
+    }
 
     .gs-cards--machines { display: grid; gap: var(--space-4); }
     .gs-machine { max-width: none; min-height: 0; padding-top: 16px; }

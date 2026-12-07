@@ -62,7 +62,7 @@ const Admin: React.FC = () => {
                     ))}
                 </ul>
             </nav>
-            <main className="admin-content">
+            <div className="admin-content">
                 <header className="admin-heading">
                     <h1>Admin</h1>
                     <CurrentRole />
@@ -76,7 +76,7 @@ const Admin: React.FC = () => {
                         <Route path="*" element={<Navigate to={sections[0].path} replace />} />
                     </Routes>
                 </Suspense>
-            </main>
+            </div>
         </div>
     );
 };

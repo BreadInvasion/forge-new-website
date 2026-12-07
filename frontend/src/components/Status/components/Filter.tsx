@@ -27,28 +27,30 @@ const Filter: React.FC<FilterProps> = ({ filters, activeFilters, toggleFilter })
         </Popover.Trigger>
         <Popover.Portal>
             <Popover.Content className="status-filter-popover" sideOffset={8} collisionPadding={12}>
-                {filters.map((group) => (
-                    <div className="status-filter-popover__section" key={group.name}>
-                        <h3 className="status-filter-popover__title">{group.name}</h3>
-                        <div className="status-filter-popover__group">
-                            {group.value.length === 0 ? (
-                                <p className="status-filter-popover__empty">None available.</p>
-                            ) : (
-                                group.value.map((value) => (
-                                    <button
-                                        type="button"
-                                        key={value}
-                                        className="status-filter-chip"
-                                        aria-pressed={activeFilters.includes(value)}
-                                        onClick={() => toggleFilter(value)}
-                                    >
-                                        {value}
-                                    </button>
-                                ))
-                            )}
+                <div className="status-filter-popover__body">
+                    {filters.map((group) => (
+                        <div className="status-filter-popover__section" key={group.name}>
+                            <h3 className="status-filter-popover__title">{group.name}</h3>
+                            <div className="status-filter-popover__group">
+                                {group.value.length === 0 ? (
+                                    <p className="status-filter-popover__empty">None available.</p>
+                                ) : (
+                                    group.value.map((value) => (
+                                        <button
+                                            type="button"
+                                            key={value}
+                                            className="status-filter-chip"
+                                            aria-pressed={activeFilters.includes(value)}
+                                            onClick={() => toggleFilter(value)}
+                                        >
+                                            {value}
+                                        </button>
+                                    ))
+                                )}
+                            </div>
                         </div>
-                    </div>
-                ))}
+                    ))}
+                </div>
                 <Popover.Close
                     className="status-filter-popover__close"
                     aria-label="Close filter menu"

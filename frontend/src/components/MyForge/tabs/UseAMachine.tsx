@@ -138,7 +138,7 @@ export const DynamicMachineForm: React.FC = () => {
 
     function updateStatus(message: string, type: string) {
         setStatus({ text: message, type: type as "error" | "success" | "warning" | ""});
-        try { document.getElementById('status-text')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch {console.log('Failed to display status text')}
+        if (message) document.getElementById('status-text')?.scrollIntoView?.({ block: 'center' });
     }
     function clearStatus() {updateStatus("", "");}
 
@@ -151,12 +151,40 @@ export const DynamicMachineForm: React.FC = () => {
         setConfirmCharge(false);
     }, [slotValues, formData.hours, formData.minutes, formData.reprint, selectedMachineId]);
 
+    const getMaterialError = () => {
+        for (const slot of schema?.resource_slots ?? []) {
+            const value = slotValues.find((entry) => entry.slot_id === slot.resource_slot_id) ?? blankSlot(slot.resource_slot_id);
+            const amount = Number(value.amount);
+            if (!Number.isFinite(amount) || amount < 0) {
+                return `Please enter a valid quantity for ${slot.display_name}.`;
+            }
+            if (value.own && !slot.allow_own_material) {
+                return `${slot.display_name} does not allow personal material.`;
+            }
+            if (!slot.allow_empty && amount === 0 && !value.own) {
+                return `Please enter an amount greater than 0 for ${slot.display_name}.`;
+            }
+            if ((!slot.allow_empty || amount > 0 || value.own || value.resource_id) &&
+                !slot.valid_resources.some((resource) => resource.id === value.resource_id)) {
+                return `Please select a material for ${slot.display_name}.`;
+            }
+        }
+        return '';
+    };
+
     /**
      * Handle Form Submission
      */
     const handleSubmit = async (event: FormEvent) => {
         event.preventDefault();
         if (submitting || page !== LAST_PAGE || !schema) return;
+
+        const materialError = getMaterialError();
+        if (materialError) {
+            setPage(2);
+            updateStatus(materialError, "error");
+            return;
+        }
 
         if (!formData.policy) {
             updateStatus("Please accept the usage policy.", "error");
@@ -244,20 +272,6 @@ export const DynamicMachineForm: React.FC = () => {
         }
     };
 
-    const validateResourceUsage = (slotValue: ResourceSlotElement) => {
-        const slot = schema?.resource_slots.find((resource) => resource.resource_slot_id === slotValue.slot_id);
-        const displayName = slot?.display_name;
-        if (slot && !slot.allow_own_material && slotValue.own) {
-            return `${displayName} does not allow personal material.`
-        }
-
-        if (slot && !slot.allow_empty && slotValue.amount <= 0 && !slotValue.own) {
-            return `Please enter an amount greater than 0 for ${displayName}.`
-        }
-
-        return null;
-    }
-
     const handlePageChange = (page: number) => {
         if (page > 2 && !schema) return;
         //Check if machine is selected
@@ -270,14 +284,9 @@ export const DynamicMachineForm: React.FC = () => {
         let amountWarning = "";
 
         if (page == 3) {
-            const invalidSlot = slotValues.find((slot) => validateResourceUsage(slot));
-            if (invalidSlot) {
-                updateStatus(validateResourceUsage(invalidSlot) ?? "You should never see this message! Please contact the site administrators.", "error");
-                return;
-            }
-
-            if (slotValues.some((slot) => Number(slot.amount) < 0)) {
-                updateStatus("Please enter a valid amount of material", "error");
+            const materialError = getMaterialError();
+            if (materialError) {
+                updateStatus(materialError, "error");
                 return;
             }
 
@@ -586,10 +595,10 @@ const ResourceSlot: React.FC<ResourceSlotProps> = ({ slot, value, setSlotValue, 
             <AdminField label="Estimated Cost" htmlFor={`${idBase}-cost`}>
                 <output id={`${idBase}-cost`} className="usage-card__cost">{"$" + cost.toFixed(2)}</output>
             </AdminField>
-            <div className="admin-form__check">
+            {(slot.allow_own_material || selectedDetails.own) && <div className="admin-form__check">
                 <input id={`${idBase}-own`} type="checkbox" name="own" checked={!!selectedDetails.own} onChange={handleChange} />
                 <label htmlFor={`${idBase}-own`}>Are you using your own material?</label>
-            </div>
+            </div>}
         </section>
     );
 };

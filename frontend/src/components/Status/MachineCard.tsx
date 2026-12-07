@@ -92,10 +92,9 @@ interface MachineCardProps {
 
 const Row: React.FC<{ label: string; value: string }> = ({ label, value }) => (
     <div className="machine-card__row">
-        <dt className="machine-card__label">{label}</dt>
-        <span className="machine-card__colon" aria-hidden="true">
-            :
-        </span>
+        <dt className="machine-card__label">
+            {label}<span aria-hidden="true">:</span>
+        </dt>
         <dd className="machine-card__value" title={value}>
             {value}
         </dd>

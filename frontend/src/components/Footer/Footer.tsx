@@ -39,7 +39,7 @@ export default function Footer() {
       <div className="footer-inner">
         {/* ── Brand ── */}
         <div className="footer-col">
-          <h3 className="footer-col-label">The Forge</h3>
+          <h2 className="footer-col-label">The Forge</h2>
           <p className="footer-brand-title">
             THE FORGE | The MILL<br></br>Rensselaer Polytechnic Institute
             <br></br>School of Engineering
@@ -63,7 +63,7 @@ export default function Footer() {
         {/* ── Contacts ── */}
         {footerContacts.map((contact) => (
           <div className="footer-col" key={contact.name}>
-            <h3 className="footer-col-label">{contact.label}</h3>
+            <h2 className="footer-col-label">{contact.label}</h2>
             <p className="footer-contact-name">{contact.name}</p>
             {contact.role && (
               <p className="footer-contact-role">{contact.role}</p>
@@ -82,7 +82,7 @@ export default function Footer() {
 
         {/* ── Links ── */}
         <div className="footer-col">
-          <h3 className="footer-col-label">Links</h3>
+          <h2 className="footer-col-label">Links</h2>
           <a className="footer-nav-link" href="/hours">
             Hours of Operation
           </a>

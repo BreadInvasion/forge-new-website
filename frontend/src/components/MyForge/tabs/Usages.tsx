@@ -41,7 +41,7 @@ const Usages: React.FC = () => {
 
     return (
         <div className='tab-column-cover align-center'>
-            <TableHead heading="My Usages" />
+            <TableHead heading="My Usages" headingAs="h1" />
             <Table<MachineUsage>
                 columnDefs={columns}
                 data={data}

@@ -157,7 +157,7 @@ export const NavBar: React.FC<NavBarProps> = ({ user, setAuth, isAuthed }) => {
 
         <Hamburger.default showAdmin={isAuthed && isAdmin(user)} />
 
-        <div className="separator horizontal" />
+        <li className="separator horizontal" aria-hidden="true" />
 
         <UserMenu user={user} setAuth={setAuth} isAuthed={isAuthed} />
 

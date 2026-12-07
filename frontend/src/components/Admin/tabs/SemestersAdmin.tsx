@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { isAxiosError } from 'axios';
 import { showAlert, showConfirm } from 'src/components/shared/SiteDialogs';
 import { AdminField, AdminFormDialog } from '../AdminForm';
 import { OmniAPI } from 'src/apis/OmniAPI';
@@ -49,15 +50,20 @@ const SemestersAdmin: React.FC = () => {
         setLoading(true);
         setLoadError('');
         try {
-            const list: Semester[] = await OmniAPI.getEvery('semesters');
+            const [list, active] = await Promise.all([
+                OmniAPI.getEvery('semesters'),
+                OmniAPI.get('semesters', 'current').catch((err: unknown) => {
+                    if (isAxiosError(err) && err.response?.status === 404) return null;
+                    throw err;
+                }),
+            ]);
             setSemesters(list);
+            setCurrent(active);
         } catch {
             setLoadError('Unable to load semesters. Please try again.');
         } finally {
             setLoading(false);
         }
-        const active = await OmniAPI.get('semesters', 'current').catch(() => null);
-        setCurrent(active);
     }, []);
 
     useEffect(() => {
@@ -126,6 +132,10 @@ const SemestersAdmin: React.FC = () => {
     };
 
     const remove = async (s: Semester) => {
+        if (current?.id === s.id) {
+            showAlert('Set a different semester as current before deleting this one.');
+            return;
+        }
         if (!(await showConfirm(`Delete ${semesterName(s)}? This cannot be undone.`, 'Delete semester', 'Delete'))) return;
         OmniAPI.delete('semesters', s.id)
             .then(load)
@@ -154,7 +164,11 @@ const SemestersAdmin: React.FC = () => {
             <div className="admin-semesters__current">
                 <p className="admin-semesters__eyebrow">CURRENT SEMESTER</p>
                 <p className="admin-semesters__name">{semesterName(current)}</p>
-                <p className="admin-semesters__note">Machine usages are charged to this semester.</p>
+                <p className="admin-semesters__note">
+                    {current
+                        ? 'Machine usages are charged to this semester. Set a different semester as current before deleting it.'
+                        : 'Select the semester that should receive new machine usage charges.'}
+                </p>
             </div>
 
             {loading ? (
@@ -171,7 +185,9 @@ const SemestersAdmin: React.FC = () => {
                                 <th>Season</th>
                                 <th>Year</th>
                                 <th>Status</th>
-                                {(canEdit || canDelete) && <th id="edit-col" aria-label="Actions" />}
+                                {(canEdit || canDelete) && (
+                                    <th id="edit-col" scope="col"><span className="visually-hidden">Actions</span></th>
+                                )}
                             </tr>
                         </thead>
                         <tbody>

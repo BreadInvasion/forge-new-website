@@ -92,17 +92,17 @@ export default function ResetPassword() {
     return (
         <div className='reset-password-container'>
             <form onSubmit={handleResetRequest}>
-                <img src={logoSvg} alt='Forge logo' className='form-logo' />
-                <label>{isRequestForm ? 'Reset Your Password' : 'Choose a New Password'}</label>
+                <img src={logoSvg} alt='' className='form-logo' />
+                <h1>{isRequestForm ? 'Reset Your Password' : 'Choose a New Password'}</h1>
                 <p className='description'>
                     {isRequestForm
                         ? 'Enter your RCSID and we will send you a password reset link.'
                         : 'Enter your RCSID and choose a new password for your Forge account.'}
                 </p>
 
-                {error && <div className='error-message'>{error}</div>}
+                {error && <div className='error-message' role='alert'>{error}</div>}
                 {success && (
-                    <div className='success-message'>
+                    <div className='success-message' role='status'>
                         {isRequestForm
                             ? 'Check your RPI email for a password reset link.'
                             : 'Password reset successfully'}
@@ -111,29 +111,41 @@ export default function ResetPassword() {
 
                 {(!token || isTokenValid) && !success && (
                     <>
-                        <input
-                            type='text'
-                            placeholder='RCSID'
-                            value={rcsid}
-                            onChange={(event) => setRcsid(event.target.value)}
-                            required
-                        />
+                        <div className='reset-password-field'>
+                            <label htmlFor='reset-rcsid'>RCSID</label>
+                            <input
+                                id='reset-rcsid'
+                                type='text'
+                                autoComplete='username'
+                                value={rcsid}
+                                onChange={(event) => setRcsid(event.target.value)}
+                                required
+                            />
+                        </div>
                         {!isRequestForm && (
                             <>
-                                <input
-                                    type='password'
-                                    placeholder='New password'
-                                    value={password}
-                                    onChange={(event) => setPassword(event.target.value)}
-                                    required
-                                />
-                                <input
-                                    type='password'
-                                    placeholder='Confirm new password'
-                                    value={confirmPassword}
-                                    onChange={(event) => setConfirmPassword(event.target.value)}
-                                    required
-                                />
+                                <div className='reset-password-field'>
+                                    <label htmlFor='reset-new-password'>New password</label>
+                                    <input
+                                        id='reset-new-password'
+                                        type='password'
+                                        autoComplete='new-password'
+                                        value={password}
+                                        onChange={(event) => setPassword(event.target.value)}
+                                        required
+                                    />
+                                </div>
+                                <div className='reset-password-field'>
+                                    <label htmlFor='reset-confirm-password'>Confirm new password</label>
+                                    <input
+                                        id='reset-confirm-password'
+                                        type='password'
+                                        autoComplete='new-password'
+                                        value={confirmPassword}
+                                        onChange={(event) => setConfirmPassword(event.target.value)}
+                                        required
+                                    />
+                                </div>
                             </>
                         )}
                         <div className='button-container'>
