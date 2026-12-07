@@ -36,18 +36,18 @@ const Hero = styled(HeroBanner)`
     min-height: var(--hero-h);
     --hero-gutter: max(0px, (100% - var(--max-width)) / 2);
 
-    & > div:has(h1) {
+    .hero-banner__content {
         margin-inline-start: var(--hero-gutter);
     }
 
     @media (min-width: 1301px) and (orientation: landscape) {
-        & > div:has(h1) {
+        .hero-banner__content {
             width: min(640px, 52%);
         }
     }
 
     @media (min-width: 1441px) and (orientation: landscape) {
-        & > div:has(> img) {
+        .hero-banner__desktop-art {
             left: calc(var(--hero-gutter) + 518px);
             right: var(--hero-gutter);
             mask-image: linear-gradient(to right, transparent, black 30%, black 94%, transparent);
@@ -57,13 +57,13 @@ const Hero = styled(HeroBanner)`
     @media (min-width: 769px) and (orientation: portrait) {
         flex-direction: column;
 
-        & > div:has(h1) {
+        .hero-banner__content {
             width: 100%;
             justify-content: flex-start;
             padding: clamp(48px, 7svh, 96px) 48px 0 clamp(100px, 13vw, 140px);
         }
 
-        & > div:has(> img) {
+        .hero-banner__desktop-art {
             inset: 35% 0 0;
             -webkit-mask-image: linear-gradient(to bottom, transparent, black 38%);
             mask-image: linear-gradient(to bottom, transparent, black 38%);
@@ -77,7 +77,7 @@ const Hero = styled(HeroBanner)`
     @media (max-width: 768px) {
         min-height: 0;
 
-        & > div:has(h1) {
+        .hero-banner__content {
             padding: clamp(24px, 6svh, 50px) 32px clamp(28px, 14svh, 180px);
         }
     }

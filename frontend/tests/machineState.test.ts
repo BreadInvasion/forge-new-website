@@ -172,8 +172,8 @@ describe('matchesStatusFilter', () => {
         expect(matchesStatusFilter(machine(), 'Available')).toBe(true);
         expect(matchesStatusFilter(machine({ failed: true }), 'Failed')).toBe(true);
         expect(matchesStatusFilter(machine({ disabled: true }), 'Disabled')).toBe(true);
-        expect(matchesStatusFilter(machine({ maintenance_mode: true }), 'Maintenance')).toBe(true);
-        expect(matchesStatusFilter(machine(usage(10, 60)), 'In Progress')).toBe(true);
+        expect(matchesStatusFilter(machine({ maintenance_mode: true }), 'Under Maintenance')).toBe(true);
+        expect(matchesStatusFilter(machine(usage(10, 60)), 'In Use')).toBe(true);
         expect(matchesStatusFilter(machine(usage(90, 60)), 'Completed')).toBe(true);
     });
 
@@ -183,17 +183,17 @@ describe('matchesStatusFilter', () => {
 
     it('does not count a disabled machine with an open usage as in progress', () => {
         // The regression this suite exists for: the card read "Disabled"
-        // while the In Progress filter still selected it.
+        // while the In Use filter still selected it.
         const m = machine({ ...usage(10, 60), disabled: true });
         expect(getStatusText(m)).toBe('Disabled');
-        expect(matchesStatusFilter(m, 'In Progress')).toBe(false);
+        expect(matchesStatusFilter(m, 'In Use')).toBe(false);
         expect(matchesStatusFilter(m, 'Disabled')).toBe(true);
     });
 
     it('does not count a running machine as under maintenance', () => {
         const m = machine({ ...usage(10, 60), maintenance_mode: true });
         expect(getStatusText(m)).toBe('In Use');
-        expect(matchesStatusFilter(m, 'Maintenance')).toBe(false);
+        expect(matchesStatusFilter(m, 'Under Maintenance')).toBe(false);
     });
 });
 
@@ -254,14 +254,14 @@ describe('the filters and the cards agree', () => {
     });
 
     it('selects the filter that matches the label the card shows', () => {
-        // In Progress and Completed are the one mode split in two, so both map
-        // back to the two labels getStatusText uses for it.
+        // In Use and Completed are the one mode split in two. Every filter is
+        // named after the label the card shows, so the table is one to one.
         const labelFor: Record<string, string[]> = {
-            'In Progress': ['In Use'],
+            'In Use': ['In Use'],
             Completed: ['Completed'],
             Available: ['Available'],
             Failed: ['Failed'],
-            Maintenance: ['Under Maintenance'],
+            'Under Maintenance': ['Under Maintenance'],
             Disabled: ['Disabled'],
         };
 

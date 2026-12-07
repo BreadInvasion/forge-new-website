@@ -122,7 +122,7 @@ const aemenu = (props: aemenuprops): [ReactNode, (state: boolean, user: User | n
             busy={busy}
             error={error}
         >
-            <AdminField label="RCS ID" htmlFor="user-rcsid">
+            <AdminField label="RCSID" htmlFor="user-rcsid">
                 <input id="user-rcsid" value={RCSID} onChange={e => setRCSID(e.target.value)} maxLength={32} pattern="[a-zA-Z0-9]+" readOnly={!canEditIdentifiers} required />
             </AdminField>
             <AdminField label="RIN" htmlFor="user-rin">
@@ -189,7 +189,7 @@ const UserDetails: React.FC<{ user: User | null; onClose: () => void }> = ({ use
         >
             {user && (
                 <dl className="admin-form__info">
-                    <AdminInfoRow label="RCS ID">{user.RCSID}</AdminInfoRow>
+                    <AdminInfoRow label="RCSID">{user.RCSID}</AdminInfoRow>
                     <AdminInfoRow label="RPI Email">{`${user.RCSID}@rpi.edu`}</AdminInfoRow>
                     <AdminInfoRow label="RIN">{user.RIN}</AdminInfoRow>
                     <AdminInfoRow label="Major">{formatCell(user.major)}</AdminInfoRow>
@@ -284,7 +284,7 @@ const Users: React.FC = () => {
                 rowKey={(u) => u.id}
                 itemNoun="users"
                 searchLabel="Search users"
-                searchPlaceholder="Search name, RCS ID, RIN, major…"
+                searchPlaceholder="Search name, RCSID, RIN, major…"
                 onEdit={(u) => { setOpen(true, u); }}
                 canEdit={canEdit}
                 onRowClick={setSelectedUser}

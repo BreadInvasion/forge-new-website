@@ -33,7 +33,7 @@ const formFields = [
     },
     {
         type: "text",
-        label: "RCS ID",
+        label: "RCSID",
         id: "rcsid",
     },
     {
@@ -118,7 +118,7 @@ export default function Register() {
         }
 
         if (formValues["rcsid"].length < 1){
-            showAlert("Please enter your RCS ID");
+            showAlert("Please enter your RCSID");
             return;
         }
 
@@ -136,7 +136,7 @@ export default function Register() {
 
         //Check if bursar acknowledgement is checked
         if (!formValues["bursar-acknowledgement"]) {
-            showAlert("Please acknowledge the bursar charge");
+            showAlert("Please acknowledge the membership fee");
             return;
         }
 

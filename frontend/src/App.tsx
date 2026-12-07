@@ -117,9 +117,10 @@ export default function App() {
                         </ProtectedRoute>
                     } />
                     <Route path="*" element={
-                        <div>
-                            <h1>404</h1>
-                            <p>Page not found</p>
+                        <div className="flex-column-cover">
+                            <h1>Page not found</h1>
+                            <p>That link may be out of date, or the page may have moved.</p>
+                            <a href="/">Go to the home page</a>
                         </div>
                     } />
                 </Routes>

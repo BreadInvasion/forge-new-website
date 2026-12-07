@@ -46,17 +46,55 @@
   position: relative;
 }
 
+// The brand area holds two links, so the padding and the centring that used
+// to sit on .logo-link live here; .logo-link keeps only the gap between the
+// logos and the wordmark.
+.nav-brand {
+  display: flex;
+  align-items: center;
+  align-self: center;
+  padding-right: 1rem;
+  flex-shrink: 0;
+  width: fit-content;
+}
+
+// Keeps the padding inside the home link, so clicking the space around the
+// logos still goes to the landing page.
 .logo-link {
   display: flex;
   justify-content: left;
   align-items: center;
-  align-self: center;
   gap: 0.75rem;
   text-decoration: none;
   background-color: transparent;
-  padding: 0.75rem 1rem;
-  flex-shrink: 0;
-  width: fit-content;
+  padding: 0.75rem 0 0.75rem 1rem;
+}
+
+.nav-mill-link {
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-decoration: none;
+  // Vertical padding on an inline box grows the click target without moving
+  // anything, so the wordmark stays exactly where it was.
+  padding: 0.5rem 0;
+
+  &:hover,
+  &:focus-visible {
+    text-decoration: underline;
+  }
+}
+
+.nav-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 .logo-text {
@@ -178,21 +216,8 @@
   transition: nav.$layout-transition-speed ease;
 }
 
-.user-trigger:has(.hamburger-icon) {
-  width: 0;
-  height: 0;
-  scale: -20%;
-  transform: translate(100pt);
-  opacity: 0;
-  transition-duration: nav.$layout-transition-speed;
-  position: absolute;
-  z-index: -3;
-}
-
-.hamburger-icon {
-  position: absolute;
-  width: 15pt;
-  height: 20pt;
+.mobile-nav-item {
+  display: none;
 }
 
 .user-trigger[data-state="open"] .dropdown-spinner {
@@ -371,22 +396,13 @@
   .logo-text {
     display: none;
   }
+  .mobile-nav-item {
+    display: flex;
+  }
   .hamburger-icon {
-    position: static;
-    transform: translate(0);
     margin-right: 0.2rem;
-    opacity: 1;
     width: 18pt;
     height: 18pt;
-  }
-  .user-trigger:has(.hamburger-icon) {
-    transform: translate(0);
-    position: relative;
-    width: auto;
-    height: auto;
-    scale: 100%;
-    opacity: 1;
-    z-index: 999;
   }
   .separator {
     margin-left: 0;
@@ -401,8 +417,11 @@
 }
 
 @media screen and (max-width: 480px) {
+  .nav-brand {
+    padding-right: 0.25rem;
+  }
   .logo-link {
-    padding: 0.5rem 0.25rem 0.5rem 0.75rem;
+    padding: 0.5rem 0 0.5rem 0.75rem;
     gap: 0.4rem;
   }
   .nav-rpi-lockup {

@@ -141,7 +141,7 @@ const UserRoles: React.FC = () => {
 
     const columnDefs: ColumnDef<RoleUserRow>[] = useMemo(() => [
         { key: 'name', label: 'Name', render: (u) => `${u.first_name} ${u.last_name}` },
-        { key: 'rcsid', label: 'RCS ID', render: (u) => u.RCSID },
+        { key: 'rcsid', label: 'RCSID', render: (u) => u.RCSID },
     ], []);
 
     const openAssign = () => {
@@ -221,7 +221,7 @@ const UserRoles: React.FC = () => {
                     rowKey={(u) => u.id}
                     itemNoun='users'
                     searchLabel='Search users with this role'
-                    searchPlaceholder='Search name or RCS ID…'
+                    searchPlaceholder='Search name or RCSID…'
                     onDelete={canChangeUserRoles ? onDelete : undefined}
                     canDelete={canChangeUserRoles}
                 />
@@ -241,7 +241,7 @@ const UserRoles: React.FC = () => {
                         list='assign-user-options'
                         value={userQuery}
                         onChange={(e) => setUserQuery(e.target.value)}
-                        placeholder={allUsers === null ? 'Loading users…' : 'Type a name or RCS ID'}
+                        placeholder={allUsers === null ? 'Loading users…' : 'Type a name or RCSID'}
                         autoComplete='off'
                         required
                     />

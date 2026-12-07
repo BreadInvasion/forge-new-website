@@ -21,19 +21,19 @@ const columns: ColumnDef<MachineUsage>[] = [
     { key: 'semester', label: 'Semester', render: (u) => u.semester ?? '—' },
     { key: 'duration', label: 'Duration', render: (u) => formatDuration(u.duration), sortValue: (u) => u.duration },
     { key: 'machine_name', label: 'Machine Name', render: (u) => u.machine_name },
-    { key: 'machine_type_name', label: 'Machine Type Name', render: (u) => u.machine_type_name ?? '—' },
+    { key: 'machine_type_name', label: 'Machine Type', render: (u) => u.machine_type_name ?? '—' },
     { key: 'cost', label: 'Cost', render: (u) => `$${Number(u.cost).toFixed(2)}`, sortValue: (u) => Number(u.cost) },
     { key: 'failed', label: 'Failed', render: (u) => u.failed ? 'Yes' : 'No' },
     {
         key: 'failed_at',
-        label: 'Failed At',
+        label: 'Failure Date',
         render: (u) => {
             const time = failureTime(u);
             return time === null ? '—' : failureDate.format(time);
         },
         sortValue: failureTime,
     },
-    { key: 'is_reprint', label: 'Is Reprint', render: (u) => u.is_reprint ? 'Yes' : 'No' },
+    { key: 'is_reprint', label: 'Reprint', render: (u) => u.is_reprint ? 'Yes' : 'No' },
 ];
 
 const Usages: React.FC = () => {

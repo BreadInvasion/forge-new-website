@@ -565,7 +565,7 @@ $bp-ruler: 768px;
 // Hours rows
 .gs-hours { margin: 0; }
 
-.gs-panel:has(.gs-hours) .gs-panel__head {
+.gs-panel--hours .gs-panel__head {
     background: linear-gradient(to right, var(--color-navy), var(--color-navy-mid));
 }
 

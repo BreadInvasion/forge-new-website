@@ -65,7 +65,7 @@ const aemenu = (props: aemenuprops): [ReactNode, (state: boolean, sem: Semester 
             return;
         }
         if (semesterType === undefined || calendarYear === undefined) {
-            showAlert('All fields must be populated!');
+            showAlert('All fields must be filled in.');
             return;
         }
         OmniAPI.create('semesters', { semester_type: semesterType, calendar_year: calendarYear })

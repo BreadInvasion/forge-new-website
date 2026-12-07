@@ -90,7 +90,7 @@ export default function Login() {
                 <AuthDivider />
                 <AuthFields>
                     <AuthField>
-                        <label htmlFor="login-rcsid">RCS ID</label>
+                        <label htmlFor="login-rcsid">RCSID</label>
                         <input
                             id="login-rcsid"
                             type="text"

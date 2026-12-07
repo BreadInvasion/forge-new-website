@@ -10,7 +10,12 @@ html, body {
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol";
     min-height: 100vh;
     position: relative;
+}
+
+html {
     overflow-x: hidden;
+    // Keep page-edge gestures from pulling the navbar or footer past the viewport.
+    overscroll-behavior-y: none;
 }
 
 button {

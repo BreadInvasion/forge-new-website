@@ -45,7 +45,7 @@ it('keeps Account IDs off Edit Profile even for authorized users and saves perso
         UserPermission.CAN_SEE_USERS,
     ]);
     expect(screen.queryByRole('region', { name: 'Account IDs' })).toBeNull();
-    expect(screen.queryByLabelText('RCS ID')).toBeNull();
+    expect(screen.queryByLabelText('RCSID')).toBeNull();
     expect(screen.queryByLabelText('RIN')).toBeNull();
 
     fireEvent.change(screen.getByLabelText('First name'), { target: { value: 'Updated' } });

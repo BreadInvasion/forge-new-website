@@ -2,6 +2,7 @@ import React from "react";
 import { matchPath, useLocation } from "react-router-dom";
 import "./Footer.scss";
 import footerContacts from "./footerContacts.json";
+import { DISCORD_INVITE } from "../shared/forgeLocation";
 
 // Converts "518-276-8295" -> "+15182768295" for tel: links
 const toTelHref = (phone: string) => `tel:+1${phone.replace(/\D/g, "")}`;
@@ -40,7 +41,7 @@ export default function Footer() {
         <div className="footer-col">
           <h3 className="footer-col-label">The Forge</h3>
           <p className="footer-brand-title">
-            THE FORGE | THE MILL<br></br>Rensselaer Polytechnic Institute
+            THE FORGE | The MILL<br></br>Rensselaer Polytechnic Institute
             <br></br>School of Engineering
           </p>
           <p className="footer-brand-sub">
@@ -87,7 +88,7 @@ export default function Footer() {
           </a>
           <a
             className="footer-nav-link"
-            href="https://discord.gg/WdJzzyXyWu"
+            href={DISCORD_INVITE}
             target="_blank"
             rel="noopener noreferrer"
           >

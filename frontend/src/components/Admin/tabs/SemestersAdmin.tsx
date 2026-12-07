@@ -242,7 +242,7 @@ const SemestersAdmin: React.FC = () => {
                 error={formError}
                 submitDisabled={!targetId}
             >
-                <AdminField label="Select A Semester" htmlFor="semester-target">
+                <AdminField label="Select a Semester" htmlFor="semester-target">
                     <select id="semester-target" value={targetId} onChange={(e) => setTargetId(e.target.value)} required>
                         <option value="" disabled>Select a semester</option>
                         {sorted.map((sem) => <option key={sem.id} value={sem.id}>{semesterName(sem)}</option>)}

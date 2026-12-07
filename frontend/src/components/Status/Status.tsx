@@ -13,11 +13,11 @@ import type { FilterGroupDef } from './components/Filter';
 import './styles/Status.scss';
 
 export const STATUS_FILTERS = [
-    'In Progress',
+    'In Use',
     'Completed',
     'Available',
     'Failed',
-    'Maintenance',
+    'Under Maintenance',
     'Disabled',
 ];
 
@@ -51,7 +51,7 @@ export const matchesStatusFilter = (machine: MachineProps, filter: string) => {
     const mode = getMode(machine);
     const progress = getProgress(machine.usage_start, machine.usage_duration);
     switch (filter) {
-        case 'In Progress':
+        case 'In Use':
             return mode === 'in_use' && progress < 100;
         case 'Completed':
             return mode === 'in_use' && progress === 100;
@@ -59,7 +59,7 @@ export const matchesStatusFilter = (machine: MachineProps, filter: string) => {
             return mode === 'available';
         case 'Failed':
             return mode === 'failed';
-        case 'Maintenance':
+        case 'Under Maintenance':
             return mode === 'maintenance';
         case 'Disabled':
             return mode === 'disabled';

@@ -136,7 +136,7 @@ $divider: #e2e8f0;
     transition: box-shadow 0.15s ease;
 
     &:hover,
-    &:has(.faq-item__trigger[data-state='open']) {
+    &[data-state='open'] {
         box-shadow: 0 4px 12px rgb(45 74 128 / 18%);
     }
 }

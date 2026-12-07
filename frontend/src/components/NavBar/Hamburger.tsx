@@ -8,7 +8,7 @@ interface HamburgerProps {
 
 const Hamburger: React.FC<HamburgerProps> = ({ showAdmin = false }) => {
     return (
-        <NavMenu.Item className='user-item'>
+        <NavMenu.Item className='user-item mobile-nav-item'>
             <NavMenu.Trigger className='user-trigger' aria-label='Toggle navigation menu'>
                 <HamburgerMenuIcon className='hamburger-icon dropdown-spinner' aria-hidden/>
             </NavMenu.Trigger>
@@ -18,7 +18,7 @@ const Hamburger: React.FC<HamburgerProps> = ({ showAdmin = false }) => {
                 <NavMenu.Link className='link' href="/hours">Hours</NavMenu.Link>
                 <NavMenu.Link className='link' href="/faq">FAQ</NavMenu.Link>
                 <NavMenu.Link className='link' href="/faq/etiquette">Etiquette</NavMenu.Link>
-                <NavMenu.Link className='link' href="/faq/materials">Materials</NavMenu.Link>
+                <NavMenu.Link className='link' href="/faq/materials">Material Information</NavMenu.Link>
                 <NavMenu.Link className='link' href="/faq/about">About Us</NavMenu.Link>
                 {showAdmin && (
                     <NavMenu.Link className='link' href="/admin">Admin</NavMenu.Link>
