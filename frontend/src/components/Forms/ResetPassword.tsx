@@ -43,6 +43,7 @@ export default function ResetPassword() {
 
     const handleResetRequest = async (event: React.FormEvent<HTMLFormElement>) => {
         event.preventDefault();
+        if (isLoading || !isTokenValid || success) return;
         setError(null);
         setIsLoading(true);
 
@@ -109,8 +110,8 @@ export default function ResetPassword() {
                     </div>
                 )}
 
-                {(!token || isTokenValid) && !success && (
-                    <>
+                {(isTokenValid || isLoading) && !success && (
+                    <fieldset className='reset-password-fields' disabled={isLoading}>
                         <div className='reset-password-field'>
                             <label htmlFor='reset-rcsid'>RCSID</label>
                             <input
@@ -149,11 +150,11 @@ export default function ResetPassword() {
                             </>
                         )}
                         <div className='button-container'>
-                            <button type='submit' disabled={isLoading}>
+                            <button type='submit'>
                                 {isLoading ? 'Please wait...' : isRequestForm ? 'Send Reset Link' : 'Reset Password'}
                             </button>
                         </div>
-                    </>
+                    </fieldset>
                 )}
 
                 {token && !isLoading && !isTokenValid && !success && (

@@ -1,9 +1,9 @@
-import React from 'react';
+import React, { useId, useState } from 'react';
 import * as Accordion from '@radix-ui/react-accordion';
 import { ChevronDownIcon } from '@radix-ui/react-icons';
 import rulerMask from 'src/assets/img/ruler-mask-tile.svg?url';
 import PageRuler from '../shared/PageRuler';
-import { HERO, SECTIONS, TRAINING_TITLE, TRAININGS } from './content';
+import { HERO, SECTIONS, TRAINING_TITLE, TRAININGS, type TrainingDef } from './content';
 
 import './styles/FAQ.scss';
 
@@ -22,6 +22,34 @@ const slug = (text: string) =>
 const toneFor = (index: number) => (index % 2 === 0 ? 'white' : 'light');
 const rulerFor = (index: number) =>
     index % 2 === 0 ? 'var(--color-red)' : 'var(--color-navy-mid)';
+
+function TrainingSlide({ title, src }: TrainingDef) {
+    const [showPreview, setShowPreview] = useState(false);
+    const previewId = useId();
+
+    return (
+        <li className="faq-slide">
+            <h3 className="faq-slide__title">{title}</h3>
+            <a className="faq-slide__link" href={src.replace(/\/embed\?$/, '/edit')}>
+                Open {title} in Google Slides
+            </a>
+            <div className="faq-slides__frame" data-open={showPreview}>
+                <button
+                    className="faq-slide__preview"
+                    type="button"
+                    aria-expanded={showPreview}
+                    aria-controls={previewId}
+                    onClick={() => setShowPreview((open) => !open)}
+                >
+                    {showPreview ? 'Hide' : 'Load'} {title} preview
+                </button>
+                <div className="faq-slide__embed" id={previewId} hidden={!showPreview}>
+                    {showPreview && <iframe src={src} title={`${title} slides`} allowFullScreen />}
+                </div>
+            </div>
+        </li>
+    );
+}
 
 export default function FAQ() {
     return (
@@ -95,19 +123,7 @@ export default function FAQ() {
                     </p>
                     <ul className="faq-slides__grid">
                         {TRAININGS.map((deck) => (
-                            <li className="faq-slide" key={deck.src}>
-                                <h3 className="faq-slide__title">{deck.title}</h3>
-                                <a className="faq-slide__link" href={deck.src.replace(/\/embed\?$/, '/edit')}>
-                                    Open {deck.title} in Google Slides
-                                </a>
-                                <div className="faq-slides__frame">
-                                    <iframe
-                                        src={deck.src}
-                                        title={`${deck.title} slides`}
-                                        allowFullScreen
-                                    />
-                                </div>
-                            </li>
+                            <TrainingSlide key={deck.src} {...deck} />
                         ))}
                     </ul>
                 </div>

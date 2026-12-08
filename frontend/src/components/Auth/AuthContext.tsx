@@ -6,11 +6,8 @@ import React, {
     ReactNode,
     useCallback,
 } from "react";
-import { useResetRecoilState } from "recoil";
-import { isAxiosError } from "axios";
+import type { AxiosError } from "axios";
 import * as AlertDialog from "@radix-ui/react-alert-dialog";
-import { userState } from "src/GlobalAtoms";
-import { AuthAPI } from "src/apis/AuthAPI";
 import { User } from "src/interfaces";
 import { UserPermission } from 'src/enums';
 
@@ -54,7 +51,6 @@ const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
         : ({} as User);
     const [user, setUser] = useState<User>(initialUserData);
 
-    const setDefaultUser = useResetRecoilState(userState);
 
     // Needed in order to not show the alert in the protected route
     const [suppressAlertInProtectedRoute, setSuppressAlertInProtectedRoute] = useState(false);
@@ -83,13 +79,12 @@ const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
 
         setSuppressAlertInProtectedRoute(true);
         setUser({} as User);
-        setDefaultUser();
         localStorage.removeItem("authToken");
         localStorage.removeItem("token_expiration");
         localStorage.removeItem("token_refresh_after");
         localStorage.removeItem("user");
         setAuth(false);
-    }, [setDefaultUser]);
+    }, []);
 
 
 
@@ -106,6 +101,8 @@ const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
 
         const request = (async () => {
             try {
+                const { AuthAPI } = await import('src/apis/AuthAPI');
+                if (localStorage.getItem("authToken") !== currentToken) return false;
                 const response = await AuthAPI.refresh();
                 if (localStorage.getItem("authToken") !== currentToken) return false;
                 storeSessionToken(response.data.access_token);
@@ -114,7 +111,7 @@ const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
                 return true;
             } catch (error) {
                 if (localStorage.getItem("authToken") !== currentToken) return false;
-                const status = isAxiosError(error) ? error.response?.status : undefined;
+                const status = (error as AxiosError | undefined)?.response?.status;
                 if (status === 401 || status === 403 || status === 404) logout();
                 else retryAfter.current = Date.now() + 5_000;
                 return false;

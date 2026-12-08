@@ -6,11 +6,11 @@ import { HOURS_ROWS } from '../shared/forgeLocation';
 import './Hours.scss';
 
 const CALENDAR_EMBED_SRC =
-    'https://calendar.google.com/calendar/embed?src=k2r6osjjms6lqt41bi5a7j48n0%40group.calendar.google.com&ctz=America%2FNew_York';
+    'https://calendar.google.com/calendar/embed?src=k2r6osjjms6lqt41bi5a7j48n0%40group.calendar.google.com&ctz=America%2FNew_York&mode=WEEK';
 
 const Hours: React.FC = () => (
     <div className="hours-page">
-        <PageRuler src={rulerMask} color="var(--color-red)" width={70} zIndex={2} />
+        <PageRuler src={rulerMask} color="var(--color-red)" width={70} zIndex={2} alignToTopRule />
 
         <header className="hours-intro">
             <h1>The Forge Hours</h1>

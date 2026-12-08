@@ -12,6 +12,7 @@ $bp-mobile: 640px;
     flex: 1 0 auto;
     display: flex;
     flex-direction: column;
+    min-height: calc(100svh - 72px);
     border-top: var(--page-top-rule-width) solid var(--color-red);
     background: linear-gradient(to bottom, var(--color-white), var(--color-border));
     font-family: var(--font-display), 'Funnel Display', sans-serif;
@@ -481,6 +482,9 @@ $bp-mobile: 640px;
         width: 100%;
         flex-direction: row;
         gap: 16px;
+
+        // The grid pushes these panels down when the initial machines arrive.
+        &[data-loading='true'] { visibility: hidden; }
     }
 
     @media (max-width: #{$bp-mobile}) {

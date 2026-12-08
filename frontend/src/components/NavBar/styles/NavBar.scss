@@ -1,5 +1,4 @@
 @use "./NavBar.variables.scss" as nav;
-@import url("https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,100..900;1,100..900&family=Noto+Sans:ital,wght@0,100..900;1,100..900&display=swap");
 
 .nav-menu-root {
   display: flex;
@@ -136,7 +135,7 @@
   display: flex;
   align-items: center;
   text-decoration: none;
-  font-family: "Noto Sans";
+  font-family: "Noto Sans", sans-serif;
   font-weight: 700;
   border-radius: 4px;
   font-size: 1.25rem;

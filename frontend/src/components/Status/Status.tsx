@@ -201,7 +201,7 @@ const StatusPage: React.FC = () => {
     return (
         <div className="status-page">
             <h1 className="visually-hidden">Machine Status</h1>
-            <PageRuler src={rulerMask} color="var(--color-navy)" width={79} zIndex={2} />
+            <PageRuler src={rulerMask} color="var(--color-navy)" width={79} zIndex={2} alignToTopRule />
             <div className="status-page__inner">
                 <Toolbar
                     highlightFailed={highlightFailed}
@@ -265,7 +265,7 @@ const StatusPage: React.FC = () => {
                     </div>
                 </div>
 
-                <div className="status-sidebar">
+                <div className="status-sidebar" data-loading={loading}>
                     <Highlight />
                     <UpNext machines={machines} />
                 </div>

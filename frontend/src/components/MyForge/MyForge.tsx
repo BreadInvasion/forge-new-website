@@ -5,12 +5,11 @@ import { ADMIN_SECTIONS } from '../Admin/adminSections';
 
 import './styles/MyForge.scss';
 import './styles/TabStyles.scss';
-import { DynamicMachineForm } from './tabs/UseAMachine';
-import { FailAMachineForm } from './tabs/FailAMachine';
-
 const Summary = lazy(() => import('./tabs/Summary'));
 const Usages = lazy(() => import('./tabs/Usages'));
 const Profile = lazy(() => import('./tabs/Profile'));
+const DynamicMachineForm = lazy(() => import('./tabs/UseAMachine').then(({ DynamicMachineForm }) => ({ default: DynamicMachineForm })));
+const FailAMachineForm = lazy(() => import('./tabs/FailAMachine').then(({ FailAMachineForm }) => ({ default: FailAMachineForm })));
 
 const MyForge: React.FC = () => {
     /** MyForge Component

@@ -253,17 +253,38 @@ $divider: #e2e8f0;
 }
 
 .faq-slides__frame {
+    display: grid;
+    place-items: center;
+    aspect-ratio: 16 / 9;
     overflow: hidden;
     border: 1px solid var(--color-navy-light);
     border-radius: var(--radius-md);
     background-color: var(--color-white);
 
+    &[data-open='true'] { aspect-ratio: auto; }
+
     iframe {
         display: block;
         width: 100%;
-        aspect-ratio: 16 / 9;
+        height: 100%;
         border: 0;
     }
+}
+
+.faq-slide__embed {
+    width: 100%;
+    aspect-ratio: 16 / 9;
+}
+
+.faq-slide__preview {
+    margin: var(--space-3);
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius-sm);
+    color: var(--color-white);
+    background-color: var(--color-navy-mid);
+    text-align: center;
+    font-weight: 700;
+    cursor: pointer;
 }
 
 @keyframes faq-open {

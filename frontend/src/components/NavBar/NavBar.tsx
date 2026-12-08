@@ -83,12 +83,16 @@ export const NavBar: React.FC<NavBarProps> = ({ user, setAuth, isAuthed }) => {
             className="nav-rpi-lockup"
             src={forgeLockupUrl}
             alt="RPI Engineering lockup"
+            width={197}
+            height={40}
           />
           <div className="nav-brand-separator" aria-hidden="true" />
           <img
             className="nav-forge-sticker"
             src={forgeLogoUrl}
             alt="The Forge logo"
+            width={1875}
+            height={3111}
           />
           {/* The separator sits inside the home link so that every part of the
               brand except the words "The MILL" still goes to the landing page. */}

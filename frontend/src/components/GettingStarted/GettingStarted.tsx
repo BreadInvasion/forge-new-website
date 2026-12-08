@@ -1,4 +1,4 @@
-import React, { useLayoutEffect, useRef } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import rulerMask from 'src/assets/img/ruler-mask-tile.svg?url';
 import useAuth from '../Auth/useAuth';
@@ -17,7 +17,7 @@ export default function GettingStarted() {
     const { isAuthenticated } = useAuth();
     const machineForm = '/myforge/create';
 
-    useLayoutEffect(() => {
+    useEffect(() => {
         const page = pageRef.current;
         if (!page) return;
         const bands = page.querySelectorAll<HTMLElement>('.gs-steps, .gs-section');
@@ -26,17 +26,18 @@ export default function GettingStarted() {
         if (!hero || !divider) return;
 
         const alignDecorations = () => {
+            const bandOffsets = Array.from(bands, (band) => band.offsetTop);
+            const dividerY = divider.getBoundingClientRect().top + window.scrollY;
+
             // Offset each band's pattern so it continues across section boundaries.
-            bands.forEach((band) => {
-                band.style.setProperty('--pattern-y', `-${band.offsetTop}px`);
+            bands.forEach((band, index) => {
+                band.style.setProperty('--pattern-y', `-${bandOffsets[index]}px`);
             });
 
             // Start a ruler repeat at the divider so it extends the longest tick.
-            const dividerY = divider.getBoundingClientRect().top + window.scrollY;
             page.style.setProperty('--page-ruler-anchor-y', `${dividerY}px`);
         };
 
-        alignDecorations();
         const observer = new ResizeObserver(alignDecorations);
         observer.observe(document.documentElement);
         observer.observe(page);

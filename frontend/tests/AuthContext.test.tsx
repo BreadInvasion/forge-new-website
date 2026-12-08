@@ -1,6 +1,5 @@
 import React from 'react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { RecoilRoot } from 'recoil';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthProvider, storeSessionToken } from '../src/components/Auth/AuthContext';
 import useAuth from '../src/components/Auth/useAuth';
@@ -16,7 +15,7 @@ function SessionControls() {
 function renderSession() {
     localStorage.setItem('authToken', 'sample-session');
     localStorage.setItem('token_expiration', String(Math.floor(Date.now() / 1000) + 180));
-    render(<RecoilRoot><AuthProvider><SessionControls /></AuthProvider></RecoilRoot>);
+    render(<AuthProvider><SessionControls /></AuthProvider>);
 }
 
 beforeEach(() => { refresh.mockReset(); });
@@ -43,6 +42,7 @@ describe('session refresh', () => {
 
         fireEvent.mouseMove(window);
         fireEvent.keyDown(window, { key: 'ArrowDown' });
+        await act(() => vi.dynamicImportSettled());
         expect(refresh).toHaveBeenCalledTimes(1);
 
         await act(async () => resolve({ status: 200, data: { access_token: 'renewed-session' } }));
@@ -55,11 +55,23 @@ describe('session refresh', () => {
         renderSession();
 
         fireEvent.mouseMove(window);
+        await act(() => vi.dynamicImportSettled());
         fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
         await act(async () => resolve({ status: 200, data: { access_token: 'renewed-session' } }));
 
         expect(localStorage.getItem('authToken')).toBeNull();
         expect(screen.getByRole('button', { name: 'Signed out' })).toBeTruthy();
+    });
+
+    it('does not send a refresh if the user signs out while the client loads', async () => {
+        renderSession();
+
+        fireEvent.mouseMove(window);
+        fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+        await act(() => vi.dynamicImportSettled());
+
+        expect(refresh).not.toHaveBeenCalled();
+        expect(localStorage.getItem('authToken')).toBeNull();
     });
 
     it('keeps a valid session through a network failure and retries after the cooldown', async () => {
@@ -88,6 +100,7 @@ describe('session refresh', () => {
         storeSessionToken('new-session');
         act(() => { vi.advanceTimersByTime(179_000); });
         fireEvent.scroll(window);
+        await act(() => vi.dynamicImportSettled());
         expect(refresh).toHaveBeenCalledTimes(1);
 
         act(() => { vi.advanceTimersByTime(16_000); });

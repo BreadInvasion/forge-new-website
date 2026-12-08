@@ -243,7 +243,7 @@ const HeroBanner: React.FC<HeroBannerProps> = ({
 
             {isHero && showAnvil && !isMobile && (
                 <DesktopImagePanel className="hero-banner__desktop-art">
-                    <img src={imageSrc} alt="The Forge makerspace tools and equipment" />
+                    <img src={imageSrc} alt="The Forge makerspace tools and equipment" fetchPriority="high" />
                 </DesktopImagePanel>
             )}
 
