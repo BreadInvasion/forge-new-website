@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { showAlert } from 'src/components/shared/SiteDialogs';
 import { useNavigate, useParams } from 'react-router-dom';
 import { AuthAPI } from 'src/apis/AuthAPI';
+import Ruler from '../Home/Ruler';
 import './styles/ResetPassword.scss';
 
 const logoSvg = new URL('../../assets/img/logo.svg', import.meta.url).href;
@@ -92,6 +93,7 @@ export default function ResetPassword() {
 
     return (
         <div className='reset-password-container'>
+            <Ruler variant="hero" />
             <form onSubmit={handleResetRequest}>
                 <img src={logoSvg} alt='' className='form-logo' />
                 <h1>{isRequestForm ? 'Reset Your Password' : 'Choose a New Password'}</h1>
