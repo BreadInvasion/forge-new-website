@@ -80,45 +80,27 @@
     z-index: 1;
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    max-width: var(--max-width);
+    // Equal gutters keep the columns centered and clear of the ruler.
+    width: min(56rem, calc(100% - 12rem));
     margin: 0 auto;
-    // Off the frame: on a 1440 page the lists run 365 -> 1271.
-    padding: 54px 11.7% 80px 25.3%;
-    column-gap: 33.7%;
-
-    @media (max-width: 1280px) {
-        grid-template-columns: repeat(2, minmax(0, 300px));
-        justify-content: start;
-        padding: 48px 60px 64px 120px;
-        column-gap: var(--space-20);
-    }
-
-    @media (max-width: 1024px) {
-        padding: 48px 60px 64px 80px;
-        column-gap: var(--space-12);
-    }
+    padding: 54px 0 80px;
+    gap: var(--space-10) clamp(2rem, 7vw, 5rem);
 
     @media (max-width: 768px) {
+        width: min(36rem, calc(100% - 2 * var(--space-6)));
         grid-template-columns: minmax(0, 1fr);
-        row-gap: var(--space-10);
-    }
-
-    @media (max-width: 640px) {
-        padding: 40px var(--space-6) 56px;
+        padding: 40px 0 56px;
     }
 }
 
 .etq-column__heading {
-    margin: 0 0 28px -38px;
+    margin: 0 0 28px;
+    padding-inline-start: 45px;
     font-family: var(--font-display), 'Funnel Display', sans-serif;
     font-weight: 700;
     font-size: clamp(34px, 3.5vw, 50px);
     line-height: 1.25;
     color: var(--color-navy);
-
-    @media (max-width: 640px) {
-        margin-left: 0;
-    }
 }
 
 .etq-items {
@@ -137,7 +119,9 @@
 }
 
 .etq-item__head {
-    display: flex;
+    display: grid;
+    grid-template-columns: 35px minmax(0, 1fr);
+    justify-items: start;
     align-items: center;
     gap: 10px;
 }
@@ -168,9 +152,10 @@
 
 .etq-item__body {
     margin: 0;
+    padding-inline-start: 45px;
     font-family: var(--font-display), 'Funnel Display', sans-serif;
     font-weight: 700;
-    font-size: 15px;
-    line-height: 1.25;
+    font-size: var(--text-md);
+    line-height: 1.5;
     color: var(--color-navy-mid);
 }

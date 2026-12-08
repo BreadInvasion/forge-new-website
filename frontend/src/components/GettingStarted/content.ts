@@ -58,7 +58,7 @@ export const FILE_TYPES: FileTypeDef[] = [
     {
         extension: '3MF',
         machines: 'FFF 3D Printing',
-        description: 'a modern, zipped file format designed specifically for 3D printing. Export from Fusion 360, Blender, NX, etc.',
+        description: 'A modern zipped format built for 3D printing. Export from Fusion 360, Blender, NX, etc.',
     },
     {
         extension: 'PDF',
@@ -83,19 +83,19 @@ export const MACHINES: MachineDef[] = [
         tag: 'Cut & Engrave',
         name: 'Laser Cutter',
         description: 'Cuts and engraves flat sheet materials with precision. Great for 2D shapes and custom designs.',
-        bestFor: ['Wood', 'Acrylic', 'More'],
+        bestFor: ['Wood', 'Acrylic'],
     },
     {
         tag: '3D Models',
         name: 'FDM 3D Printers',
         description: 'Builds 3D objects layer by layer with plastic filament. Best for prototypes and functional parts.',
-        bestFor: ['Prototypes', 'More'],
+        bestFor: ['Prototypes', 'Functional Parts'],
     },
     {
         tag: 'High Resolution',
         name: 'Resin Printer',
         description: 'UV-cured resin for ultra-fine detail. Ideal for miniatures, molds, and complex geometries.',
-        bestFor: ['Mini Figures', 'More'],
+        bestFor: ['Mini Figures', 'Molds'],
     },
     {
         tag: 'Decals & Stickers',
@@ -115,14 +115,16 @@ export const MACHINES: MachineDef[] = [
 // Step 5 — register
 // -----------------------------------------------------------------------------
 
+// Diverges from the Figma frame, which promises reservations. There is no
+// reservation system, so the copy would be telling new members something untrue.
 export const REGISTER_LEAD =
-    'Create your account before you come by — it only takes a minute and lets us '
-    + 'link your machine usage, charges, and reservations to your RCSID.';
+    'Create your account before you come by. It only takes a minute and lets us '
+    + 'link your machine usage and charges to your RCSID.';
 
-export const DISCORD_INVITE = 'https://discord.com/invite/ZxUXDH3Me';
+export { DISCORD_INVITE } from '../shared/forgeLocation';
 
 export const REGISTER_BENEFITS: string[] = [
     'Track your usage and semester balance in one place.',
-    "Reserve machines and get notified when they're free.",
+    'A failed print can earn a free reprint on Forge material.',
     'Pick up where you left off on any printer or cutter.',
 ];

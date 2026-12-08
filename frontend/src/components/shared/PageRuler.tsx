@@ -1,4 +1,4 @@
-import React, { useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { styled } from 'styled-components';
 
 export interface PageRulerProps {
@@ -8,6 +8,7 @@ export interface PageRulerProps {
   width?: number;
   tilePitch?: number;
   phaseOffset?: number;
+  alignToTopRule?: boolean;
   zIndex?: number;
   style?: React.CSSProperties;
   className?: string;
@@ -16,7 +17,6 @@ export interface PageRulerProps {
 const NATIVE_WIDTH = 76.8649;
 const DEFAULT_WIDTH = 77;
 const DEFAULT_TILE_PITCH = 74.5514;
-export const DEFAULT_RULER_REPEAT_HEIGHT = DEFAULT_TILE_PITCH * (DEFAULT_WIDTH / NATIVE_WIDTH);
 
 const Strip = styled.div<{
   $src: string;
@@ -43,8 +43,9 @@ const Strip = styled.div<{
   -webkit-mask-size: ${p => p.$width}px ${p => p.$scaledPitch}px;
   mask-size: ${p => p.$width}px ${p => p.$scaledPitch}px;
 
-  -webkit-mask-position: 0 -${p => p.$phase}px;
-  mask-position: 0 -${p => p.$phase}px;
+  --ruler-mask-y: var(--page-ruler-mask-y, calc(var(--page-ruler-anchor-y, 0px) - ${p => p.$phase}px));
+  -webkit-mask-position: 0 var(--ruler-mask-y);
+  mask-position: 0 var(--ruler-mask-y);
 
   ${p => p.$side === 'right' ? 'transform: scaleX(-1);' : ''}
 
@@ -63,6 +64,7 @@ const PageRuler: React.FC<PageRulerProps> = ({
   width = DEFAULT_WIDTH,
   tilePitch = DEFAULT_TILE_PITCH,
   phaseOffset = 0,
+  alignToTopRule = false,
   zIndex = 1,
   style,
   className,
@@ -70,30 +72,19 @@ const PageRuler: React.FC<PageRulerProps> = ({
   const stripRef = useRef<HTMLDivElement>(null);
   const [topY, setTopY] = useState(0);
 
-  useLayoutEffect(() => {
+  useEffect(() => {
     const el = stripRef.current;
-    if (!el) return;
+    if (!el || alignToTopRule) return;
 
-    const measure = () => {
-      const node = stripRef.current;
-      if (!node) return;
-      const r = node.getBoundingClientRect();
-      setTopY(Math.round(r.top + window.scrollY));
-    };
-
-    measure();
-
-    const ro = new ResizeObserver(measure);
+    // The observer delivers its first notification after the browser has laid out the page.
+    const ro = new ResizeObserver(() => {
+      setTopY(el.getBoundingClientRect().top + window.scrollY);
+    });
     ro.observe(document.documentElement);
     if (el.parentElement) ro.observe(el.parentElement);
     ro.observe(el);
-    window.addEventListener('resize', measure);
-
-    return () => {
-      ro.disconnect();
-      window.removeEventListener('resize', measure);
-    };
-  }, []);
+    return () => ro.disconnect();
+  }, [alignToTopRule]);
 
   const scaledPitch = tilePitch * (width / NATIVE_WIDTH);
   const raw = topY + phaseOffset;

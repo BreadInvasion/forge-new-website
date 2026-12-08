@@ -1,9 +1,9 @@
-import React from 'react';
+import React, { useId, useState } from 'react';
 import * as Accordion from '@radix-ui/react-accordion';
 import { ChevronDownIcon } from '@radix-ui/react-icons';
 import rulerMask from 'src/assets/img/ruler-mask-tile.svg?url';
 import PageRuler from '../shared/PageRuler';
-import { HERO, SECTIONS, TRAINING_TITLE, TRAININGS } from './content';
+import { HERO, SECTIONS, TRAINING_TITLE, TRAININGS, type TrainingDef } from './content';
 
 import './styles/FAQ.scss';
 
@@ -23,9 +23,37 @@ const toneFor = (index: number) => (index % 2 === 0 ? 'white' : 'light');
 const rulerFor = (index: number) =>
     index % 2 === 0 ? 'var(--color-red)' : 'var(--color-navy-mid)';
 
+function TrainingSlide({ title, src }: TrainingDef) {
+    const [showPreview, setShowPreview] = useState(false);
+    const previewId = useId();
+
+    return (
+        <li className="faq-slide">
+            <h3 className="faq-slide__title">{title}</h3>
+            <a className="faq-slide__link" href={src.replace(/\/embed\?$/, '/edit')}>
+                Open {title} in Google Slides
+            </a>
+            <div className="faq-slides__frame" data-open={showPreview}>
+                <button
+                    className="faq-slide__preview"
+                    type="button"
+                    aria-expanded={showPreview}
+                    aria-controls={previewId}
+                    onClick={() => setShowPreview((open) => !open)}
+                >
+                    {showPreview ? 'Hide' : 'Load'} {title} preview
+                </button>
+                <div className="faq-slide__embed" id={previewId} hidden={!showPreview}>
+                    {showPreview && <iframe src={src} title={`${title} slides`} allowFullScreen />}
+                </div>
+            </div>
+        </li>
+    );
+}
+
 export default function FAQ() {
     return (
-        <div className="faq-page">
+        <Accordion.Root className="faq-page" type="single" collapsible>
             <section className="faq-hero">
                 {leftRuler('var(--color-white)', 2)}
                 <div className="faq-hero__inner">
@@ -45,12 +73,12 @@ export default function FAQ() {
                         <h2 className="faq-section__title" id={slug(section.title)}>
                             {section.title}
                         </h2>
-                        <Accordion.Root className="faq-accordion" type="multiple">
+                        <div className="faq-accordion">
                             {section.items.map((item) => (
                                 <Accordion.Item
                                     className="faq-item"
                                     key={item.title}
-                                    value={slug(item.title)}
+                                    value={`${slug(section.title)}/${slug(item.title)}`}
                                 >
                                     <Accordion.Header className="faq-item__header">
                                         <Accordion.Trigger className="faq-item__trigger">
@@ -62,11 +90,21 @@ export default function FAQ() {
                                         </Accordion.Trigger>
                                     </Accordion.Header>
                                     <Accordion.Content className="faq-item__panel">
-                                        <p className="faq-item__answer">{item.content}</p>
+                                        <div className="faq-item__answer">
+                                            <p>{item.content}</p>
+                                            {item.links && (
+                                                <ul>
+                                                    {item.links.map(({ label, href }) => (
+                                                        <li key={href}><a href={href}>{label}</a></li>
+                                                    ))}
+                                                </ul>
+                                            )}
+                                            {item.note && <p>{item.note}</p>}
+                                        </div>
                                     </Accordion.Content>
                                 </Accordion.Item>
                             ))}
-                        </Accordion.Root>
+                        </div>
                     </div>
                 </section>
             ))}
@@ -80,22 +118,16 @@ export default function FAQ() {
                     <h2 className="faq-section__title" id="training-slides">
                         {TRAINING_TITLE}
                     </h2>
+                    <p className="faq-slides__note">
+                        Use these slides to review the material. Complete hands-on training with a Forge volunteer before using equipment that requires it.
+                    </p>
                     <ul className="faq-slides__grid">
                         {TRAININGS.map((deck) => (
-                            <li className="faq-slide" key={deck.src}>
-                                <h3 className="faq-slide__title">{deck.title}</h3>
-                                <div className="faq-slides__frame">
-                                    <iframe
-                                        src={deck.src}
-                                        title={`${deck.title} slides`}
-                                        allowFullScreen
-                                    />
-                                </div>
-                            </li>
+                            <TrainingSlide key={deck.src} {...deck} />
                         ))}
                     </ul>
                 </div>
             </section>
-        </div>
+        </Accordion.Root>
     );
 }

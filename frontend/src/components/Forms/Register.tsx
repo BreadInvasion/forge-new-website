@@ -25,16 +25,19 @@ const formFields = [
         type: "text",
         label: "First Name",
         id: "first-name",
+        autoComplete: "given-name",
     },
     {
         type: "text",
         label: "Last Name",
         id: "last-name",
+        autoComplete: "family-name",
     },
     {
         type: "text",
-        label: "RCS ID",
+        label: "RCSID",
         id: "rcsid",
+        autoComplete: "username",
     },
     {
         type: "text",
@@ -51,11 +54,13 @@ const formFields = [
         type: "password",
         label: "Password",
         id: "password",
+        autoComplete: "new-password",
     },
     {
         type: "password",
         label: "Confirm Password",
         id: "confirm-password",
+        autoComplete: "new-password",
     },
     {
         type: "checkbox",
@@ -81,8 +86,6 @@ export default function Register() {
     const setValue = (id: string, value: string) => {
         setFormValues((prev) => ({ ...prev, [id]: value }));
     };
-
-    const fields = formFields as { id: string; label: string; type: string; placeholder?: string; required?: boolean }[];
 
     const handleRegister = async (e: React.FormEvent<HTMLFormElement>, formValues: { [key: string]: string }) => {
         e.preventDefault();
@@ -118,7 +121,7 @@ export default function Register() {
         }
 
         if (formValues["rcsid"].length < 1){
-            showAlert("Please enter your RCS ID");
+            showAlert("Please enter your RCSID");
             return;
         }
 
@@ -136,7 +139,7 @@ export default function Register() {
 
         //Check if bursar acknowledgement is checked
         if (!formValues["bursar-acknowledgement"]) {
-            showAlert("Please acknowledge the bursar charge");
+            showAlert("Please acknowledge the membership fee");
             return;
         }
 
@@ -177,7 +180,7 @@ export default function Register() {
                 <AuthTitle>Registration Form</AuthTitle>
                 <AuthDivider />
                 <AuthFields $columns={2}>
-                    {fields.filter((field) => field.type !== "checkbox").map((field) => (
+                    {formFields.filter((field) => field.type !== "checkbox").map((field) => (
                         <AuthField key={field.id} $full={field.type === "dropdown"}>
                             <label htmlFor={`register-${field.id}`}>{field.label}<AuthRequired /></label>
                             {field.type === "dropdown" ? (
@@ -196,6 +199,7 @@ export default function Register() {
                                 <input
                                     id={`register-${field.id}`}
                                     type={field.type}
+                                    autoComplete={field.autoComplete}
                                     value={formValues[field.id] ?? ""}
                                     onChange={(e) => setValue(field.id, e.target.value)}
                                     required
@@ -205,7 +209,7 @@ export default function Register() {
                     ))}
                 </AuthFields>
                 <AuthChecks>
-                    {fields.filter((field) => field.type === "checkbox").map((field) => (
+                    {formFields.filter((field) => field.type === "checkbox").map((field) => (
                         <AuthCheck key={field.id}>
                             <input
                                 id={`register-${field.id}`}

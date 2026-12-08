@@ -94,10 +94,14 @@
     // axis the item takes its max-content width and min-width does not bound
     // it. This does.
     max-width: 100%;
+}
 
-    .current-role {
-        margin-top: 0.65rem;
-    }
+.dash-header__welcome {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 0.75rem;
+    margin-top: 6px;
 }
 
 .dash-title {
@@ -109,7 +113,7 @@
 }
 
 .dash-welcome {
-    margin-top: 6px !important;
+    margin: 0;
     font-weight: 600;
     font-size: 24px;
     line-height: 1.25;
@@ -153,7 +157,7 @@
 .dash-cards {
     display: flex;
     justify-content: center;
-    gap: 69px;
+    gap: clamp(20px, 4vw, 42px);
     margin-top: 46px;
 
     @media (max-width: 900px) {
@@ -473,7 +477,7 @@
     flex-wrap: wrap;
     gap: 12px;
     min-height: 58px;
-    padding: 6px 47px 6px 36px;
+    padding: 12px 40px 12px 36px;
 
     @media (max-width: 768px) {
         padding: 12px 16px;
@@ -528,6 +532,10 @@
 
 .dash-table-wrap {
     overflow-x: auto;
+
+    &:focus-visible {
+        outline-offset: -2px;
+    }
 }
 
 .dash-table {

@@ -6,6 +6,8 @@ import { FORGE_LOCATION } from '../shared/forgeLocation';
 export interface QuestionDef {
     title: string;
     content: string;
+    links?: { label: string; href: string }[];
+    note?: string;
 }
 
 export interface FaqSectionDef {
@@ -59,7 +61,7 @@ export const SECTIONS: FaqSectionDef[] = [
             },
             {
                 title: "Where is The Forge located?",
-                content: FORGE_LOCATION,
+                content: `${FORGE_LOCATION} From the DCC café, take the spiral stairs down, turn right, and follow the arrows to The Forge.`,
             },
             {
                 title:
@@ -93,7 +95,7 @@ export const SECTIONS: FaqSectionDef[] = [
             },
             {
                 title: "How much does using the sticker printer cost?",
-                content: "On top of the $20 memberhsip fee, vinyl costs between $0.20 and $0.50 cents per inch of vinyl length and $0.02 per gram of ink used. This comes out to less than $2 per foot of stickers, though prices will vary based on the size and amount of stickers.",
+                content: "In addition to the $20 membership fee, vinyl costs $0.20 to $0.50 per inch of vinyl length, and ink costs $0.02 per gram. This works out to less than $2 per square foot of stickers, though the total varies with the size and number of stickers.",
             },
             {
                 title: "What's a cut contour?",
@@ -110,7 +112,12 @@ export const SECTIONS: FaqSectionDef[] = [
             },
             {
                 title: "How can I prepare my own PDF?",
-                content: "You can use any design software with a PDF export that supports drawing vector shapes. If you are not familiar with these programs and want to get started, please follow these slides closely to learn how to use a free design software called Inkscape. https://docs.google.com/presentation/d/135KbxhJpLeeUxzhNTGTB4zjrX2a9xBU5ZS-fQTTffxA/edit?usp=sharing The link before is part of a collection of resources that help you use different softwares to prepare PDFs. To see other resources, see the “Learning Resources” section in this Google Sheet. https://docs.google.com/spreadsheets/d/1UPmWOT6uAADUIPGQiUxRmzvtwF0X82es7Ph41WIqfy4/edit?usp=sharing Note that some programs may include junk data or postprocessing that may render a PDF unusable. The vector shape that is the cutline must also be in front/on top of everything. DM your PDF to Mikiel Gica and he can check.",
+                content: "Use design software that supports vector shapes and can export to PDF. The Inkscape slides walk you through a free option. For other programs, see the “Learning Resources” section in the spreadsheet below.",
+                links: [
+                    { label: 'Inkscape tutorial slides', href: 'https://docs.google.com/presentation/d/135KbxhJpLeeUxzhNTGTB4zjrX2a9xBU5ZS-fQTTffxA/edit?usp=sharing' },
+                    { label: 'Learning Resources spreadsheet', href: 'https://docs.google.com/spreadsheets/d/1UPmWOT6uAADUIPGQiUxRmzvtwF0X82es7Ph41WIqfy4/edit?usp=sharing' },
+                ],
+                note: "Some programs add data or apply postprocessing that can make the PDF unusable. Place the vector cutline above everything else. You can DM your PDF to Mikiel Gica to have it checked.",
             },
             {
                 title: "How many stickers can I print?",

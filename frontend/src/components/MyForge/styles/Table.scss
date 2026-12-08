@@ -119,26 +119,8 @@
         display: block;
         width: 100%;
         min-width: 0;
-        overflow-x: auto;
-        overflow-y: hidden;
-        text-overflow: clip;
-        white-space: nowrap;
-        scrollbar-width: thin;
-        scrollbar-color: #9a9a9a #e8e8e8;
-    }
-
-    .cell-content::-webkit-scrollbar {
-        height: 6px;
-    }
-
-    .cell-content::-webkit-scrollbar-thumb {
-        background-color: #9a9a9a;
-        border-radius: 999px;
-    }
-
-    .cell-content::-webkit-scrollbar-track {
-        background-color: #e8e8e8;
-        border-radius: 999px;
+        white-space: normal;
+        overflow-wrap: anywhere;
     }
 
     td.icon {
@@ -423,7 +405,7 @@
     margin: 0;
     font-size: var(--text-sm);
     font-weight: 600;
-    color: var(--color-slate);
+    color: var(--color-navy-mid);
     // Stops the counter jittering as the digits change while you type
     font-variant-numeric: tabular-nums;
 }

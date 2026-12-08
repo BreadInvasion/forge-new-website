@@ -52,21 +52,21 @@ export const COLUMNS: EtiquetteColumn[] = [
                 title: 'Assume',
                 body:
                     'We know that many of the students walking in have experience with 3D '
-                    + "printing. We have specific rules that don't change because we "
-                    + 'operate 24/7/365.',
+                    + 'printing. We still have our own rules here, and they apply to '
+                    + 'everyone.',
             },
             {
                 title: 'Rush',
                 body:
-                    'We understand that everyone has deadlines, but our space is always '
-                    + 'changing and trying to help as many people as possible.',
+                    'We understand that everyone has deadlines, but the space is always '
+                    + 'busy and we are helping as many people as we can.',
             },
             {
-                title: 'Make Boxes',
+                title: 'Print a Box by Default',
                 body:
-                    'Unless the container being made is hyper specialized, please consider '
-                    + 'buying a box, or using the laser cutter. Both options are cheaper '
-                    + 'and faster!',
+                    'Buying a box or making one with the laser cutter is usually faster '
+                    + 'and cheaper than 3D printing. Consider 3D printing if you need a '
+                    + 'specialized shape those options cannot provide.',
             },
         ],
     },

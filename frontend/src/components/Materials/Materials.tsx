@@ -8,15 +8,15 @@ import { HERO, PRICING_LEAD, SECTIONS } from './content';
 
 import './styles/Materials.scss';
 
-const rightRuler = (color: string, zIndex = 1) => (
-    <PageRuler src={rulerMask} side="right" color={color} zIndex={zIndex} />
+const leftRuler = (color: string) => (
+    <PageRuler src={rulerMask} side="left" color={color} />
 );
 
 export default function Materials() {
     return (
         <div className="mat-page">
             <section className="mat-hero">
-                {rightRuler('var(--color-white)')}
+                {leftRuler('var(--color-white)')}
                 <div className="mat-hero__inner">
                     <h1 className="mat-hero__title">{HERO.title}</h1>
                     <p className="mat-hero__subtitle">{HERO.subtitle}</p>
@@ -24,7 +24,7 @@ export default function Materials() {
             </section>
 
             <section className="mat-section mat-section--white" aria-labelledby="pricing-title">
-                {rightRuler('var(--color-red)')}
+                {leftRuler('var(--color-red)')}
                 <div className="mat-section__inner">
                     <div className="mat-prices">
                         <h2
@@ -49,11 +49,11 @@ export default function Materials() {
                     className={`mat-section mat-section--${section.tone}`}
                     aria-labelledby={`${section.id}-title`}
                 >
-                    {rightRuler(section.rulerColor)}
+                    {leftRuler(section.rulerColor)}
 
                     <div
                         className={
-                            section.alert
+                            section.alert && !section.panels
                                 ? 'mat-section__inner mat-section__inner--aside'
                                 : 'mat-section__inner'
                         }
@@ -68,11 +68,10 @@ export default function Materials() {
                             <p className="mat-section__subtitle">{section.subtitle}</p>
                         </header>
 
-                        {section.alert ? (
-                            <AlertPanel alert={section.alert} />
-                        ) : (
+                        {section.alert && <AlertPanel alert={section.alert} />}
+                        {section.panels && (
                             <div className="mat-panels">
-                                {section.panels?.map((panel) => (
+                                {section.panels.map((panel) => (
                                     <RulePanel key={`${panel.badge} ${panel.caption}`} panel={panel} />
                                 ))}
                             </div>

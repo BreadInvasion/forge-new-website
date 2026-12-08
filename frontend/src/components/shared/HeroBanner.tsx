@@ -236,14 +236,14 @@ const HeroBanner: React.FC<HeroBannerProps> = ({
 
             {isBanner && showAnvil && <BannerAnvilAccent $img={imageSrc} />}
 
-            <ContentColumn $variant={variant}>
+            <ContentColumn className="hero-banner__content" $variant={variant}>
                 <TitleBlock>{title}</TitleBlock>
                 {subtitle}
             </ContentColumn>
 
             {isHero && showAnvil && !isMobile && (
-                <DesktopImagePanel>
-                    <img src={imageSrc} alt="The Forge makerspace tools and equipment" />
+                <DesktopImagePanel className="hero-banner__desktop-art">
+                    <img src={imageSrc} alt="The Forge makerspace tools and equipment" fetchPriority="high" />
                 </DesktopImagePanel>
             )}
 

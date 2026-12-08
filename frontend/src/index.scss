@@ -1,4 +1,5 @@
 @use './styles/globals.scss';
+@use './styles/fonts';
 
 * {
     box-sizing: border-box;
@@ -10,11 +11,58 @@ html, body {
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol";
     min-height: 100vh;
     position: relative;
+}
+
+html {
     overflow-x: hidden;
+    // Keep page-edge gestures from pulling the navbar or footer past the viewport.
+    overscroll-behavior-y: none;
 }
 
 button {
     all: unset;
+}
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 2px solid var(--color-navy);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px var(--color-white);
+}
+
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+}
+
+.skip-link {
+    position: fixed;
+    top: 8px;
+    left: 8px;
+    z-index: 2000;
+    transform: translateY(calc(-100% - 16px));
+    padding: 12px 16px;
+    border-radius: var(--radius-sm);
+    background: var(--color-white);
+    color: var(--color-navy);
+    font-weight: 700;
+
+    &:focus { transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
 }
 
 // Pages fill the space between the navbar and the footer,
@@ -23,6 +71,12 @@ button {
     flex: 1 0 auto;
     display: flex;
     flex-direction: column;
+
+    // Route changes and the skip link focus this full-width landmark.
+    &:focus {
+        outline: none;
+        box-shadow: none;
+    }
 }
 
 #root {

@@ -38,7 +38,7 @@ const StepSection: React.FC<StepSectionProps> = ({
         <PageRuler src={rulerMask} color={rulerColor} zIndex={2} />
 
         <div className={`gs-section__inner gs-section__inner--${layout}`}>
-            <header className="gs-section__header">
+            <header className={action ? 'gs-section__header gs-section__header--with-action' : 'gs-section__header'}>
                 <div className="gs-section__heading">
                     <p className="gs-section__step">STEP {step}</p>
                     <h2 className="gs-section__title" id={`${id}-title`}>{title}</h2>

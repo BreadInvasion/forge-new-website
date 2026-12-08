@@ -1,6 +1,8 @@
-import React, { useLayoutEffect, useRef } from 'react';
+import React, { useEffect, useRef } from 'react';
+import { Link } from 'react-router-dom';
 import rulerMask from 'src/assets/img/ruler-mask-tile.svg?url';
-import PageRuler, { DEFAULT_RULER_REPEAT_HEIGHT } from '../shared/PageRuler';
+import useAuth from '../Auth/useAuth';
+import PageRuler from '../shared/PageRuler';
 import StepNav from './components/StepNav';
 import FileTypes from './sections/FileTypes';
 import Materials from './sections/Materials';
@@ -12,34 +14,32 @@ import './styles/GettingStarted.scss';
 
 export default function GettingStarted() {
     const pageRef = useRef<HTMLDivElement>(null);
+    const { isAuthenticated } = useAuth();
+    const machineForm = '/myforge/create';
 
-    useLayoutEffect(() => {
+    useEffect(() => {
         const page = pageRef.current;
         if (!page) return;
         const bands = page.querySelectorAll<HTMLElement>('.gs-steps, .gs-section');
         const hero = page.querySelector<HTMLElement>('.gs-hero');
-        const nav = page.querySelector<HTMLElement>('.gs-steps');
         const divider = page.querySelector<HTMLElement>('.gs-steps__divider');
-        if (!hero || !nav || !divider) return;
+        if (!hero || !divider) return;
 
         const alignDecorations = () => {
+            const bandOffsets = Array.from(bands, (band) => band.offsetTop);
+            const dividerY = divider.getBoundingClientRect().top + window.scrollY;
+
             // Offset each band's pattern so it continues across section boundaries.
-            bands.forEach((band) => {
-                band.style.setProperty('--pattern-y', `-${band.offsetTop}px`);
+            bands.forEach((band, index) => {
+                band.style.setProperty('--pattern-y', `-${bandOffsets[index]}px`);
             });
 
-            // The mask has five medium or long ticks per repeat, anchored to
-            // document Y. Match PageRuler's rounded strip origin.
-            const tickSpacing = DEFAULT_RULER_REPEAT_HEIGHT / 5;
-            const navBounds = nav.getBoundingClientRect();
-            const navTop = Math.round(navBounds.top + window.scrollY);
-            const dividerY = navTop + navBounds.height - divider.offsetHeight;
-            const tickY = Math.round(dividerY / tickSpacing) * tickSpacing;
-            divider.style.setProperty('--divider-shift', `${tickY - dividerY}px`);
+            // Start a ruler repeat at the divider so it extends the longest tick.
+            page.style.setProperty('--page-ruler-anchor-y', `${dividerY}px`);
         };
 
-        alignDecorations();
         const observer = new ResizeObserver(alignDecorations);
+        observer.observe(document.documentElement);
         observer.observe(page);
         observer.observe(hero);
         bands.forEach((band) => observer.observe(band));
@@ -56,6 +56,13 @@ export default function GettingStarted() {
                         Everything you need to know before your first visit — what machines we
                         have, where to find us, what files to bring, and what materials cost.
                     </p>
+                    <Link
+                        className="gs-button gs-button--hero"
+                        to={isAuthenticated ? machineForm : '/login'}
+                        state={isAuthenticated ? undefined : { from: { pathname: machineForm } }}
+                    >
+                        Use a Machine
+                    </Link>
                 </div>
             </header>
 

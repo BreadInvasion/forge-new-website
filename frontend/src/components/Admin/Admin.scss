@@ -4,6 +4,7 @@
     display: flex;
     align-items: stretch;
     min-height: 600px;
+    padding-inline: max(0px, (100% - var(--max-width)) / 2);
     border-top: 4px solid var(--color-red);
     background-color: var(--color-white);
     font-family: 'Funnel Display', sans-serif;

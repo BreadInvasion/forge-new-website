@@ -73,3 +73,28 @@ it('ignores an old materials response after a different machine is selected', as
     expect(screen.queryByLabelText('Material Quantity')).toBeNull();
     expect(screen.getByText("This machine doesn't use any material.")).toBeTruthy();
 });
+
+it('asks for the material type before advancing and preserves the fields when going back', async () => {
+    get.mockResolvedValue({ resource_slots: [{
+        resource_slot_id: 'filament',
+        display_name: 'Filament',
+        valid_resources: [{ id: 'pla', name: 'PLA', cost: '0.06', units: 'g' }],
+        allow_own_material: false,
+        allow_empty: false,
+    }] });
+    renderForm();
+    await screen.findByRole('option', { name: 'Printer A' });
+    selectMachine('a');
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    fireEvent.change(await screen.findByLabelText('Material Quantity'), { target: { value: '10' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(screen.getByText('Please select a material for Filament.')).toBeTruthy();
+    expect(screen.queryByLabelText(/using your own material/)).toBeNull();
+
+    fireEvent.change(screen.getByLabelText('Material'), { target: { value: 'PLA' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(screen.getByRole('spinbutton', { name: 'Hours' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect((screen.getByLabelText('Material Quantity') as HTMLInputElement).value).toBe('10');
+    expect((screen.getByLabelText('Material') as HTMLSelectElement).value).toBe('PLA');
+});

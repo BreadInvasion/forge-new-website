@@ -28,7 +28,7 @@ const ChargeSheets: React.FC = () => {
             label: 'Name',
             render: (u) => `${u.first_name} ${u.last_name}`,
         },
-        { key: 'rcsid', label: 'RCS ID', render: (u) => u.RCSID },
+        { key: 'rcsid', label: 'RCSID', render: (u) => u.RCSID },
         { key: 'rin', label: 'RIN', render: (u) => u.RIN },
         {
             key: 'balance',
@@ -270,7 +270,7 @@ const ChargeSheets: React.FC = () => {
                 rowKey={(u) => u.RCSID}
                 itemNoun="users"
                 searchLabel="Search charge sheet"
-                searchPlaceholder="Search name, RCS ID, RIN…"
+                searchPlaceholder="Search name, RCSID, RIN…"
             />
         </div>
     );

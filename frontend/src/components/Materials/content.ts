@@ -42,7 +42,7 @@ export const SECTIONS: SectionDef[] = [
         id: 'fdm',
         eyebrow: 'FDM 3D Printing',
         title: 'Filament rules & recommendations',
-        subtitle: 'Make sure to check the banned filaments',
+        subtitle: 'Some additives can clog or wear down printer nozzles, and inconsistent filament can cause failed prints. We recommend filaments that have worked reliably on our machines. Ask a volunteer before bringing an unfamiliar spool.',
         tone: 'light',
         rulerColor: 'var(--color-navy-mid)',
         panels: [
@@ -96,7 +96,7 @@ export const SECTIONS: SectionDef[] = [
     {
         id: 'laser-cutter',
         title: 'Laser Cutter',
-        subtitle: "Materials you can and can't use",
+        subtitle: 'Some materials can catch fire or release harmful fumes when laser cut. Use the approved materials below and ask a volunteer to check anything you are unsure about.',
         tone: 'white',
         rulerColor: 'var(--color-red)',
         panels: [
@@ -150,33 +150,12 @@ export const SECTIONS: SectionDef[] = [
     {
         id: 'vinyl-printer',
         title: 'Vinyl/Sticker Printer',
-        subtitle: "Materials you can and can't use",
+        subtitle: 'Material policy for the sticker printer',
         tone: 'white',
         rulerColor: 'var(--color-red)',
-        panels: [
-            {
-                tone: 'banned',
-                badge: 'NOT ALLOWED',
-                // The frame pads this list with seven "filler" rows.
-                caption: 'Banned',
-                items: ['Over 24 inches wide'],
-            },
-            {
-                tone: 'allowed',
-                badge: 'RECOMMENDED',
-                caption: 'Allowed',
-                // The frame lists Oracle 3651 twice.
-                items: [
-                    'Glossy Vinyl',
-                    'Matte Vinyl',
-                    'Clear Glossy',
-                    'Clear Matte',
-                    'Holographic',
-                    'Heat Transfer',
-                    'Banner Cloth',
-                    'Oracle 3651',
-                ],
-            },
-        ],
+        alert: {
+            title: 'Bringing Your Own Vinyl',
+            body: 'Use vinyl provided by The Forge unless an E-Board member approves your own vinyl before you use it.',
+        },
     },
 ];

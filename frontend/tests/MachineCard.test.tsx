@@ -2,7 +2,7 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
-import MachineCard, { type MachineProps } from '../src/components/Status/MachineCard';
+import MachineCard, { formatEndTime, type MachineProps } from '../src/components/Status/MachineCard';
 
 const clear = vi.fn();
 const alertMock = vi.fn();
@@ -67,10 +67,26 @@ describe('what the card shows', () => {
         );
     });
 
-    it('leaves a missing value as the design\'s blank rule rather than empty text', () => {
-        const { container } = render(<MachineCard machine={machine()} />);
-        // No user and no usage, so User and Est. Completion are both blank.
-        expect(container.querySelectorAll('.machine-card__value--blank').length).toBe(2);
+    it('shows only status details once a machine is cleared', () => {
+        const start = new Date();
+        const active = machine({ in_use: true, user: 'member', usage_start: start, usage_duration: 3600 });
+        const { rerender } = render(<MachineCard machine={active} showProgress />);
+        expect(screen.getByText('member')).toBeTruthy();
+        expect(screen.getByText(formatEndTime(start, 3600))).toBeTruthy();
+
+        rerender(<MachineCard machine={machine()} showProgress />);
+        expect(statusValue()).toBe('Available');
+        expect(screen.queryByText('User')).toBeNull();
+        expect(screen.queryByText('Est. Completion')).toBeNull();
+        expect(screen.queryByText('Progress')).toBeNull();
+    });
+
+    it('shows the user for an open session with no estimated completion', () => {
+        render(<MachineCard machine={machine({ in_use: true, user: 'member', hourly_session_id: 'session' })} showProgress />);
+        expect(screen.getByText('member')).toBeTruthy();
+        expect(statusValue()).toBe('In Use');
+        expect(screen.queryByText('Est. Completion')).toBeNull();
+        expect(screen.queryByText('Progress')).toBeNull();
     });
 });
 
@@ -94,8 +110,7 @@ describe('the progress row', () => {
 
     it('reports no percentage for a machine that is not running', () => {
         render(<MachineCard machine={machine({ disabled: true })} showProgress />);
-        const row = screen.getByText('Progress').closest('.machine-card__row')!;
-        expect(row.querySelector('.machine-card__value--blank')).not.toBeNull();
+        expect(screen.queryByText('Progress')).toBeNull();
     });
 });
 

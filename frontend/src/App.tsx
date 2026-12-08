@@ -1,11 +1,12 @@
-import React, { Suspense, lazy } from 'react';
-import { BrowserRouter as Router, Navigate, Route, Routes } from 'react-router-dom';
+import React, { Suspense, lazy, useEffect, useRef } from 'react';
+import { BrowserRouter as Router, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AuthProvider } from './components/Auth/AuthContext';
 import { ProtectedRoute } from './components/Auth/ProtectedRoute';
 
 import './App.scss';
 import useAuth from './components/Auth/useAuth';
 import { NavBar } from './components/NavBar/NavBar';
+import { ADMIN_SECTIONS } from './components/Admin/adminSections';
 
 const Home = lazy(() => import('./components/Home/Home'));
 const Footer = lazy(() => import('./components/Footer/Footer'));
@@ -41,15 +42,56 @@ document.addEventListener('keydown', (event) => {
     }
 });
 
-export default function App() {
+const PAGE_TITLES: Record<string, string> = {
+    '/status': 'Machine Status',
+    '/login': 'Sign In',
+    '/register': 'Register',
+    '/reset-password': 'Reset Your Password',
+    '/hours': 'Hours',
+    '/getting-started': 'Getting Started',
+    '/faq': 'Frequently Asked Questions',
+    '/faq/etiquette': 'Forge Etiquette',
+    '/faq/materials': 'Material Information',
+    '/faq/about': 'About the Forge',
+    '/myforge': 'My Dashboard',
+    '/myforge/summary': 'My Dashboard',
+    '/myforge/create': 'Machine Usage Form',
+    '/myforge/fail': 'Failure Form',
+    '/myforge/usages': 'My Usages',
+    '/myforge/profile': 'Edit Profile',
+    '/admin': 'Admin',
+    '/user': 'Coming Soon',
+    ...Object.fromEntries(ADMIN_SECTIONS.map(({ path, label }) => [`/admin/${path}`, `${label} | Admin`])),
+};
+
+function Site() {
 
     const { isAuthenticated, user, setAuth } = useAuth();
+    const { pathname } = useLocation();
+    const main = useRef<HTMLElement>(null);
+    const previousPathname = useRef(pathname);
+
+    useEffect(() => {
+        const path = pathname.replace(/\/+$/, '').toLowerCase();
+        const pageTitle = PAGE_TITLES[path]
+            ?? (path.startsWith('/reset/') ? 'Choose a New Password'
+                : path.startsWith('/verify-email/') ? 'Verify Your Email'
+                : path.startsWith('/create/') ? 'Coming Soon'
+                : path ? 'Page Not Found' : '');
+        document.title = pageTitle ? `${pageTitle} | The Forge` : 'The Forge';
+
+        if (previousPathname.current !== pathname) {
+            main.current?.focus({ preventScroll: true });
+            previousPathname.current = pathname;
+        }
+    }, [pathname]);
 
     return (
-        <Router>
+        <>
+            <a className="skip-link" href="#main-content">Skip to main content</a>
             <NavBar user={user} setAuth={setAuth} isAuthed={isAuthenticated}/>
-            <Suspense fallback={<div>Loading...</div>}>
-                <main className="page-content">
+            <main id="main-content" className="page-content" tabIndex={-1} ref={main}>
+                <Suspense fallback={<div role="status">Loading page…</div>}>
                 <Routes>
                     <Route path="/" Component={Home} />
                     <Route path="/status" Component={Status} />
@@ -117,15 +159,22 @@ export default function App() {
                         </ProtectedRoute>
                     } />
                     <Route path="*" element={
-                        <div>
-                            <h1>404</h1>
-                            <p>Page not found</p>
+                        <div className="flex-column-cover">
+                            <h1>Page not found</h1>
+                            <p>That link may be out of date, or the page may have moved.</p>
+                            <a href="/">Go to the home page</a>
                         </div>
                     } />
                 </Routes>
-                </main>
+                </Suspense>
+            </main>
+            <Suspense fallback={null}>
                 <Footer />
             </Suspense>
-        </Router>
+        </>
     );
+}
+
+export default function App() {
+    return <Router><Site /></Router>;
 }

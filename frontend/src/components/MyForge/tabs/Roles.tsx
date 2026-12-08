@@ -173,9 +173,27 @@ const Roles: React.FC = () => {
             key: 'permissions',
             label: 'Permissions',
             render: (r) => {
-                const granted = r.permissions?.length ?? 0;
-                const denied = r.inverse_permissions?.length ?? 0;
-                return r.permissions?.includes(UserPermission.IS_SUPERUSER) ? 'Superuser' : `${granted} granted${denied ? `, ${denied} denied` : ''}`;
+                const granted = r.permissions ?? [];
+                const denied = r.inverse_permissions ?? [];
+                if (!granted.length && !denied.length) return 'None assigned';
+
+                const summary = granted.includes(UserPermission.IS_SUPERUSER)
+                    ? 'Superuser'
+                    : `${granted.length} granted${denied.length ? `, ${denied.length} denied` : ''}`;
+
+                return (
+                    <details className="role-permissions">
+                        <summary aria-label={`Permissions for ${r.name}: ${summary}`}>{summary}</summary>
+                        <ul>
+                            {granted.map((permission) => (
+                                <li key={permission}>{permissionLabel(permission as UserPermission)}</li>
+                            ))}
+                            {denied.map((permission) => (
+                                <li key={`denied-${permission}`}>Denied: {permissionLabel(permission as UserPermission)}</li>
+                            ))}
+                        </ul>
+                    </details>
+                );
             },
             text: (r) => [...(r.permissions ?? []).map((p) => permissionLabel(p as UserPermission)), ...(r.inverse_permissions ?? []).map((p) => `No ${permissionLabel(p as UserPermission)}`)].join(', '),
         },

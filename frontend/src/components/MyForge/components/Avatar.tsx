@@ -7,20 +7,21 @@ interface AvatarData {
     isNav: boolean;
 }
 
-const Avatar : React.FC<AvatarData> = ({user, isNav}) => {
-    var navstr:string = "";
-    if (isNav) {
-        navstr = "nav-"
-    }
-    var fname:string = "" + user.first_name;
-    var lname:string = "" + user.last_name;
+const getInitial = (name?: string | null) => {
+    const [initial = ''] = name?.trim().normalize().toUpperCase() ?? '';
+    return initial;
+};
+
+const Avatar: React.FC<AvatarData> = ({ user, isNav }) => {
+    const prefix = isNav ? 'nav-' : '';
+    const initials = getInitial(user.first_name) + getInitial(user.last_name);
     return (
-        <AvatarPrimitive.Root className={navstr + "avatar-root"}>
-            <AvatarPrimitive.Fallback className={navstr + "avatar-fallback"}>
-                {fname[0] + lname[0]}
+        <AvatarPrimitive.Root className={prefix + 'avatar-root'} aria-hidden={isNav || undefined}>
+            <AvatarPrimitive.Fallback className={prefix + 'avatar-fallback'}>
+                {initials || getInitial(user.RCSID) || '?'}
             </AvatarPrimitive.Fallback>
             {/* <AvatarPrimitive.Image // I wouldn't usually comment this out, but this will be used when we implement custom user icons.
-                className={navstr + "avatar-image"}
+                className={prefix + 'avatar-image'}
                 src={user.avatar_url} // no placeholder asset ships; supply a real one here
                 alt="User Avatar"
             /> */}

@@ -1,5 +1,5 @@
 import React from 'react';
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
 import Status from '../src/components/Status/Status';
@@ -12,6 +12,7 @@ vi.mock('src/components/shared/PageRuler', () => ({ default: () => null }));
 afterEach(() => {
     cleanup();
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
     vi.useRealTimers();
     getPublic.mockReset();
 });
@@ -40,4 +41,30 @@ it('refreshes while visible, keeps the last result on error, and resumes on retu
     await act(async () => { document.dispatchEvent(new Event('visibilitychange')); });
     expect(screen.getByText('Printer B')).toBeTruthy();
     expect(screen.queryByText('Printer A')).toBeNull();
+});
+
+it('shows selected group filters in menu order and includes machines from both groups', async () => {
+    vi.stubGlobal('ResizeObserver', class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+    });
+    getPublic.mockResolvedValue({
+        loners: [{ id: 'c', name: 'Ungrouped Printer' }],
+        groups: [
+            { name: 'Wall', machines: [{ id: 'a', name: 'Wall Printer' }] },
+            { name: 'Shelf', machines: [{ id: 'b', name: 'Shelf Printer' }] },
+        ],
+    });
+    render(<MemoryRouter><Status /></MemoryRouter>);
+    await screen.findByText('Wall Printer');
+    fireEvent.click(screen.getByRole('button', { name: 'Filter machines' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Wall' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Shelf' }));
+
+    expect(screen.getAllByRole('button', { name: /^Remove filter/ }).map((chip) => chip.getAttribute('aria-label')))
+        .toEqual(['Remove filter Shelf', 'Remove filter Wall']);
+    expect(screen.getByText('Shelf Printer')).toBeTruthy();
+    expect(screen.getByText('Wall Printer')).toBeTruthy();
+    expect(screen.queryByText('Ungrouped Printer')).toBeNull();
 });

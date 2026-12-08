@@ -36,6 +36,7 @@ export const MATERIALS: MaterialGroup[] = [
         name: 'Vinyl',
         rows: [
             { name: 'Standard', amount: '$0.20', unit: '/in' },
+            { name: 'Laminate', amount: '$0.30', unit: '/in' },
             { name: 'Holographic', amount: '$0.20', unit: '/in' },
             { name: 'Ink', amount: '$2.00', unit: '/cc' },
         ],

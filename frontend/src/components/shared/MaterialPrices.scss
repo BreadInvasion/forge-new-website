@@ -32,7 +32,7 @@
     color: var(--color-navy);
 }
 
-.material-card__rows { margin: var(--space-8) 0 0; }
+.material-card__rows { margin: 0; }
 
 .material-card__row {
     display: flex;
@@ -40,9 +40,13 @@
     justify-content: space-between;
     gap: var(--space-3);
     min-height: 52px;
-    padding: 0 11px;
+    padding: 0 5px;
     // Figma draws a rule above every row, the first one included.
     border-top: 1px solid rgba(49, 81, 156, 0.8);
+
+    @media (max-width: 400px) {
+        padding-inline: 0;
+    }
 }
 
 .material-card__label {

@@ -35,6 +35,8 @@ const Content = styled.div`
     position: relative;
     z-index: 1;
     width: 100%;
+    max-width: var(--max-width);
+    margin-inline: auto;
     display: flex;
     align-items: center;
     gap: clamp(16px, 4.8vw, 69px);

@@ -13,11 +13,11 @@ import type { FilterGroupDef } from './components/Filter';
 import './styles/Status.scss';
 
 export const STATUS_FILTERS = [
-    'In Progress',
+    'In Use',
     'Completed',
     'Available',
     'Failed',
-    'Maintenance',
+    'Under Maintenance',
     'Disabled',
 ];
 
@@ -51,7 +51,7 @@ export const matchesStatusFilter = (machine: MachineProps, filter: string) => {
     const mode = getMode(machine);
     const progress = getProgress(machine.usage_start, machine.usage_duration);
     switch (filter) {
-        case 'In Progress':
+        case 'In Use':
             return mode === 'in_use' && progress < 100;
         case 'Completed':
             return mode === 'in_use' && progress === 100;
@@ -59,7 +59,7 @@ export const matchesStatusFilter = (machine: MachineProps, filter: string) => {
             return mode === 'available';
         case 'Failed':
             return mode === 'failed';
-        case 'Maintenance':
+        case 'Under Maintenance':
             return mode === 'maintenance';
         case 'Disabled':
             return mode === 'disabled';
@@ -136,6 +136,12 @@ const StatusPage: React.FC = () => {
         [groupNames],
     );
 
+    const menuOrder = [...new Set(filters.flatMap((group) => group.value))];
+    const orderedActiveFilters = [
+        ...menuOrder.filter((filter) => activeFilters.includes(filter)),
+        ...activeFilters.filter((filter) => !menuOrder.includes(filter)),
+    ];
+
     const toggleFilter = useCallback((value: string) => {
         setActiveFilters((prev) =>
             prev.includes(value) ? prev.filter((f) => f !== value) : [...prev, value],
@@ -194,7 +200,8 @@ const StatusPage: React.FC = () => {
 
     return (
         <div className="status-page">
-            <PageRuler src={rulerMask} color="var(--color-navy)" width={79} zIndex={2} />
+            <h1 className="visually-hidden">Machine Status</h1>
+            <PageRuler src={rulerMask} color="var(--color-navy)" width={79} zIndex={2} alignToTopRule />
             <div className="status-page__inner">
                 <Toolbar
                     highlightFailed={highlightFailed}
@@ -211,7 +218,7 @@ const StatusPage: React.FC = () => {
                     {activeFilters.length > 0 && (
                         <div className="status-filters">
                             Filters:
-                            {activeFilters.map((filter) => (
+                            {orderedActiveFilters.map((filter) => (
                                 <button
                                     type="button"
                                     key={filter}
@@ -241,6 +248,7 @@ const StatusPage: React.FC = () => {
                         </p>
                     )}
 
+                    <h2 className="visually-hidden">Machines</h2>
                     <div className="status-grid">
                         {filteredMachines.map((machine) => (
                             <MachineCard
@@ -257,7 +265,7 @@ const StatusPage: React.FC = () => {
                     </div>
                 </div>
 
-                <div className="status-sidebar">
+                <div className="status-sidebar" data-loading={loading}>
                     <Highlight />
                     <UpNext machines={machines} />
                 </div>

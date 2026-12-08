@@ -90,22 +90,14 @@ interface MachineCardProps {
     showProgress?: boolean;
 }
 
-const Row: React.FC<{ label: string; value?: string }> = ({ label, value }) => (
+const Row: React.FC<{ label: string; value: string }> = ({ label, value }) => (
     <div className="machine-card__row">
-        <dt className="machine-card__label">{label}</dt>
-        <span className="machine-card__colon" aria-hidden="true">
-            :
-        </span>
-        {value ? (
-            <dd className="machine-card__value" title={value}>
-                {value}
-            </dd>
-        ) : (
-            <dd className="machine-card__value machine-card__value--blank">
-                <span aria-hidden="true">&mdash;</span>
-                <span className="machine-card__sr-only">Not set</span>
-            </dd>
-        )}
+        <dt className="machine-card__label">
+            {label}<span aria-hidden="true">:</span>
+        </dt>
+        <dd className="machine-card__value" title={value}>
+            {value}
+        </dd>
     </div>
 );
 
@@ -127,6 +119,7 @@ const MachineCard: React.FC<MachineCardProps> = ({
     }, [in_use, failed]);
 
     const mode = getMode(machine);
+    const hasTimedUsage = mode === 'in_use' && !machine.hourly_session_id && !!usage_start && !!usage_duration;
     const progress = mode === 'available' ? 0 : getProgress(usage_start, usage_duration);
     const fill =
         machine.hourly_session_id || mode === 'failed' || mode === 'maintenance' || mode === 'disabled' ? 100 : progress;
@@ -169,23 +162,11 @@ const MachineCard: React.FC<MachineCardProps> = ({
         <>
             <h3 className="machine-card__name">{name}</h3>
             <dl className="machine-card__rows">
-                <Row label="User" value={user} />
-                {!machine.hourly_session_id && <Row
-                    label="Est. Completion"
-                    value={
-                        usage_start && usage_duration && !failed
-                            ? formatEndTime(usage_start, usage_duration)
-                            : undefined
-                    }
-                />}
+                {mode === 'in_use' && user && <Row label="User" value={user} />}
+                {hasTimedUsage && <Row label="Est. Completion" value={formatEndTime(usage_start, usage_duration)} />}
                 <Row label="Status" value={getStatusText(machine)} />
-                {showProgress && !machine.hourly_session_id && (
-                    <Row
-                        label="Progress"
-                        value={
-                            mode === 'in_use' ? `${Math.round(progress)}%` : undefined
-                        }
-                    />
+                {showProgress && hasTimedUsage && (
+                    <Row label="Progress" value={`${Math.round(progress)}%`} />
                 )}
             </dl>
             {/* Only a running machine has a proportion; elsewhere the full bar

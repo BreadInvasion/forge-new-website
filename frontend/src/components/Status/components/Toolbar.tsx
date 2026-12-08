@@ -29,7 +29,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
     const navigate = useNavigate();
 
     return (
-        <div className="status-toolbar" role="toolbar" aria-label="Machine tools">
+        <div className="status-toolbar" role="group" aria-label="Machine tools">
             {hasPermission(UserPermission.CAN_EDIT_MACHINES) && (
                 <button
                     type="button"

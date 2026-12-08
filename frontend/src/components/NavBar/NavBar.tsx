@@ -12,6 +12,8 @@ import "./styles/UserMenu.scss";
 import "./styles/NavBar.scss";
 import { canUseAdmin } from '../Admin/adminSections';
 
+const MILL_URL = 'https://manufacturing.eng.rpi.edu/facilities/mill';
+
 interface NavBarProps {
   user: User;
   setAuth: (value: boolean) => void;
@@ -33,6 +35,9 @@ const UserMenu: React.FC<NavBarProps> = ({ user, isAuthed }) => {
         <NavMenu.Content className="user-content">
           <NavMenu.Link className="link" href="/myforge">
             Summary
+          </NavMenu.Link>
+          <NavMenu.Link className="link" href="/myforge/create">
+            Create
           </NavMenu.Link>
           <NavMenu.Link className="link" href="/" onSelect={() => logout()}>
             Logout
@@ -68,20 +73,43 @@ export const NavBar: React.FC<NavBarProps> = ({ user, setAuth, isAuthed }) => {
       className="nav-menu-root"
       delayDuration={1000 /* Prevent closing immediately after opening */}
     >
-      <NavMenu.Link className="logo-link" href="/">
-        <img
-          className="nav-rpi-lockup"
-          src={forgeLockupUrl}
-          alt="RPI Engineering lockup"
-        />
-        <div className="nav-brand-separator" aria-hidden="true" />
-        <img
-          className="nav-forge-sticker"
-          src={forgeLogoUrl}
-          alt="The Forge logo"
-        />
-        <div className="logo-text">THE FORGE&nbsp;|&nbsp;The MILL</div>
-      </NavMenu.Link>
+      {/* The brand area is two links: the logos and "THE FORGE" go home, while
+          "The MILL" goes to the MILL's own page. A span rather than a div, so
+          it does not match `.nav-menu-root > div`, the rule that gives the nav
+          list its flex: 1. */}
+      <span className="nav-brand">
+        <NavMenu.Link className="logo-link" href="/">
+          <img
+            className="nav-rpi-lockup"
+            src={forgeLockupUrl}
+            alt="RPI Engineering lockup"
+            width={197}
+            height={40}
+          />
+          <div className="nav-brand-separator" aria-hidden="true" />
+          <img
+            className="nav-forge-sticker"
+            src={forgeLogoUrl}
+            alt="The Forge logo"
+            width={1875}
+            height={3111}
+          />
+          {/* The separator sits inside the home link so that every part of the
+              brand except the words "The MILL" still goes to the landing page. */}
+          <span className="logo-text">THE FORGE&nbsp;|&nbsp;</span>
+        </NavMenu.Link>
+        <span className="logo-text nav-brand-mill">
+          <a
+            className="nav-mill-link"
+            href={MILL_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            The MILL
+            <span className="nav-visually-hidden"> (opens in new tab)</span>
+          </a>
+        </span>
+      </span>
 
       <NavMenu.List className="nav-menu-list">
         <NavMenu.Item className="list-item">
@@ -133,7 +161,7 @@ export const NavBar: React.FC<NavBarProps> = ({ user, setAuth, isAuthed }) => {
 
         <Hamburger.default showAdmin={isAuthed && isAdmin(user)} />
 
-        <div className="separator horizontal" />
+        <li className="separator horizontal" aria-hidden="true" />
 
         <UserMenu user={user} setAuth={setAuth} isAuthed={isAuthed} />
 

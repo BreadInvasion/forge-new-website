@@ -1,7 +1,8 @@
 import React from "react";
-import { useLocation } from "react-router-dom";
+import { matchPath, useLocation } from "react-router-dom";
 import "./Footer.scss";
 import footerContacts from "./footerContacts.json";
+import { DISCORD_INVITE } from "../shared/forgeLocation";
 
 // Converts "518-276-8295" -> "+15182768295" for tel: links
 const toTelHref = (phone: string) => `tel:+1${phone.replace(/\D/g, "")}`;
@@ -11,7 +12,6 @@ const toTelHref = (phone: string) => `tel:+1${phone.replace(/\D/g, "")}`;
 const COMPACT_FOOTER_PATHS = [
   "/myforge",
   "/admin",
-  "/hours",
   "/getting-started",
   "/faq",
 ];
@@ -19,7 +19,7 @@ const COMPACT_FOOTER_PATHS = [
 export default function Footer() {
   const { pathname } = useLocation();
 
-  if (COMPACT_FOOTER_PATHS.some((prefix) => pathname.startsWith(prefix))) {
+  if (!matchPath("/faq/about", pathname) && COMPACT_FOOTER_PATHS.some((prefix) => pathname.startsWith(prefix))) {
     return (
       <footer className="footer footer--compact">
         <div className="footer-compact">
@@ -39,12 +39,12 @@ export default function Footer() {
       <div className="footer-inner">
         {/* ── Brand ── */}
         <div className="footer-col">
-          <h3 className="footer-col-label">The Forge</h3>
+          <h2 className="footer-col-label">The Forge</h2>
           <p className="footer-brand-title">
-            THE FORGE | THE MILL<br></br>Rensselaer Polytechnic Institute
+            THE FORGE | The MILL<br></br>Rensselaer Polytechnic Institute
             <br></br>School of Engineering
           </p>
-          <p className="footer-brand-sub" style={{ marginTop: 6 }}>
+          <p className="footer-brand-sub">
             George M. Low Center for Industrial
             <br />
             Innovation (CII), Room 2037A
@@ -54,7 +54,6 @@ export default function Footer() {
             href="https://maps.google.com/?q=110+8th+St,+Troy,+NY+12180"
             target="_blank"
             rel="noopener noreferrer"
-            style={{ marginTop: 2 }}
           >
             110 8th St, Troy, NY 12180
             <span className="footer-visually-hidden"> (opens in new tab)</span>
@@ -64,7 +63,7 @@ export default function Footer() {
         {/* ── Contacts ── */}
         {footerContacts.map((contact) => (
           <div className="footer-col" key={contact.name}>
-            <h3 className="footer-col-label">{contact.label}</h3>
+            <h2 className="footer-col-label">{contact.label}</h2>
             <p className="footer-contact-name">{contact.name}</p>
             {contact.role && (
               <p className="footer-contact-role">{contact.role}</p>
@@ -83,13 +82,13 @@ export default function Footer() {
 
         {/* ── Links ── */}
         <div className="footer-col">
-          <h3 className="footer-col-label">Links</h3>
+          <h2 className="footer-col-label">Links</h2>
           <a className="footer-nav-link" href="/hours">
             Hours of Operation
           </a>
           <a
             className="footer-nav-link"
-            href="https://discord.gg/WdJzzyXyWu"
+            href={DISCORD_INVITE}
             target="_blank"
             rel="noopener noreferrer"
           >

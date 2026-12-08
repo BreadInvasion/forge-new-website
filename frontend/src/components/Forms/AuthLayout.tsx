@@ -13,6 +13,8 @@ const Page = styled.div`
     justify-content: flex-end;
     min-height: min(868px, calc(100svh - 72px));
     padding: 42px clamp(16px, 3.6vw, 52px);
+    --auth-gutter: max(0px, (100% - var(--max-width)) / 2);
+    padding-inline-end: calc(var(--auth-gutter) + clamp(16px, 3.6vw, 52px));
     overflow: hidden;
     background: linear-gradient(to left, var(--color-navy-mid) 10.096%, var(--color-red) 100%);
 
@@ -27,7 +29,7 @@ const Page = styled.div`
 
 const Anvil = styled.div`
     position: absolute;
-    inset: 0;
+    inset: 0 var(--auth-gutter);
     overflow: hidden;
     pointer-events: none;
 

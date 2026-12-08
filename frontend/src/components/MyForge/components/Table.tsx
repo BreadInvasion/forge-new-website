@@ -277,6 +277,7 @@ function toTitle(snakeStr: string): string {
 
 interface TableHeadProps {
     heading: string;
+    headingAs?: 'h1' | 'h2';
     type?: string;
     aemenu?: ReactNode;
 }
@@ -292,10 +293,10 @@ export async function DeleteItem(type: string, obj: any, onSuccess: () => void) 
 }
 
 export function TableHead(props: TableHeadProps) {
-    const { heading, type, aemenu } = props;
+    const { heading, headingAs: Heading = 'h2', type, aemenu } = props;
     return(
         <div className="table-head">
-            <h2>{heading}</h2>
+            <Heading>{heading}</Heading>
             { type == null ? "" : aemenu }
         </div>
     );

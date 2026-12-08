@@ -296,8 +296,10 @@ const Summary: React.FC = () => {
                     <header className='dash-header'>
                         <div className='dash-header__titles'>
                             <h1 className='dash-title'>My Dashboard</h1>
-                            <p className='dash-welcome'>Welcome back{user.first_name ? `, ${user.first_name}` : ''}!</p>
-                            <CurrentRole />
+                            <div className='dash-header__welcome'>
+                                <p className='dash-welcome'>Welcome back{user.first_name ? `, ${user.first_name}` : ''}!</p>
+                                <CurrentRole />
+                            </div>
                         </div>
                             <div className='dash-actions'>
                                 <Link className='dash-use-btn dash-use-btn--navy' to='/myforge/profile'>Edit Profile</Link>
@@ -426,7 +428,7 @@ const Summary: React.FC = () => {
                 <div className='dash-inner'>
                     <div className='dash-panel dash-activity'>
                         <div className='dash-activity-head'>
-                            <h2 className='dash-activity-title'>Recent Activity</h2>
+                            <h2 id='dash-activity-heading' className='dash-activity-title'>Recent Activity</h2>
                             <label className='dash-filter'>
                                 <span>Filter:</span>
                                 <select
@@ -442,7 +444,7 @@ const Summary: React.FC = () => {
                                 </select>
                             </label>
                         </div>
-                        <div className='dash-table-wrap'>
+                        <div className='dash-table-wrap' role='region' aria-labelledby='dash-activity-heading' tabIndex={0}>
                             <table className='dash-table'>
                                 <thead>
                                     <tr>

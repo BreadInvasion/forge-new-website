@@ -14,7 +14,7 @@ const FindUs: React.FC = () => (
         subtitle={FIND_US_SUBTITLE}
     >
         <div className="gs-cards gs-cards--find">
-            <section className="gs-panel" aria-labelledby="find-us-hours">
+            <section className="gs-panel gs-panel--hours" aria-labelledby="find-us-hours">
                 <header className="gs-panel__head">
                     <h3 className="gs-panel__title" id="find-us-hours">Hours</h3>
                 </header>
