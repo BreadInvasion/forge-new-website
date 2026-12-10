@@ -4,6 +4,7 @@ from api.routes import volunteer_actions
 
 from .routes import (
     auth,
+    failure_log,
     verifications,
     machine_groups,
     machine_types,
@@ -35,3 +36,4 @@ api_router.include_router(semesters.router, tags=["semesters"])
 api_router.include_router(users.router, tags=["users"])
 api_router.include_router(use_a_machine.router, tags=["use_a_machine"])
 api_router.include_router(volunteer_actions.router, tags=["volunteer_actions"])
+api_router.include_router(failure_log.router, tags=["failure_log"])
