@@ -247,6 +247,14 @@ class MachineUsageResult(BaseResponse):
     free_reprint: bool = False
     reprint_note: Optional[str] = None
 
+class UsageFailureResponse(BaseResponse):
+    usage_id: UUID4
+    failure_percentage: int | None
+    error_message: Optional[str]
+    noticeable_faults: list[str]
+    failed_at: Optional[datetime]
+    time_started: Optional[datetime]
+
 
 class UsageResponse(BaseResponse):
     semester: str | None
