@@ -248,6 +248,8 @@ class MachineUsageResult(BaseResponse):
     reprint_note: Optional[str] = None
 
 class UsageFailureResponse(BaseResponse):
+    user_rcsid: str
+    machine: str
     usage_id: UUID4
     failure_percentage: int | None
     error_message: Optional[str]
