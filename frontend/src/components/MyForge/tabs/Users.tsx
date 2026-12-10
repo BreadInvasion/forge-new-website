@@ -1,17 +1,37 @@
-import React, { ReactNode, useState, useEffect } from 'react';
+import React, { useMemo, ReactNode, useState } from 'react';
+import Table, { ColumnDef, TableHead, formatCell, useFullList } from '../components/Table';
+import { AdminCheck, AdminField, AdminFormDialog, AdminInfoDialog, AdminInfoRow, errorMessage } from '../../Admin/AdminForm';
+import { groupedPermissions, permissionLabel } from '../../Admin/permissions';
 import { OmniAPI } from 'src/apis/OmniAPI';
-import Table, { DeleteItem, ITEMS_PER_PAGE, TableHead } from '../components/Table';
 import { User } from 'src/interfaces';
 import { UserPermission } from 'src/enums';
 import useAuth from '../../Auth/useAuth';
 
 import '../styles/TabStyles.scss';
-import Majors from '../../../data/sorted_majors.json'
-import Genders from '../../../data/genders.json'
-import Pronouns from '../../../data/pronouns.json'
 
-import {Cross2Icon, PlusIcon} from "@radix-ui/react-icons";
-import * as Dialog from '@radix-ui/react-dialog';
+import Majors from '../../../data/sorted_majors.json';
+import Genders from '../../../data/genders.json';
+import Pronouns from '../../../data/pronouns.json';
+
+
+// Matches PronounType in backend/schemas/enums.py
+const PRONOUN_LABELS: Record<string, string> = {
+    not_shown: 'Not shown',
+    they_them: 'They/Them',
+    he_him: 'He/Him',
+    she_her: 'She/Her',
+    he_they: 'He/They',
+    she_they: 'She/They',
+    all_any: 'Any',
+    use_name: 'Use my name',
+};
+
+const GENDER_LABELS: Record<string, string> = {
+    notdisclosed: 'Not disclosed',
+    male: 'Male',
+    female: 'Female',
+    other: 'Other',
+};
 
 interface aemenuprops {
     isDialogOpen: boolean;
@@ -21,235 +41,257 @@ interface aemenuprops {
     refresh: () => void;
 }
 
-const AEMenu = (props: aemenuprops): [ReactNode, (state: boolean, user: User | null) => void] => {
-    let {isDialogOpen, setIsDialogOpen, user, setUser, refresh} =  props;
+// The edit form behind the pencil on each row. There is no "add" case here:
+// users arrive by registering, so this only ever edits an existing one.
+const aemenu = (props: aemenuprops): [ReactNode, (state: boolean, user: User | null) => void] => {
+    const { isDialogOpen, setIsDialogOpen, user, setUser, refresh } = props;
 
     const { hasPermission } = useAuth();
     const canEdit = hasPermission(UserPermission.CAN_EDIT_USERS);
-    const canSeeTables = hasPermission(UserPermission.CAN_SEE_USERS);
+    const canEditIdentifiers = hasPermission(UserPermission.CAN_EDIT_USER_CORE_INFO) &&
+        (!user?.permissions?.includes(UserPermission.IS_SUPERUSER) || hasPermission(UserPermission.IS_SUPERUSER));
 
     const [isRpiStaff, setIsRpiStaff] = useState(false);
     const [RCSID, setRCSID] = useState("");
     const [RIN, setRIN] = useState("");
     const [firstName, setFirstName] = useState("");
     const [lastName, setLastName] = useState("");
-    const [major, setMajor] = useState("");
-    const [genderIdentity, setGenderIdentity] = useState("");
-    const [pronouns, setPronouns] = useState("");
+    const [major, setMajor] = useState("_");
+    const [genderIdentity, setGenderIdentity] = useState("_");
+    const [pronouns, setPronouns] = useState("_");
     const [isGraduating, setIsGraduating] = useState(false);
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState("");
 
-    const setOpenExtra = (state: boolean, user: User | null) => {
-        console.log(user);
-        setUser(user);
-        if (user != null) {
-            console.log("user is not null");
-            setIsRpiStaff(user.is_rpi_staff?user.is_rpi_staff:false);
-            setRCSID(user.RCSID?user.RCSID:"");
-            setRIN(user.RIN?user.RIN:"");
-            setFirstName(user.first_name?user.first_name:"");
-            setLastName(user.last_name?user.last_name:"");
-            setMajor(user.major?user.major:"_");
-            setGenderIdentity(user.gender_identity?user.gender_identity:"_");
-            setPronouns(user.pronouns?user.pronouns:"_");
-            setIsGraduating(user.is_graduating?user.is_graduating:false);
-        } else {
-            console.log("user is null");
-            setIsRpiStaff(false);
-            setRCSID("");
-            setRIN("");
-            setFirstName("");
-            setLastName("");
-            setMajor("_");
-            setGenderIdentity("_");
-            setPronouns("_");
-            setIsGraduating(false);
-        }
+    const setOpenExtra = (state: boolean, target: User | null) => {
+        setError("");
+        setUser(target);
+        setIsRpiStaff(target?.is_rpi_staff ?? false);
+        setRCSID(target?.RCSID ?? "");
+        setRIN(target?.RIN ?? "");
+        setFirstName(target?.first_name ?? "");
+        setLastName(target?.last_name ?? "");
+        setMajor(target?.major || "_");
+        setGenderIdentity(target?.gender_identity || "_");
+        setPronouns(target?.pronouns || "_");
+        setIsGraduating(target?.is_graduating ?? false);
         if (isDialogOpen != state) setIsDialogOpen(state);
     };
 
-    function edit() {
+    const save = async () => {
         if (!canEdit) {
-            alert("You do not have the permissions to edit users");
+            setError("You do not have the permissions to do this.");
             return;
         }
-        if (user == null) {return}
-        OmniAPI.edit("users/edit", user.id, {is_rpi_staff: isRpiStaff, RCSID: RCSID, RIN: RIN, first_name: firstName, last_name: lastName, major: major, gender_identity: genderIdentity, pronouns: pronouns, is_graduating: isGraduating})
-        .then( () => {
+        if (user == null) return;
+        if (!firstName.trim() || !lastName.trim() || (canEditIdentifiers && (!RCSID.trim() || !RIN.trim()))) {
+            setError("Fill in all required fields.");
+            return;
+        }
+        setBusy(true);
+        setError("");
+        try {
+            await OmniAPI.edit("users/edit", user.id, {
+                is_rpi_staff: isRpiStaff,
+                ...(canEditIdentifiers && { RCSID: RCSID.trim(), RIN: RIN.trim() }),
+                first_name: firstName.trim(),
+                last_name: lastName.trim(),
+                // "_" is the placeholder option, i.e. nothing chosen. The backend
+                // leaves a field alone when it comes through as null.
+                major: major === "_" ? null : major,
+                gender_identity: genderIdentity === "_" ? null : genderIdentity,
+                pronouns: pronouns === "_" ? null : pronouns,
+                is_graduating: isGraduating,
+            });
             refresh();
             setOpenExtra(false, null);
-        });
-    }
-
-    const handleSelectMajor = (id: string) => {
-        if (id === "_") {
-            return;
+        } catch (err) {
+            setError(errorMessage(err, "Could not save the user."));
+        } finally {
+            setBusy(false);
         }
-        setMajor(id);
     };
-    const handleSelectGenderIdentity = (id: string) => {
-        if (id === "_") {
-            return;
-        }
-        setGenderIdentity(id);
-    }
-    const handleSelectPronouns = (id: string) => {
-        if (id === "_") {
-            return;
-        }
-        setPronouns(id);
-    }
 
-    if (!canSeeTables || !canEdit) return [null, () => {}];
+    if (!canEdit) return [null, () => {}];
     return [(
-        <Dialog.Root open={isDialogOpen} onOpenChange={(e: boolean) => { setOpenExtra(e, user); }}>
-            {canEdit && (
-                <Dialog.Portal>
-                    <div className='AEdiv'>
-                        <Dialog.Overlay className="DialogOverlay" />
-                        <Dialog.Content className="DialogContent">
-                            <Dialog.Close asChild>
-                                <button className="IconButton" aria-label="Close">
-                                    <Cross2Icon />
-                                </button>
-                            </Dialog.Close>
-                            <Dialog.Title className="DialogTitle">Editing User</Dialog.Title>
-
-                            <fieldset className="Fieldset">
-                                <label className="Label" htmlFor="RCSID">RCSID</label>
-                                <input className="Input" id="RCSID" value={RCSID} onChange={e => setRCSID(e.target.value)} maxLength={10}/>
-
-                                <label className="Label" htmlFor="RIN">RIN</label>
-                                <input className="Input" id="RIN" value={RIN} onChange={e => setRIN(e.target.value)} maxLength={9}/>
-
-                                <label className="Label" htmlFor="first name">First Name</label>
-                                <input className="Input" id="first name" value={firstName} onChange={e => setFirstName(e.target.value)} maxLength={100}/>
-
-                                <label className="Label" htmlFor="last name">Last Name</label>
-                                <input className="Input" id="last name" value={lastName} onChange={e => setLastName(e.target.value)} maxLength={100}/>
-
-                                <label className="Label" htmlFor="major">Major</label>
-                                <select
-                                    className='styled-dropdown'
-                                    value={major}
-                                    onChange={(e) => handleSelectMajor(e.target.value)}
-                                    required
-                                >
-                                    <option className='styled-dropdown-placeholder' value="_" hidden>Select Major</option>
-                                    {Majors.Majors.map((major: string) => (
-                                        <option className='styled-dropdown-option' key={major} value={major}>{major}</option>
-                                    ))}
-                                </select>
-
-                                <label className="Label" htmlFor="gender identity">Gender Identity</label>
-                                <select
-                                    className='styled-dropdown'
-                                    value={genderIdentity}
-                                    onChange={(e) => handleSelectGenderIdentity(e.target.value)}
-                                    required
-                                >
-                                    <option className='styled-dropdown-placeholder' value="_" hidden>Select Gender Identity</option>
-                                    {Genders.Genders.map((gender) => (
-                                        <option className='styled-dropdown-option' key={gender.Gender} value={gender.Gender}>{gender['Display Value']}</option>
-                                    ))}
-                                </select>
-
-                                <label className="Label" htmlFor="pronouns">Pronouns</label> {/* dropdown */}
-                                <select
-                                    className='styled-dropdown'
-                                    value={pronouns}
-                                    onChange={(e) => handleSelectPronouns(e.target.value)}
-                                    required
-                                >
-                                    <option className='styled-dropdown-placeholder' value="_" hidden>Select Pronouns</option>
-                                    {Pronouns.Pronouns.map((pronouns) => (
-                                        <option className='styled-dropdown-option' key={pronouns.Pronouns} value={pronouns.Pronouns}>{pronouns['Display Value']}</option>
-                                    ))}
-                                </select>
-
-                                <>
-                                <div className="checkbox-row">
-                                    <div className="checkbox-labels">
-                                        <label className="Label" htmlFor="is staff">Is RPI Staff?</label>
-                                        <input className="Checkbox" type="checkbox" id="is staff" checked={isRpiStaff} onChange={(e) => setIsRpiStaff(e.target.checked)} />
-                                    </div>
-                                    <div className="checkbox-labels">
-                                        <label className="Label" htmlFor="is graduating">Is Graduating?</label>
-                                        <input className="Checkbox" type="checkbox" id="is graduating" checked={isGraduating} onChange={(e) => {setIsGraduating(e.target.checked)}} />
-                                    </div>
-                                </div>
-                                </>
-                            </fieldset>
-                            
-                            <Dialog.Close asChild>
-                                <button className="Button SaveBtn" onClick={edit}>Save</button>
-                            </Dialog.Close>
-                        </Dialog.Content>
-                    </div>
-                </Dialog.Portal>
-            )}
-        </Dialog.Root>
+        <AdminFormDialog
+            open={isDialogOpen}
+            onOpenChange={(open) => setOpenExtra(open, open ? user : null)}
+            title={user ? `Editing ${user.first_name} ${user.last_name}` : 'Editing User'}
+            onSubmit={save}
+            busy={busy}
+            error={error}
+        >
+            <AdminField label="RCSID" htmlFor="user-rcsid">
+                <input id="user-rcsid" value={RCSID} onChange={e => setRCSID(e.target.value)} maxLength={32} pattern="[a-zA-Z0-9]+" readOnly={!canEditIdentifiers} required />
+            </AdminField>
+            <AdminField label="RIN" htmlFor="user-rin">
+                <input id="user-rin" value={RIN} onChange={e => setRIN(e.target.value)} maxLength={9} pattern="[0-9]{9}" inputMode="numeric" readOnly={!canEditIdentifiers} required />
+            </AdminField>
+            <AdminField label="First Name" htmlFor="user-first-name">
+                <input id="user-first-name" value={firstName} onChange={e => setFirstName(e.target.value)} maxLength={64} required />
+            </AdminField>
+            <AdminField label="Last Name" htmlFor="user-last-name">
+                <input id="user-last-name" value={lastName} onChange={e => setLastName(e.target.value)} maxLength={64} required />
+            </AdminField>
+            <AdminField label="Major" htmlFor="user-major">
+                <select id="user-major" value={major} onChange={e => setMajor(e.target.value)}>
+                    <option value="_" hidden>Select Major</option>
+                    {Majors.Majors.map((m: string) => (
+                        <option key={m} value={m}>{m}</option>
+                    ))}
+                </select>
+            </AdminField>
+            <AdminField label="Gender Identity" htmlFor="user-gender">
+                <select id="user-gender" value={genderIdentity} onChange={e => setGenderIdentity(e.target.value)}>
+                    <option value="_" hidden>Select Gender Identity</option>
+                    {Genders.Genders.map((gender) => (
+                        <option key={gender.Gender} value={gender.Gender}>{gender['Display Value']}</option>
+                    ))}
+                </select>
+            </AdminField>
+            <AdminField label="Pronouns" htmlFor="user-pronouns">
+                <select id="user-pronouns" value={pronouns} onChange={e => setPronouns(e.target.value)}>
+                    <option value="_" hidden>Select Pronouns</option>
+                    {Pronouns.Pronouns.map((pronoun) => (
+                        <option key={pronoun.Pronouns} value={pronoun.Pronouns}>{pronoun['Display Value']}</option>
+                    ))}
+                </select>
+            </AdminField>
+            <AdminCheck
+                id="user-is-staff"
+                label="Is RPI staff?"
+                checked={isRpiStaff}
+                onChange={setIsRpiStaff}
+            />
+            <AdminCheck
+                id="user-is-graduating"
+                label="Is graduating?"
+                checked={isGraduating}
+                onChange={setIsGraduating}
+            />
+        </AdminFormDialog>
     ), setOpenExtra];
-}
+};
+
+// Everything we have on a user, shown when their row is clicked
+const UserDetails: React.FC<{ user: User | null; onClose: () => void }> = ({ user, onClose }) => {
+    const granted = new Set(user?.permissions ?? []);
+    const groups = groupedPermissions
+        .map((group) => ({ label: group.label, permissions: group.permissions.filter((perm) => granted.has(perm)) }))
+        .filter((group) => group.permissions.length > 0);
+
+    return (
+        <AdminInfoDialog
+            open={user !== null}
+            onOpenChange={(open) => { if (!open) onClose(); }}
+            title={user ? `${user.first_name} ${user.last_name}` : 'User'}
+        >
+            {user && (
+                <dl className="admin-form__info">
+                    <AdminInfoRow label="RCSID">{user.RCSID}</AdminInfoRow>
+                    <AdminInfoRow label="RPI Email">{`${user.RCSID}@rpi.edu`}</AdminInfoRow>
+                    <AdminInfoRow label="RIN">{user.RIN}</AdminInfoRow>
+                    <AdminInfoRow label="Major">{formatCell(user.major)}</AdminInfoRow>
+                    <AdminInfoRow label="Pronouns">{PRONOUN_LABELS[user.pronouns] ?? formatCell(user.pronouns)}</AdminInfoRow>
+                    <AdminInfoRow label="Gender Identity">{GENDER_LABELS[user.gender_identity] ?? formatCell(user.gender_identity)}</AdminInfoRow>
+                    <AdminInfoRow label="Role">{formatCell(user.display_role)}</AdminInfoRow>
+                    <AdminInfoRow label="Balance">{`$${Number(user.semester_balance ?? 0).toFixed(2)} this semester`}</AdminInfoRow>
+                    <AdminInfoRow label="Graduating">{formatCell(Boolean(user.is_graduating))}</AdminInfoRow>
+                    <AdminInfoRow label="Answered Graduation">{user.checked_graduating ? 'Yes' : 'Not yet'}</AdminInfoRow>
+                    <AdminInfoRow label="RPI Staff">{formatCell(Boolean(user.is_rpi_staff))}</AdminInfoRow>
+                    <AdminInfoRow label="Email">{user.is_email_verified ? 'Verified' : 'Unverified'}</AdminInfoRow>
+                    <AdminInfoRow label="Permissions">
+                        {granted.has(UserPermission.IS_SUPERUSER) ? 'Superuser (every permission)' : groups.length === 0 ? 'None' : groups.map((group) => (
+                            <div key={group.label}>
+                                <p className="admin-form__info-group">{group.label}</p>
+                                <ul className="admin-form__perm-list">
+                                    {group.permissions.map((perm) => <li key={perm}>{permissionLabel(perm)}</li>)}
+                                </ul>
+                            </div>
+                        ))}
+                    </AdminInfoRow>
+                </dl>
+            )}
+        </AdminInfoDialog>
+    );
+};
 
 const Users: React.FC = () => {
+
     const { hasPermission } = useAuth();
     const canSeeUsers = hasPermission(UserPermission.CAN_SEE_USERS);
     const canSeeTables = hasPermission(UserPermission.CAN_SEE_TABLES);
     const canEdit = hasPermission(UserPermission.CAN_EDIT_USERS);
 
-    const [data, setData] = React.useState<User[]>([]);
-    const columns: (keyof User)[] = data.length > 0 ? (Object.keys(data[0]) as (keyof User)[]).filter((key) => key !== 'id') : [];
-    const [currentPage, setCurrentPage] = useState(1);
+    const { data, loading, loadingMore, error, truncated, refresh: refreshPage } = useFullList<User>('users', {
+        enabled: canSeeTables && canSeeUsers,
+        params: { order_by: 'RCSID' },
+    });
 
-    const fetchPage = (page: number) => {
-        const offset = (page - 1) * ITEMS_PER_PAGE;
-        OmniAPI.getAll('users', { limit: ITEMS_PER_PAGE, offset }).then((res) => {
-            setData(Array.isArray(res) ? res : []);
-            setCurrentPage(page);
-        });
-    };
+    // A few combined columns instead of every field, so the table fits without scrolling
+    const columnDefs: ColumnDef<User>[] = useMemo(() => [
+        {
+            key: 'name',
+            label: 'Name / Pronouns',
+            render: (u) => (
+                <span className="cell-stack">
+                    <strong>{u.first_name} {u.last_name}</strong>
+                    <small>{u.RCSID} · {PRONOUN_LABELS[u.pronouns] ?? formatCell(u.pronouns)}</small>
+                </span>
+            ),
+            text: (u) => `${u.first_name} ${u.last_name} (${u.RCSID}, ${PRONOUN_LABELS[u.pronouns] ?? u.pronouns})`,
+        },
+        { key: 'rin', label: 'RIN', render: (u) => u.RIN },
+        { key: 'major', label: 'Major', render: (u) => formatCell(u.major) },
+        { key: 'role', label: 'Role', render: (u) => formatCell(u.display_role) },
+        {
+            key: 'balance',
+            label: 'Balance',
+            render: (u) => `$${Number(u.semester_balance ?? 0).toFixed(2)}`,
+            sortValue: (u) => Number(u.semester_balance ?? 0),
+        },
+        { key: 'graduating', label: 'Graduating', render: (u) => formatCell(Boolean(u.is_graduating)) },
+        { key: 'verified', label: 'Email', render: (u) => u.is_email_verified ? 'Verified' : 'Unverified' },
+    ], []);
 
-    React.useEffect(() => {
-        fetchPage(1);
-    }, []);
+    const [selectedUser, setSelectedUser] = useState<User | null>(null);
 
-    const refreshPage = () => fetchPage(currentPage);
-
-    const onDelete = (index_local: number, index_real: number) => {
-        DeleteItem('users', data[index_real], refreshPage);
-    };
-
-    let [user, setUser]: [User | null, (user: any) => void] = useState(null);
-    let [isDialogOpen, setIsDialogOpen] = useState(false);
-
-    const onEdit = (user: User) => {
-        if (!canEdit) {
-            alert("You do not have the permissions to edit machines");
-            return;
-        }
-        setUser(user);
-        setIsDialogOpen(true);
-    };
-
-    let [ae, setOpen] = AEMenu({isDialogOpen, setIsDialogOpen, user, setUser, refresh: refreshPage});
+    const [editingUser, setEditingUser] = useState<User | null>(null);
+    const [isDialogOpen, setIsDialogOpen] = useState(false);
+    const [ae, setOpen] = aemenu({
+        isDialogOpen,
+        setIsDialogOpen,
+        user: editingUser,
+        setUser: setEditingUser,
+        refresh: refreshPage,
+    });
 
     if (!canSeeTables || !canSeeUsers) return null;
     return (
         <div className='tab-column-cover align-center'>
             <TableHead
                 heading="Users"
-                type="users"
-                aemenu={ae}
             />
             <Table<User>
-                columns={columns}
+                columnDefs={columnDefs}
+                compact
+                loading={loading}
+                loadingMore={loadingMore}
+                error={error}
+                truncated={truncated}
                 data={data}
-                onEdit={(e) => { setOpen(true, e);}}
+                rowKey={(u) => u.id}
+                itemNoun="users"
+                searchLabel="Search users"
+                searchPlaceholder="Search name, RCSID, RIN, major…"
+                onEdit={(u) => { setOpen(true, u); }}
                 canEdit={canEdit}
-                currentPage={currentPage}
-                onPageChange={fetchPage}
-                resourceType="users"
+                onRowClick={setSelectedUser}
+                rowLabel={(u) => `View details for ${u.first_name} ${u.last_name}`}
             />
+            {ae}
+            <UserDetails user={selectedUser} onClose={() => setSelectedUser(null)} />
         </div>
     );
 };

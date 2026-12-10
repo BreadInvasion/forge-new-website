@@ -4,7 +4,6 @@ import svgr from 'vite-plugin-svgr'
 import path from "path"
 
 export default defineConfig({
-    assetsInclude: ["**/*.glb"],
     // depending on your application, base can also be "/"
     // '/' so assets load correctly on deep links (BrowserRouter) in production
     base: '/',
@@ -40,7 +39,4 @@ export default defineConfig({
               },
         },
     },
-    build: {
-        target: 'esnext',
-    }
 })

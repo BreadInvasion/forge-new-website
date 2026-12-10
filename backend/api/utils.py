@@ -59,6 +59,10 @@ async def get_user_permissions(session: AsyncSession, user_id: UUID):
             select(User).where(User.id == user_id).options(selectinload(User.roles))
         )
     ).one()
+    return resolve_role_permissions(user.roles)
+
+
+def resolve_role_permissions(roles: list[Role]) -> set[Permissions]:
     # Resolved in two passes. A single pass deleted a denied permission only
     # if it was already in the set, so a denial was silently skipped whenever
     # the denying role happened to be read before the granting one -- and the
@@ -67,7 +71,7 @@ async def get_user_permissions(session: AsyncSession, user_id: UUID):
     granted: Dict[Permissions, int] = {}
     denied: Dict[Permissions, int] = {}
 
-    for role in user.roles:
+    for role in roles:
         for permission in role.permissions:
             permission = Permissions(permission)
             if permission not in granted or granted[permission] < role.priority:

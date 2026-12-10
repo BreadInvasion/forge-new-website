@@ -1,189 +1,231 @@
-import React, { useState, useEffect } from 'react';
-import styled from 'styled-components';
-import { Card, MachineName, BigCardAttribute, BigCardText, BigCardInfo, StatusText} from './StatusComponents';
-import { OmniAPI } from "src/apis/OmniAPI";
-import { useSelectedMachine } from './SelectedMachineContext';
+import React, { useEffect, useState } from 'react';
+import { showAlert, showConfirm } from 'src/components/shared/SiteDialogs';
+import axios from 'axios';
+import { OmniAPI } from 'src/apis/OmniAPI';
 
-export const getEndTime = (usage_start: Date, usage_duration: number) => {
-    const start = usage_start; 
-    const end = new Date(start.getTime() + usage_duration * 1000);
-    return end.toLocaleString('en-US', { month: 'long', day: 'numeric', hour: 'numeric', minute: 'numeric', hour12: true });
-}
+// `usage_duration` is seconds, off MachineUsage.duration_seconds.
+export const getEndTime = (usage_start: Date, usage_duration: number) =>
+    new Date(usage_start.getTime() + usage_duration * 1000);
 
-export const getProgress = (usage_start: Date | undefined, usage_duration: number | undefined) => {
+
+export const formatEndTime = (usage_start: Date, usage_duration: number) => {
+    const end = getEndTime(usage_start, usage_duration);
+    const today = new Date();
+    const sameDay =
+        end.getFullYear() === today.getFullYear() &&
+        end.getMonth() === today.getMonth() &&
+        end.getDate() === today.getDate();
+
+    return end.toLocaleString('en-US', {
+        ...(sameDay ? {} : { month: 'short', day: 'numeric' }),
+        hour: 'numeric',
+        minute: 'numeric',
+        hour12: true,
+    });
+};
+
+export const getProgress = (usage_start?: Date, usage_duration?: number) => {
     if (!usage_start || !usage_duration) return 0;
-    const start = usage_start; 
-    const end = new Date(start.getTime() + usage_duration * 1000);
-    const now = new Date();
-    const progress = (now.getTime() - start.getTime()) / (end.getTime() - start.getTime());
-    return Math.min(100, Math.max(0, progress * 100));
-}
+    const start = usage_start.getTime();
+    const end = getEndTime(usage_start, usage_duration).getTime();
+    if (end <= start) return 100;
+    return Math.min(100, Math.max(0, ((Date.now() - start) / (end - start)) * 100));
+};
 
 export interface MachineProps {
-    id: string;    
-    name: string;  
-    in_use?: boolean;  
-    usage_start?: Date;  
+    id: string;
+    name: string;
+    in_use?: boolean;
+    usage_start?: Date;
     usage_duration?: number;
+    hourly_session_id?: string;
     user?: string;
     maintenance_mode?: boolean;
     disabled?: boolean;
-    failed?: boolean; 
+    failed?: boolean;
     failed_at?: Date;
-    material?: string; 
-    weight?: number;  
+    group?: string;
+    type?: string;
 }
 
-export interface MachineCardProps extends MachineProps {
-    machine: MachineProps;
-    $highlightFailed: boolean;
-    $minimized: boolean;
-}
+export type MachineMode = 'in_use' | 'failed' | 'maintenance' | 'disabled' | 'available';
 
-const StyledButton = styled.button`
-    background-color:rgb(228, 23, 19); 
-    color: white;
-    border: none;
-    border-radius: 4px;
-    padding: 1px 6px;
-    font-size: 2.0vh; 
-    text-align: center;
-    cursor: pointer; 
-    transition: background-color 0.2s ease;
-    z-index: 10;
-    position: relative;
-    &:hover {
-        background-color:rgb(186, 7, 7);
-    }
-`;
-export const PROGRESS_TICK_MS = 5000;
-
-export type MachineMode = 'in_use' | 'failed' | 'maintenance' | 'available';
-
-const getMode = (m: MachineProps): MachineMode => {
+export const getMode = (m: MachineProps): MachineMode => {
     if (m.failed) return 'failed';
+    // Disabled outranks in_use. Machines.tsx and UseAMachine.tsx disagree on
+    // where this sits; this follows the admin table.
+    if (m.disabled) return 'disabled';
     if (m.in_use) return 'in_use';
     if (m.maintenance_mode) return 'maintenance';
     return 'available';
 };
 
-const MachineCard: React.FC<MachineCardProps> = ({ machine: machineInput, $minimized, $highlightFailed}) => {
-    const [machine, setMachine] = useState(machineInput);
+export const getStatusText = (m: MachineProps): string => {
+    const mode = getMode(m);
+    if (mode === 'in_use' && getProgress(m.usage_start, m.usage_duration) === 100) {
+        return 'Completed';
+    }
+    switch (mode) {
+        case 'failed':
+            return 'Failed';
+        case 'in_use':
+            return 'In Use';
+        case 'maintenance':
+            return 'Under Maintenance';
+        case 'disabled':
+            return 'Disabled';
+        default:
+            return 'Available';
+    }
+};
 
-    useEffect(() => {console.log(machineInput); setMachine(machineInput);}, [machineInput]);
-    const {id, name, in_use, usage_start, usage_duration, user, maintenance_mode, disabled, failed, failed_at, weight, material} = machine;
+export const PROGRESS_TICK_MS = 5000;
 
-    const {setSelectedMachine } = useSelectedMachine();
+interface MachineCardProps {
+    machine: MachineProps;
+    onSelect?: (machine: MachineProps) => void;
+    selected?: boolean;
+    clearable?: boolean;
+    onCleared?: (machine: MachineProps) => void;
+    showProgress?: boolean;
+}
+
+const Row: React.FC<{ label: string; value: string }> = ({ label, value }) => (
+    <div className="machine-card__row">
+        <dt className="machine-card__label">
+            {label}<span aria-hidden="true">:</span>
+        </dt>
+        <dd className="machine-card__value" title={value}>
+            {value}
+        </dd>
+    </div>
+);
+
+const MachineCard: React.FC<MachineCardProps> = ({
+    machine,
+    onSelect,
+    selected = false,
+    clearable = false,
+    onCleared,
+    showProgress = false,
+}) => {
+    const { name, in_use, usage_start, usage_duration, user, failed } = machine;
 
     const [, setTick] = useState(0);
     useEffect(() => {
         if (!in_use || failed) return;
-        const timer = setInterval(() => setTick(t => t + 1), PROGRESS_TICK_MS);
+        const timer = setInterval(() => setTick((t) => t + 1), PROGRESS_TICK_MS);
         return () => clearInterval(timer);
     }, [in_use, failed]);
-    const liveProgress = $minimized && !failed ? getProgress(usage_start, usage_duration) : 0;
 
-    const handleClick = () => {
-        setSelectedMachine({ id, name, in_use, usage_start, usage_duration, user, maintenance_mode, disabled, failed, failed_at, weight, material});
-    };
+    const mode = getMode(machine);
+    const hasTimedUsage = mode === 'in_use' && !machine.hourly_session_id && !!usage_start && !!usage_duration;
+    const progress = mode === 'available' ? 0 : getProgress(usage_start, usage_duration);
+    const fill =
+        machine.hourly_session_id || mode === 'failed' || mode === 'maintenance' || mode === 'disabled' ? 100 : progress;
 
-    const handleClearClick = async (event: React.MouseEvent<HTMLButtonElement>) => {
+    const handleClear = async (event: React.MouseEvent<HTMLButtonElement>) => {
         event.stopPropagation();
-        if (failed || in_use) {
-            try {
-                const authToken = localStorage.getItem("authToken");
-                if (!authToken) {
-                    alert('Error, not authenticated. Must be logged in to clear machines.');
+        if (!localStorage.getItem('authToken')) {
+            showAlert('Error, not authenticated. Must be logged in to clear machines.');
+            return;
+        }
+        try {
+            if (machine.hourly_session_id) {
+                if (!await showConfirm('This makes the machine available without recording a charge. The member can log completed use afterward.', 'Clear open session?', 'Clear session')) return;
+                await OmniAPI.clear(machine.id, machine.hourly_session_id);
+            } else {
+                await OmniAPI.clear(machine.id);
+            }
+            onCleared?.(machine);
+        } catch (error) {
+            console.error('Error clearing machine:', error);
+            if (axios.isAxiosError(error)) {
+                if (error.response?.status === 404) {
+                    showAlert('Machine not found. Please check the machine ID.');
                     return;
                 }
-
-                const response = await OmniAPI.clear(`${machine.id}`);
-                if (response != null) {
-                    if (response.status === 404) {
-                        alert('Machine not found. Please check the machine ID.');
-                    }
-                    if (response.status === 403) {
-                        alert('Error, not authenticated. Must be logged in to clear machines.');
-                        return;
-                    } 
-                    else {
-                        throw new Error(`Failed to clear machine: ${response.statusText}`);
-                    }
+                if (error.response?.status === 403) {
+                    showAlert('Error, not authenticated. Must be logged in to clear machines.');
+                    return;
                 }
-                const updatedMachine = {
-                    ...machine,
-                    failed: false,
-                    in_use: false,
-                    maintenance_mode: false,
-                    disabled: false,
-                    failed_at: undefined,
-                    progress: 0
-                };
-    
-                setMachine(updatedMachine);
-                setSelectedMachine({ id, name, in_use, usage_start, usage_duration, user, maintenance_mode, disabled, failed, failed_at, weight, material });
-
-                window.location.reload();
-
-            } catch (error) {
-                console.error('Error clearing machine:', error);
-                alert('Failed to clear the machine. Please try again.');
             }
+            showAlert('Failed to clear the machine. Please try again.');
         }
-};
+    };
 
-function convHM(seconds: number): string {
-    const hrs = Math.floor(seconds / 3600);
-    const mins = Math.floor((seconds % 3600) / 60);
-    return `${hrs}h ${mins}m`;
-}
+    const barFill = (
+        <div className="machine-card__progress-fill" data-mode={mode} style={{ width: `${fill}%` }} />
+    );
 
-const getStatusText = () => {
-    const mode = getMode(machine);
-    const progress = getProgress(usage_start, usage_duration);
-
-    // A print that finished normally shows "Completed", but a failed one never does
-    if (mode === 'in_use' && progress === 100) return 'Completed';
-
-    switch (mode) {
-        case 'failed':      return 'Failed';
-        case 'in_use':      return 'In Use';
-        case 'maintenance': return 'Under Maintenance';
-        default:            return 'Available';
-    }
-};
+    const body = (
+        <>
+            <h3 className="machine-card__name">{name}</h3>
+            <dl className="machine-card__rows">
+                {mode === 'in_use' && user && <Row label="User" value={user} />}
+                {hasTimedUsage && <Row label="Est. Completion" value={formatEndTime(usage_start, usage_duration)} />}
+                <Row label="Status" value={getStatusText(machine)} />
+                {showProgress && hasTimedUsage && (
+                    <Row label="Progress" value={`${Math.round(progress)}%`} />
+                )}
+            </dl>
+            {/* Only a running machine has a proportion; elsewhere the full bar
+                is a state marker, so it carries no progressbar semantics. */}
+            {mode === 'in_use' && !machine.hourly_session_id ? (
+                <div
+                    className="machine-card__progress"
+                    role="progressbar"
+                    aria-valuenow={Math.round(fill)}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-label={`${name} progress`}
+                >
+                    {barFill}
+                </div>
+            ) : (
+                <div className="machine-card__progress" aria-hidden="true">
+                    {barFill}
+                </div>
+            )}
+        </>
+    );
 
     return (
-        <Card 
-            $symbol={name} 
-            $minimized={$minimized} 
-            $highlightFailed={$highlightFailed && failed}
-            $mode={getMode(machine)}
-            progress={liveProgress}
-            style={{ '--progress': liveProgress } as React.CSSProperties}
-            onClick={handleClick}
+        <div
+            className={
+                clearable ? 'machine-card-wrap machine-card-wrap--clearing' : 'machine-card-wrap'
+            }
         >
-                <MachineName $minimized={$minimized} $clearable={$highlightFailed && (failed || in_use)}>{name}</MachineName>
-                <BigCardText $minimized={$minimized} $clearable={$highlightFailed && (failed || in_use)}>USER </BigCardText><BigCardInfo $clearable={$highlightFailed && (failed || in_use)}>{user ? user : 'N/A'}</BigCardInfo> 
-                {!$minimized && (
-                    <>
-                        {in_use && !failed && (
-                            <>
-                            <BigCardAttribute><BigCardText>START TIME</BigCardText><BigCardInfo>{usage_start?.toLocaleString('en-US', { month: 'long', day: 'numeric', hour: 'numeric', minute: 'numeric', hour12: true })}</BigCardInfo></BigCardAttribute>
-                            <BigCardAttribute><BigCardText>TOTAL TIME </BigCardText><BigCardInfo>{convHM(usage_duration ?? 0)}</BigCardInfo></BigCardAttribute>
-                            <BigCardAttribute><BigCardText>PROGRESS </BigCardText><BigCardInfo>{getProgress(usage_start, usage_duration).toFixed(2)}%</BigCardInfo></BigCardAttribute>
-                            </>
-                        )}
-                        <BigCardAttribute><BigCardText>STATUS(ES)</BigCardText><BigCardInfo>{getStatusText()}</BigCardInfo></BigCardAttribute>
-                       {failed &&(
-                            <BigCardAttribute><BigCardText>FAILED AT </BigCardText><BigCardInfo>{failed_at?.toDateString()}</BigCardInfo></BigCardAttribute>
-                        )}
-                    </>
+            <div
+                className={onSelect ? 'machine-card machine-card--selectable' : 'machine-card'}
+                data-mode={mode}
+                data-selected={selected}
+            >
+                {body}
+                {/* An overlay, not the card itself: a <button> may only hold
+                    phrasing content, so it cannot wrap the <h3> and the <dl>. */}
+                {onSelect && (
+                    <button
+                        type="button"
+                        className="machine-card__select"
+                        aria-pressed={selected}
+                        aria-label={`Select ${name}`}
+                        onClick={() => onSelect(machine)}
+                    />
                 )}
-                <StatusText $area="date" $minimized={$minimized} $clearable={$highlightFailed && (failed || in_use)}>EST. COMPLETION<br /> {usage_start && usage_duration ? getEndTime(usage_start, usage_duration) : 'N/A'}</StatusText>
-                {$highlightFailed && (failed || in_use) && $minimized && <StyledButton onClick={handleClearClick}>Clear</StyledButton>}
-       </Card>
+            </div>
+            {clearable && (
+                <button
+                    type="button"
+                    className="machine-card__clear"
+                    aria-label={`Clear ${name}`}
+                    onClick={handleClear}
+                >
+                    Clear
+                </button>
+            )}
+        </div>
     );
-}
+};
 
 export default MachineCard;

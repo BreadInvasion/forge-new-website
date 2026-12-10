@@ -8,6 +8,7 @@ from sqlalchemy.orm import InstrumentedAttribute, joinedload, selectinload
 
 from models.audit_log import AuditLog
 from models.machine import Machine
+from models.machine_hourly_session import MachineHourlySession
 from models.machine_group import MachineGroup
 from models.machine_type import MachineType
 from models.machine_usage import MachineUsage
@@ -261,12 +262,15 @@ async def delete_machine(
 ):
     """Delete the machine with the provided ID."""
 
-    machine = await session.scalar(select(Machine).where(Machine.id == machine_id))
+    machine = await session.scalar(select(Machine).where(Machine.id == machine_id).with_for_update())
     if not machine:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Machine with provided ID not found",
         )
+
+    if await session.get(MachineHourlySession, machine_id):
+        raise HTTPException(409, "Finish or clear the hourly session before deleting this machine.")
 
     usages = (
         await session.scalars(

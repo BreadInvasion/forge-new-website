@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
+import { showAlert } from 'src/components/shared/SiteDialogs';
 import { useNavigate, useParams } from 'react-router-dom';
 import { AuthAPI } from 'src/apis/AuthAPI';
+import Ruler from '../Home/Ruler';
 import './styles/ResetPassword.scss';
 
 const logoSvg = new URL('../../assets/img/logo.svg', import.meta.url).href;
@@ -24,13 +26,13 @@ export default function ResetPassword() {
             try {
                 const result = await AuthAPI.checkPasswordToken(token);
                 if (!result.success) {
-                    alert('This password reset link is invalid or has expired.');
+                    showAlert('This password reset link is invalid or has expired.');
                     navigate('/reset-password');
                     return;
                 }
                 setIsTokenValid(true);
             } catch (err: any) {
-                alert('This password reset link is invalid or has expired.');
+                showAlert('This password reset link is invalid or has expired.');
                 navigate('/reset-password');
             } finally {
                 setIsLoading(false);
@@ -42,6 +44,7 @@ export default function ResetPassword() {
 
     const handleResetRequest = async (event: React.FormEvent<HTMLFormElement>) => {
         event.preventDefault();
+        if (isLoading || !isTokenValid || success) return;
         setError(null);
         setIsLoading(true);
 
@@ -52,7 +55,7 @@ export default function ResetPassword() {
                     rcsid: rcsid,
                 });
                 if (result.success) {
-                    alert('A password reset email has been sent to your RPI email. (It may be in spam)');
+                    showAlert('A password reset email has been sent to your RPI email. (It may be in spam)');
                     navigate('/login');
                 } else {
                     setError('Unable to send a password reset email for that RCSID.');
@@ -90,57 +93,70 @@ export default function ResetPassword() {
 
     return (
         <div className='reset-password-container'>
+            <Ruler variant="hero" />
             <form onSubmit={handleResetRequest}>
-                <img src={logoSvg} alt='Forge logo' className='form-logo' />
-                <label>{isRequestForm ? 'Reset Your Password' : 'Choose a New Password'}</label>
+                <img src={logoSvg} alt='' className='form-logo' />
+                <h1>{isRequestForm ? 'Reset Your Password' : 'Choose a New Password'}</h1>
                 <p className='description'>
                     {isRequestForm
                         ? 'Enter your RCSID and we will send you a password reset link.'
                         : 'Enter your RCSID and choose a new password for your Forge account.'}
                 </p>
 
-                {error && <div className='error-message'>{error}</div>}
+                {error && <div className='error-message' role='alert'>{error}</div>}
                 {success && (
-                    <div className='success-message'>
+                    <div className='success-message' role='status'>
                         {isRequestForm
                             ? 'Check your RPI email for a password reset link.'
                             : 'Password reset successfully'}
                     </div>
                 )}
 
-                {(!token || isTokenValid) && !success && (
-                    <>
-                        <input
-                            type='text'
-                            placeholder='RCSID'
-                            value={rcsid}
-                            onChange={(event) => setRcsid(event.target.value)}
-                            required
-                        />
+                {(isTokenValid || isLoading) && !success && (
+                    <fieldset className='reset-password-fields' disabled={isLoading}>
+                        <div className='reset-password-field'>
+                            <label htmlFor='reset-rcsid'>RCSID</label>
+                            <input
+                                id='reset-rcsid'
+                                type='text'
+                                autoComplete='username'
+                                value={rcsid}
+                                onChange={(event) => setRcsid(event.target.value)}
+                                required
+                            />
+                        </div>
                         {!isRequestForm && (
                             <>
-                                <input
-                                    type='password'
-                                    placeholder='New password'
-                                    value={password}
-                                    onChange={(event) => setPassword(event.target.value)}
-                                    required
-                                />
-                                <input
-                                    type='password'
-                                    placeholder='Confirm new password'
-                                    value={confirmPassword}
-                                    onChange={(event) => setConfirmPassword(event.target.value)}
-                                    required
-                                />
+                                <div className='reset-password-field'>
+                                    <label htmlFor='reset-new-password'>New password</label>
+                                    <input
+                                        id='reset-new-password'
+                                        type='password'
+                                        autoComplete='new-password'
+                                        value={password}
+                                        onChange={(event) => setPassword(event.target.value)}
+                                        required
+                                    />
+                                </div>
+                                <div className='reset-password-field'>
+                                    <label htmlFor='reset-confirm-password'>Confirm new password</label>
+                                    <input
+                                        id='reset-confirm-password'
+                                        type='password'
+                                        autoComplete='new-password'
+                                        value={confirmPassword}
+                                        onChange={(event) => setConfirmPassword(event.target.value)}
+                                        required
+                                    />
+                                </div>
                             </>
                         )}
                         <div className='button-container'>
-                            <button type='submit' disabled={isLoading}>
+                            <button type='submit'>
                                 {isLoading ? 'Please wait...' : isRequestForm ? 'Send Reset Link' : 'Reset Password'}
                             </button>
                         </div>
-                    </>
+                    </fieldset>
                 )}
 
                 {token && !isLoading && !isTokenValid && !success && (

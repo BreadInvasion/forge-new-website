@@ -19,6 +19,7 @@ from schemas.requests import MachineUsageRequest
 
 from ..deps import DBSession, PermittedUserChecker
 from ..free_reprint import ALREADY_CLAIMED, TOLERANCE, claim_free_reprint
+from ..resource_pricing import price_resources
 from models.user import User
 from schemas.enums import LogType, Permissions
 
@@ -50,6 +51,7 @@ async def get_usage_schema(
             .selectinload(ResourceSlot.valid_resources)
         )
         .options(selectinload(Machine.active_usage))
+        .options(selectinload(Machine.hourly_session))
     )
 
     can_edit_machines_permissions = await has_permissions_any(
@@ -58,8 +60,8 @@ async def get_usage_schema(
         {Permissions.CAN_EDIT_MACHINES, Permissions.IS_SUPERUSER},
     )
 
-    # Disabled machines are hidden from regular users, but machine editors / superusers can still use them
-    if not machine or (machine.disabled and not can_edit_machines_permissions):
+    owns_hourly_session = bool(machine and machine.hourly_session and machine.hourly_session.user_id == current_user.id)
+    if not machine or (machine.disabled and not can_edit_machines_permissions and not owns_hourly_session):
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Machine with provided ID not found",
@@ -76,6 +78,25 @@ async def get_usage_schema(
     return MachineUsageSchema(
         group_name=machine.group.name if machine.group else None,
         type_name=machine.type.name,
+        manual_hourly=(
+            not machine.hourly_session.material_billing
+            if owns_hourly_session else machine.type.manual_hourly
+        ),
+        manual_materials=(
+            machine.hourly_session.material_billing
+            if owns_hourly_session else machine.type.manual_materials
+        ),
+        hourly_rate=(
+            machine.hourly_session.rate
+            if machine.hourly_session and owns_hourly_session
+            else machine.type.cost_per_hour
+        ),
+        hourly_occupied=machine.hourly_session is not None or machine.active_usage_id is not None,
+        hourly_session_id=(
+            machine.hourly_session.id
+            if machine.hourly_session and owns_hourly_session
+            else None
+        ),
         free_reprint_limit=machine.type.free_reprint_limit,
         free_reprint_units=units.pop() if len(units) == 1 else "",
         free_reprint_tolerance=TOLERANCE,
@@ -113,6 +134,8 @@ async def price_usage(
     request: MachineUsageRequest,
     session: AsyncSession,
     current_user: User,
+    *,
+    lock_machine: bool = False,
 ) -> PricedUsage:
     """Check a submission and work out what it costs. Writes nothing.
 
@@ -127,7 +150,7 @@ async def price_usage(
     cannot log a usage cannot preview one either.
     """
 
-    machine = await session.scalar(
+    machine_query = (
         select(Machine)
         .where(Machine.id == machine_id)
         .options(
@@ -136,7 +159,13 @@ async def price_usage(
             .selectinload(ResourceSlot.valid_resources)
         )
         .options(selectinload(Machine.active_usage))
+        .options(selectinload(Machine.hourly_session))
     )
+    if lock_machine:
+        # Serialize bookings for this machine before checking its active usage.
+        # FOR NO KEY UPDATE also permits foreign-key checks on the machine.
+        machine_query = machine_query.with_for_update(key_share=True)
+    machine = await session.scalar(machine_query)
 
     can_edit_machines_permissions = await has_permissions_any(
         session,
@@ -150,6 +179,9 @@ async def price_usage(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Machine with provided ID not found",
         )
+
+    if machine.type.manual_hourly or machine.type.manual_materials or machine.hourly_session:
+        raise HTTPException(status_code=409, detail="Use the open session controls for this machine.")
 
     if machine.active_usage:
         raise HTTPException(
@@ -191,75 +223,10 @@ async def price_usage(
             detail="You don't have permission to log machine usages between semesters",
         )
         
-    required_resource_slot_ids = {
-        resource_slot.id
-        for resource_slot in machine.type.resource_slots
-        if not resource_slot.allow_empty
-    }
-    all_resource_slot_ids = {
-        resource_slot.id for resource_slot in machine.type.resource_slots
-    }
-
-    # Check that required resource slot ids is subset of the provided resource slots
-    if not required_resource_slot_ids <= request.resource_usages.keys():
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="One or more required resource slots not populated",
-        )
-
-    # Check that no non-existent slots were provided
-    if not request.resource_usages.keys() <= all_resource_slot_ids:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="One or more provided resource slots not found",
-        )
-        
-    resource_usage_quantities: list[ResourceUsageQuantity] = []
-    total_cost = 0
-
+    resource_usage_quantities, total_cost = price_resources(machine.type.resource_slots, request.resource_usages)
     total_cost += round(
         Decimal(request.duration_seconds / 3600) * (machine.type.cost_per_hour), 2
     )
-    
-    for resource_slot_id, usage_info in request.resource_usages.items():
-        resource_slot = next(
-            resource_slot
-            for resource_slot in machine.type.resource_slots
-            if resource_slot.id == resource_slot_id
-        )
-        valid_resources = resource_slot.valid_resources
-
-        resource_used = next(
-            (
-                resource
-                for resource in valid_resources
-                if resource.id == usage_info.resource_id
-            ),
-            None,
-        )
-        if not resource_used:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Resource ID {usage_info.resource_id} not found",
-            )
-
-        if usage_info.is_own_material and not resource_slot.allow_own_material:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Resource Slot {resource_slot_id} is marked as own material but cannot be",
-            )
-
-        resource_usage_quantities.append(
-            ResourceUsageQuantity(
-                resource=resource_used,
-                is_own_material=usage_info.is_own_material,
-                amount=usage_info.amount,
-                cpu_at_usage=resource_used.cost,
-            )
-        )
-
-        if not usage_info.is_own_material:
-            total_cost += usage_info.amount * resource_used.cost
 
     reprint_of = None
     reprint_note = None
@@ -322,7 +289,7 @@ async def use_a_machine(
 ) -> MachineUsageResult:
     """Log a machine usage for the provided machine ID."""
 
-    priced = await price_usage(machine_id, request, session, current_user)
+    priced = await price_usage(machine_id, request, session, current_user, lock_machine=True)
     machine = priced.machine
     current_semester = priced.semester
     resource_usage_quantities = priced.quantities

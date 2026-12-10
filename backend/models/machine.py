@@ -10,6 +10,7 @@ if TYPE_CHECKING:
     from .machine_type import MachineType
     from .machine_usage import MachineUsage
     from .machine_group import MachineGroup
+    from .machine_hourly_session import MachineHourlySession
 
 
 class Machine(Base):
@@ -35,6 +36,7 @@ class Machine(Base):
     active_usage: Mapped[Optional["MachineUsage"]] = relationship(
         foreign_keys=[active_usage_id], uselist=False, post_update=True
     )
+    hourly_session: Mapped[Optional["MachineHourlySession"]] = relationship()
 
 
     # Prevent usage by members, show in machine list as in maintenance mode
