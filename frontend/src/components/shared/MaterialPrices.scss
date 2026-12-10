@@ -1,0 +1,82 @@
+// Material price cards — Figma 97:752 (Getting Started), 113:43 (Materials).
+
+.material-prices {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 48px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    @media (max-width: 900px) {
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--space-6);
+    }
+}
+
+.material-card {
+    min-height: 260px;
+    padding: 0 15px 15px;
+    border: 1px solid var(--color-navy-light);
+    border-radius: var(--radius-sm);
+}
+
+.material-card__name {
+    margin: 26px 0 0;
+    padding: 0 11px;
+    font-family: var(--font-display), 'Funnel Display', sans-serif;
+    font-weight: 700;
+    font-size: 24px;
+    line-height: 1.25;
+    letter-spacing: 1.68px;
+    color: var(--color-navy);
+}
+
+.material-card__rows { margin: var(--space-8) 0 0; }
+
+.material-card__row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    min-height: 52px;
+    padding: 0 11px;
+    // Figma draws a rule above every row, the first one included.
+    border-top: 1px solid rgba(49, 81, 156, 0.8);
+
+    @media (max-width: 400px) {
+        padding-inline: 0;
+    }
+}
+
+.material-card__label {
+    font-family: var(--font-display), 'Funnel Display', sans-serif;
+    font-weight: 500;
+    font-size: var(--text-xl);
+    line-height: 1.25;
+    letter-spacing: 1.4px;
+    color: var(--color-slate);
+}
+
+.material-card__price {
+    margin: 0;
+    letter-spacing: 1.26px;
+    text-align: right;
+    white-space: nowrap;
+}
+
+.material-card__amount {
+    font-family: var(--font-display), 'Funnel Display', sans-serif;
+    font-weight: 700;
+    font-size: var(--text-lg);
+    line-height: 1.25;
+    color: var(--color-navy-mid);
+}
+
+.material-card__unit {
+    font-family: var(--font-display), 'Funnel Display', sans-serif;
+    font-weight: 500;
+    font-size: 15px;
+    line-height: 1.25;
+    color: var(--color-slate);
+}

@@ -1,0 +1,880 @@
+// =============================================================================
+// Getting Started — Figma frame "New Member Page" (97:929)
+// =============================================================================
+// A hero, a rail of five numbered steps, then the five step sections the rail
+// points at. The frame alternates the section background (white, #eef2f8) and
+// the ruler colour (red, navy) down the page.
+//
+// The nav bar and footer in the frame are the site-wide ones App renders.
+// =============================================================================
+
+// PageRuler hides itself at exactly this width; above it the content has to
+// leave room for the strip down the left. --content-px already does that at
+// every width where the strip is drawn.
+$bp-ruler: 768px;
+
+.gs-page {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex: 1 0 auto;
+}
+
+.gs-hero {
+    position: relative;
+    background: linear-gradient(to right, var(--color-navy), var(--color-navy-light));
+
+    &::before {
+        content: '';
+        position: absolute;
+        inset: 0 max(0px, (100% - var(--max-width)) / 2) 0 auto;
+        width: min(54%, 720px);
+        background: url('/anvil_with_benchys_right.webp') right center / cover no-repeat;
+        opacity: 0.42;
+        pointer-events: none;
+    }
+}
+
+.gs-hero__inner {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: var(--space-5);
+    min-height: 361px;
+    max-width: var(--max-width);
+    margin: 0 auto;
+    padding: var(--space-8) var(--content-px);
+}
+
+.gs-hero__title,
+.gs-hero__subtitle {
+    margin: 0;
+    font-family: var(--font-display);
+    font-weight: 700;
+    line-height: 1.25;
+}
+
+.gs-hero__title {
+    max-width: 820px;
+    font-size: clamp(2.5rem, 5.2vw, 4.6875rem);
+    color: var(--color-white);
+}
+
+.gs-hero__subtitle {
+    max-width: 780px;
+    font-size: clamp(1.125rem, 2.2vw, 2rem);
+    color: var(--color-light-blue);
+}
+
+// -----------------------------------------------------------------------------
+// Step rail
+// -----------------------------------------------------------------------------
+
+.gs-steps {
+    position: relative;
+    background-color: var(--color-white);
+    padding: var(--space-3) var(--space-4) calc(var(--space-2) + 3px);
+}
+
+.gs-steps__divider {
+    position: absolute;
+    inset: auto 0 0;
+    height: 3px;
+    background-color: var(--color-red);
+    z-index: 1;
+    pointer-events: none;
+}
+
+.gs-steps__list {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2) clamp(16px, 2.5vw, 48px);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.gs-steps__link {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-3);
+    text-decoration: none;
+    border-radius: var(--radius-sm);
+    padding: 2px 4px;
+
+    &:hover .gs-steps__label,
+    &:focus-visible .gs-steps__label {
+        color: var(--color-red);
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--color-navy-mid);
+        outline-offset: 2px;
+    }
+}
+
+.gs-steps__number {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background-color: var(--color-red);
+    color: var(--color-white);
+    font-family: var(--font-display), 'Funnel Display', sans-serif;
+    font-weight: 700;
+    font-size: var(--text-lg);
+    line-height: 1;
+}
+
+.gs-steps__label {
+    font-family: var(--font-display), 'Funnel Display', sans-serif;
+    font-weight: 700;
+    font-size: var(--text-2xl);
+    line-height: 1.25;
+    color: var(--color-navy);
+    white-space: nowrap;
+    transition: color 0.15s ease;
+
+    &--compact { display: none; }
+}
+
+@media (max-width: 1300px) {
+    .gs-steps__list { column-gap: var(--space-4); }
+    .gs-steps__label { font-size: var(--text-md); }
+}
+
+@media (min-width: #{$bp-ruler + 1}) and (max-width: 960px) {
+    .gs-steps { padding-left: 80px; }
+}
+
+// -----------------------------------------------------------------------------
+// Section shell
+// -----------------------------------------------------------------------------
+
+.gs-section {
+    position: relative;
+    overflow: hidden;
+    padding: var(--space-10) 0;
+    // Anchored from the step rail, which would otherwise hide the heading
+    // under the fixed nav bar.
+    scroll-margin-top: var(--navbar-height);
+
+}
+
+// The offset keeps the pattern aligned across the bands.
+.gs-section,
+.gs-steps {
+    &::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background-image: url('../../../assets/img/background.svg');
+        background-repeat: repeat;
+        background-size: 122px 140px;
+        background-position: 0 var(--pattern-y, 0);
+        opacity: 0.03;
+        pointer-events: none;
+    }
+}
+
+.gs-section--white { background-color: var(--color-white); }
+.gs-section--light { background-color: var(--color-bg-light); }
+
+// The band runs the full width; its content stops at the frame's 1440 and
+// centres, so the page does not keep spreading on a wide monitor.
+.gs-section__inner {
+    position: relative;
+    z-index: 1;
+    box-sizing: border-box;
+    max-width: var(--max-width);
+    margin: 0 auto;
+    padding: 0 var(--content-px-r) 0 var(--content-px);
+}
+
+// Step 5 puts its card beside the heading rather than under it.
+.gs-section__inner--split {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 56px;
+    align-items: start;
+
+    .gs-section__header {
+        flex: 1 1 320px;
+        max-width: 520px;
+        min-width: 0;
+        margin-bottom: 0;
+    }
+}
+
+.gs-section__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-8);
+    margin-bottom: var(--space-6);
+
+    @media (max-width: #{$bp-ruler}) {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: var(--space-5);
+    }
+}
+
+.gs-section__heading { max-width: 640px; }
+
+@media (min-width: #{$bp-ruler + 1}) {
+    .gs-section__header--with-action {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        row-gap: 0;
+
+        .gs-section__heading { display: contents; }
+
+        .gs-section__step {
+            grid-column: 1;
+            grid-row: 1;
+            margin-bottom: var(--space-3);
+        }
+
+        .gs-section__title {
+            grid-column: 1;
+            grid-row: 2;
+            margin-top: 0;
+        }
+
+        .gs-section__subtitle {
+            grid-column: 1;
+            grid-row: 3;
+        }
+
+        .gs-button--section {
+            grid-column: 2;
+            grid-row: 2;
+        }
+    }
+}
+
+.gs-section__step {
+    margin: 0;
+    font-family: var(--font-display), 'Funnel Display', sans-serif;
+    font-weight: 700;
+    font-size: var(--text-md);
+    line-height: 1.25;
+    letter-spacing: 1.12px;
+    color: var(--color-red);
+}
+
+.gs-section__title {
+    margin: var(--space-3) 0 0;
+    font-family: var(--font-display), 'Funnel Display', sans-serif;
+    font-weight: 700;
+    font-size: var(--text-3xl);
+    line-height: 1.25;
+    color: var(--color-navy);
+}
+
+.gs-section__subtitle {
+    margin: var(--space-4) 0 0;
+    max-width: 572px;
+    font-family: var(--font-display), 'Funnel Display', sans-serif;
+    font-weight: 600;
+    font-size: var(--text-md);
+    line-height: 1.25;
+    letter-spacing: 1.12px;
+    color: var(--color-slate);
+}
+
+.gs-inline-link {
+    font-weight: 800;
+    color: var(--color-red);
+    text-decoration: none;
+
+    &:hover { text-decoration: underline; }
+}
+
+// The same red-on-navy button the membership bar uses.
+.gs-button {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    min-width: 257px;
+    height: 42px;
+    padding: 0 var(--space-4);
+    background-color: var(--color-red);
+    border: 2px solid var(--color-navy);
+    border-radius: var(--radius-md);
+    color: var(--color-white);
+    font-family: var(--font-display), 'Funnel Display', sans-serif;
+    font-weight: 600;
+    font-size: 24px;
+    line-height: 1;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: filter 0.15s ease, transform 0.15s ease;
+
+    &:hover { filter: brightness(1.1); }
+    &:active { transform: translateY(1px); }
+
+    &:focus-visible {
+        outline: 3px solid var(--color-navy-mid);
+        outline-offset: 2px;
+    }
+
+    &--hero {
+        align-self: flex-start;
+        min-width: 0;
+        min-height: 44px;
+        border-color: transparent;
+        font-size: var(--text-lg);
+
+        &:focus-visible { outline-color: var(--color-white); }
+    }
+
+    &--section {
+        min-width: 0;
+        padding: 0 28px;
+        font-size: var(--text-2xl);
+    }
+}
+
+// -----------------------------------------------------------------------------
+// Card grids
+// -----------------------------------------------------------------------------
+
+.gs-cards {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.gs-cards--files {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-6);
+}
+
+.gs-cards--machines {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-6);
+}
+
+.gs-cards--find {
+    display: flex;
+    flex-wrap: wrap;
+    gap: clamp(24px, 5vw, 72px);
+    justify-content: center;
+
+    > .gs-panel { flex: 1 1 340px; max-width: 426px; }
+}
+
+.gs-cards--register {
+    flex: 1 1 420px;
+    min-width: 0;
+    max-width: 560px;
+}
+
+// -----------------------------------------------------------------------------
+// Step 1 — file type cards
+// -----------------------------------------------------------------------------
+
+.gs-file {
+    flex: 1 1 150px;
+    max-width: 171px;
+    display: flex;
+    flex-direction: column;
+    min-height: 284px;
+    padding: 24px 16px 20px;
+    background-color: var(--color-white);
+    border: 1px solid var(--color-slate);
+    border-radius: var(--radius-sm);
+}
+
+.gs-file__ext {
+    margin: 0;
+    font-family: var(--font-display), 'Funnel Display', sans-serif;
+    font-weight: 700;
+    font-size: 24px;
+    line-height: 1.25;
+    letter-spacing: 1.68px;
+    color: var(--color-navy);
+}
+
+.gs-file__dot { color: var(--color-red); font-size: var(--text-xl); }
+
+.gs-file__body { margin-top: 10px; }
+
+.gs-file__machines {
+    margin: 0;
+    font-family: var(--font-display), 'Funnel Display', sans-serif;
+    font-weight: 700;
+    font-size: var(--text-lg);
+    line-height: 1.25;
+    letter-spacing: 1.4px;
+    color: var(--color-navy);
+}
+
+.gs-file__desc {
+    margin: var(--space-2) 0 0;
+    font-family: var(--font-display), 'Funnel Display', sans-serif;
+    font-weight: 600;
+    font-size: var(--text-base);
+    line-height: 1.35;
+    color: var(--color-slate);
+}
+
+// Step 2 uses the same price data as the Materials page.
+.gs-page .gs-pricing {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-12);
+
+    .material-card {
+        flex: 1 1 250px;
+        max-width: 352px;
+        min-height: 0;
+        padding: 0;
+        background-color: var(--color-bg-light);
+    }
+
+    .material-card__name {
+        margin: 0;
+        padding: 16px 24px 10px;
+        font-size: var(--text-2xl);
+    }
+
+    .material-card__rows { margin: 0; }
+
+    .material-card__row {
+        min-height: 42px;
+        padding: 8px 24px;
+        border-color: var(--color-divider);
+    }
+
+    .material-card__price { letter-spacing: normal; }
+}
+
+// -----------------------------------------------------------------------------
+// Step 3 — machine cards
+// -----------------------------------------------------------------------------
+
+.gs-machine {
+    flex: 1 1 200px;
+    max-width: 256px;
+    display: flex;
+    flex-direction: column;
+    min-height: 284px;
+    padding: 12px 16px 20px;
+    background-color: var(--color-white);
+    border: 1px solid var(--color-slate);
+    border-radius: var(--radius-sm);
+}
+
+.gs-machine__tag {
+    align-self: flex-start;
+    margin: 0;
+    padding: 5px 12px;
+    display: inline-flex;
+    align-items: center;
+    background-color: var(--color-light-blue);
+    border-radius: var(--radius-sm);
+    font-family: var(--font-display), 'Funnel Display', sans-serif;
+    font-weight: 700;
+    font-size: 15px;
+    line-height: 1.25;
+    letter-spacing: 1.05px;
+    color: var(--color-navy);
+}
+
+.gs-machine__name {
+    margin: 10px 0 0;
+    font-family: var(--font-display), 'Funnel Display', sans-serif;
+    font-weight: 700;
+    font-size: var(--text-2xl);
+    line-height: 1.25;
+    letter-spacing: 1.68px;
+    color: var(--color-navy);
+}
+
+.gs-machine__desc {
+    margin: var(--space-2) 0 0;
+    font-family: var(--font-display), 'Funnel Display', sans-serif;
+    font-weight: 600;
+    font-size: 15px;
+    line-height: 1.25;
+    letter-spacing: 1.05px;
+    color: var(--color-slate);
+}
+
+// "BEST FOR" and its chips sit on the card's floor, whatever the description
+// above them runs to.
+.gs-machine__best-label {
+    margin: auto 0 0;
+    padding-top: 10px;
+    font-family: var(--font-display), 'Funnel Display', sans-serif;
+    font-weight: 600;
+    font-size: 15px;
+    line-height: 1.25;
+    letter-spacing: 1.05px;
+    color: var(--color-red);
+}
+
+.gs-machine__chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 6px 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.gs-chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 8px;
+    background-color: var(--color-red);
+    border-radius: var(--radius-sm);
+    font-family: var(--font-display), 'Funnel Display', sans-serif;
+    font-weight: 600;
+    font-size: 15px;
+    line-height: 1.25;
+    letter-spacing: 1.05px;
+    color: var(--color-white);
+}
+
+// -----------------------------------------------------------------------------
+// Step 4 and 5 — panels with a gradient head
+// -----------------------------------------------------------------------------
+
+.gs-panel {
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--color-navy-light);
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+}
+
+.gs-panel__head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: 20px 28px;
+    background: linear-gradient(to right, var(--color-navy) 0%, var(--color-navy-light) 100%);
+}
+
+.gs-panel__title {
+    margin: 0;
+    font-family: var(--font-display), 'Funnel Display', sans-serif;
+    font-weight: 700;
+    font-size: 34px;
+    line-height: 1.25;
+    letter-spacing: 2.52px;
+    color: var(--color-white);
+}
+
+.gs-panel__pin {
+    width: 34px;
+    height: 40px;
+    flex: 0 0 auto;
+}
+
+.gs-panel__body { flex: 1 1 auto; }
+
+// Hours rows
+.gs-hours { margin: 0; }
+
+.gs-panel--hours .gs-panel__head {
+    background: linear-gradient(to right, var(--color-navy), var(--color-navy-mid));
+}
+
+.gs-hours__row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding: 10px 28px;
+
+    & + & { border-top: 1px solid var(--color-divider); }
+}
+
+.gs-hours__day {
+    font-family: var(--font-display), 'Funnel Display', sans-serif;
+    font-weight: 500;
+    font-size: var(--text-xl);
+    line-height: 1.25;
+    letter-spacing: 1.4px;
+    color: var(--color-slate);
+}
+
+.gs-hours__value {
+    margin: 0;
+    font-family: var(--font-display), 'Funnel Display', sans-serif;
+    font-weight: 700;
+    font-size: var(--text-lg);
+    line-height: 1.25;
+    text-align: right;
+    color: var(--color-navy-mid);
+}
+
+.gs-hours__link {
+    color: inherit;
+    text-decoration: none;
+
+    &:hover { text-decoration: underline; }
+}
+
+.gs-location {
+    margin: 0;
+    padding: 18px 28px 20px;
+    font-family: var(--font-display), 'Funnel Display', sans-serif;
+    font-weight: 500;
+    font-size: var(--text-xl);
+    line-height: 1.25;
+    letter-spacing: 1.4px;
+    color: var(--color-slate);
+
+    strong {
+        font-weight: 700;
+        color: var(--color-red);
+    }
+}
+
+// -----------------------------------------------------------------------------
+// Step 5 — register card
+// -----------------------------------------------------------------------------
+
+.gs-panel--register {
+    background-color: var(--color-white);
+}
+
+.gs-register {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-5);
+    padding: 24px 28px 28px;
+}
+
+.gs-register__lead {
+    margin: 0;
+    font-family: var(--font-body), 'Funnel Display', sans-serif;
+    font-weight: 500;
+    font-size: var(--text-lg);
+    line-height: 1.4;
+    color: var(--color-slate);
+
+    strong {
+        font-weight: 700;
+        color: var(--color-red);
+    }
+}
+
+.gs-register__benefits {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.gs-register__benefit {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-3);
+    font-family: var(--font-body), 'Funnel Display', sans-serif;
+    font-weight: 500;
+    font-size: var(--text-md);
+    line-height: 1.4;
+    color: var(--color-navy-mid);
+}
+
+.gs-register__check {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    margin-top: 3px;
+    border-radius: 50%;
+    background-color: var(--color-red);
+    color: var(--color-white);
+    font-size: var(--text-sm);
+    font-weight: 700;
+    line-height: 1;
+}
+
+.gs-register__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    width: 100%;
+
+    > * {
+        flex: 1 1 auto;
+    }
+}
+
+.gs-register__cta {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 14px 18px;
+    background-color: var(--color-red);
+    border: 2px solid var(--color-navy);
+    border-radius: var(--radius-md);
+    color: var(--color-white);
+    font-family: var(--font-body), 'Funnel Display', sans-serif;
+    font-weight: 700;
+    font-size: var(--text-xl);
+    line-height: 1.2;
+    text-decoration: none;
+    transition: filter 0.15s ease, transform 0.15s ease;
+
+    &:hover { filter: brightness(1.1); }
+    &:active { transform: translateY(1px); }
+
+    &:focus-visible {
+        outline: 3px solid var(--color-navy-mid);
+        outline-offset: 2px;
+    }
+
+    &--discord {
+        background-color: #5865f2;
+
+        &:hover { background-color: #4752c4; }
+    }
+}
+
+// -----------------------------------------------------------------------------
+// Narrow screens
+// -----------------------------------------------------------------------------
+
+@media (max-width: #{$bp-ruler}) {
+    .gs-hero::before {
+        inset: 0;
+        width: auto;
+        background: url('../../../assets/img/background_mobile_crop.webp') center / cover;
+        opacity: 0.2;
+    }
+
+    .gs-hero__inner {
+        min-height: 260px;
+        padding: 36px 30px;
+        gap: var(--space-3);
+    }
+
+    .gs-hero__title { font-size: 1.875rem; }
+    .gs-hero__subtitle { font-size: 1rem; }
+
+    .gs-steps {
+        padding: var(--space-3) clamp(8px, 3vw, 20px);
+        background-color: var(--color-bg-light);
+    }
+
+    .gs-steps__divider { display: none; }
+
+    .gs-steps__list {
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 0;
+    }
+
+    .gs-steps__link {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        padding: 4px 0;
+    }
+
+    .gs-steps__number {
+        width: 28px;
+        height: 28px;
+        font-size: var(--text-base);
+    }
+
+    .gs-steps__label {
+        display: none;
+
+        &--compact {
+            display: block;
+            max-width: 100%;
+            color: var(--color-slate);
+            font-size: 0.8125rem;
+            text-align: center;
+            white-space: normal;
+            overflow-wrap: anywhere;
+        }
+    }
+
+    .gs-page .gs-section { padding: 28px 0; }
+    .gs-section__inner { padding-inline: var(--space-5); }
+    .gs-section__inner--split { gap: var(--space-6); }
+    .gs-section__header { margin-bottom: var(--space-4); }
+    .gs-section__title { font-size: 26px; }
+    .gs-section__subtitle { letter-spacing: normal; }
+
+    .gs-cards--files {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: var(--space-3);
+    }
+
+    .gs-file {
+        max-width: none;
+        min-height: 0;
+        padding: 14px;
+    }
+
+    .gs-file__ext { font-size: var(--text-2xl); letter-spacing: normal; }
+    .gs-file__machines { font-size: var(--text-base); letter-spacing: normal; }
+
+    .gs-page .gs-pricing {
+        gap: var(--space-3);
+
+        .material-card { flex-basis: 100%; max-width: none; padding-inline: 16px; }
+        .material-card__name { padding: 12px 0; font-size: var(--text-lg); }
+        .material-card__row { padding-inline: 0; border-color: var(--color-light-blue); }
+        .material-card__label { font-size: var(--text-base); letter-spacing: normal; }
+    }
+
+    .gs-button--section {
+        align-self: flex-end;
+        font-size: var(--text-lg);
+    }
+
+    .gs-cards--machines { display: grid; gap: var(--space-4); }
+    .gs-machine { max-width: none; min-height: 0; padding-top: 16px; }
+    .gs-machine__desc { line-height: 1.5; }
+    .gs-machine__best-label { margin-top: 0; padding-top: 14px; }
+
+    .gs-cards--find { gap: var(--space-5); }
+    .gs-cards--find > .gs-panel,
+    .gs-cards--register { flex-basis: 100%; max-width: none; }
+
+    .gs-panel__title { font-size: 24px; letter-spacing: 1.4px; }
+    .gs-hours__day,
+    .gs-hours__value,
+    .gs-location { font-size: var(--text-md); }
+
+    .gs-register { gap: 14px; padding: 18px 20px 20px; }
+    .gs-register__lead { font-size: var(--text-md); }
+
+    .gs-register__cta {
+        flex-basis: 100%;
+        border: 0;
+        border-radius: 4px;
+        font-size: var(--text-md);
+    }
+}

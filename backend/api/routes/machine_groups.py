@@ -18,7 +18,7 @@ from schemas.responses import (
     MachineInfoGroupDetails,
 )
 
-from ..deps import DBSession, PermittedUserChecker
+from ..deps import DBSession, Limit, Offset, PermittedUserChecker
 from models.user import User
 from schemas.enums import LogType, Permissions
 
@@ -120,8 +120,8 @@ async def get_all_machine_groups(
     current_user: Annotated[
         User, Depends(PermittedUserChecker({Permissions.CAN_SEE_MACHINE_GROUPS}))
     ],
-    limit: int = 20,
-    offset: int = 0,
+    limit: Limit = 20,
+    offset: Offset = 0,
 ):
     """Fetch all machine groups."""
 

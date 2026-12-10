@@ -1,11 +1,13 @@
-import React, { ReactNode, useState } from 'react';
+import React, { useMemo, ReactNode, useState } from 'react';
+import { showAlert } from 'src/components/shared/SiteDialogs';
 import { OmniAPI } from 'src/apis/OmniAPI';
-import Table, { DeleteItem, ITEMS_PER_PAGE, TableHead } from '../components/Table';
+import Table, { DeleteItem, TableHead, ColumnDef, formatCell, useFullList } from '../components/Table';
 import { Role } from 'src/interfaces';
 import { UserPermission } from 'src/enums';
 import useAuth from '../../Auth/useAuth';
-import * as Dialog from '@radix-ui/react-dialog';
-import { Cross2Icon, PlusIcon } from '@radix-ui/react-icons';
+import { PlusIcon } from '@radix-ui/react-icons';
+import { AdminCheck, AdminField, AdminFormDialog, errorMessage } from '../../Admin/AdminForm';
+import { groupedPermissions, permissionLabel } from '../../Admin/permissions';
 // @ts-ignore temporary: stylesheet module typing not configured in this project path yet // this'll get fixed soon
 import '../styles/TabStyles.scss';
 
@@ -17,6 +19,7 @@ interface AEMenuProps {
     refresh: () => void;
 }
 
+
 const aemenu = (props: AEMenuProps): [ReactNode, (state: boolean, role: Role | null) => void] => {
     const { isDialogOpen, setIsDialogOpen, role, setRole, refresh } = props;
 
@@ -25,197 +28,131 @@ const aemenu = (props: AEMenuProps): [ReactNode, (state: boolean, role: Role | n
     const canEdit = hasPermission(UserPermission.CAN_EDIT_ROLES);
 
     const [name, setName] = useState('');
-    const [priority, setPriority] = useState(0);
+    const [priority, setPriority] = useState<number | ''>(0);
     const [displayRole, setDisplayRole] = useState(false);
     const [permissions, setPermissions] = useState<UserPermission[]>([]);
     const [inversePermissions, setInversePermissions] = useState<UserPermission[]>([]);
-
-    const allPermissions = Object.values(UserPermission);
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState('');
 
     const setOpenExtra = (state: boolean, activeRole: Role | null) => {
+        setError('');
         setRole(activeRole);
-        if (activeRole) {
-            setName(activeRole.name);
-            setPriority(activeRole.priority);
-            setDisplayRole(activeRole.display_role);
-            setPermissions((activeRole.permissions ?? []) as UserPermission[]);
-            setInversePermissions((activeRole.inverse_permissions ?? []) as UserPermission[]);
-        } else {
-            setName('');
-            setPriority(0);
-            setDisplayRole(false);
-            setPermissions([]);
-            setInversePermissions([]);
-        }
-        if (isDialogOpen !== state) {
-            setIsDialogOpen(state);
-        }
+        setName(activeRole?.name ?? '');
+        setPriority(activeRole?.priority ?? 0);
+        setDisplayRole(activeRole?.display_role ?? false);
+        setPermissions((activeRole?.permissions ?? []) as UserPermission[]);
+        setInversePermissions((activeRole?.inverse_permissions ?? []) as UserPermission[]);
+        if (isDialogOpen !== state) setIsDialogOpen(state);
     };
 
+    // Y grants a permission, N explicitly takes it away; a permission can't be both
     const togglePermission = (perm: UserPermission) => {
-        const includesPermission = permissions.includes(perm);
-        if (includesPermission) {
+        if (permissions.includes(perm)) {
             setPermissions((prev) => prev.filter((p) => p !== perm));
             return;
         }
-
         setPermissions((prev) => [...prev, perm]);
         setInversePermissions((prev) => prev.filter((p) => p !== perm));
     };
 
     const toggleInversePermission = (perm: UserPermission) => {
-        const hasInversePermission = inversePermissions.includes(perm);
-        if (hasInversePermission) {
+        if (inversePermissions.includes(perm)) {
             setInversePermissions((prev) => prev.filter((p) => p !== perm));
             return;
         }
-
         setInversePermissions((prev) => [...prev, perm]);
         setPermissions((prev) => prev.filter((p) => p !== perm));
     };
 
-    const create = () => {
-        if (!canCreate) {
-            alert('You do not have the permissions to create roles');
+    const save = async () => {
+        if (role == null ? !canCreate : !canEdit) {
+            setError('You do not have the permissions to do this.');
             return;
         }
         if (!name.trim()) {
-            alert('Role name is required');
+            setError('Role name is required.');
             return;
         }
-
-        OmniAPI.create('roles', {
-            name: name.trim(),
-            permissions: permissions,
-            inverse_permissions: inversePermissions,
-            display_role: displayRole,
-            priority: priority,
-        }).then(() => {
+        setBusy(true);
+        setError('');
+        try {
+            const body = {
+                name: name.trim(),
+                permissions,
+                inverse_permissions: inversePermissions,
+                display_role: displayRole,
+                priority: priority === '' ? 0 : priority,
+            };
+            if (role) await OmniAPI.edit('roles', role.id, { role_id: role.id, ...body });
+            else await OmniAPI.create('roles', body);
             refresh();
             setOpenExtra(false, null);
-        });
-    };
-
-    const edit = () => {
-        if (!canEdit) {
-            alert('You do not have the permissions to edit roles');
-            return;
+        } catch (err) {
+            setError(errorMessage(err, 'Could not save the role.'));
+        } finally {
+            setBusy(false);
         }
-        if (!role) return;
-        if (!name.trim()) {
-            alert('Role name is required');
-            return;
-        }
-        
-
-        OmniAPI.edit('roles', role.id, {
-            role_id: role.id,
-            name: name.trim(),
-            permissions: permissions,
-            inverse_permissions: inversePermissions,
-            display_role: displayRole,
-            priority: priority,
-        }).then(() => {
-            refresh();
-            setOpenExtra(false, null);
-        });
     };
 
     if (!canCreate && !canEdit) return [null, () => {}];
     return [(
-        <Dialog.Root open={isDialogOpen} onOpenChange={(open) => setOpenExtra(open, role)}>
-            {canCreate && (
-                <button className="addbtn" onClick={() => setOpenExtra(true, null)}>
-                    <PlusIcon />
-                </button>
+        <AdminFormDialog
+            open={isDialogOpen}
+            onOpenChange={(open) => setOpenExtra(open, role)}
+            title={role == null ? 'Adding a Role' : 'Editing a Role'}
+            onSubmit={save}
+            busy={busy}
+            error={error}
+            trigger={canCreate && (
+                <button className="addbtn" aria-label="Add a role" onClick={() => setOpenExtra(true, null)}><PlusIcon /></button>
             )}
-            {(canCreate || canEdit) && (
-                <Dialog.Portal>
-                    <div className='AEdiv'>
-                        <Dialog.Overlay className="DialogOverlay" />
-                        <Dialog.Content className="DialogContent" aria-describedby={undefined}>
-                            <Dialog.Close asChild>
-                                <button className="IconButton" aria-label="Close">
-                                    <Cross2Icon />
-                                </button>
-                            </Dialog.Close>
-                            <Dialog.Title className="DialogTitle">{role == null ? 'Adding' : 'Editing'} Role</Dialog.Title>
+        >
+            <AdminField label="Name" htmlFor="role-name">
+                <input id="role-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={100} required />
+            </AdminField>
+            <AdminField label="Priority" htmlFor="role-priority">
+                <input
+                    id="role-priority"
+                    type="number"
+                    inputMode="numeric"
+                    value={priority}
+                    onChange={(e) => setPriority(e.target.value === '' ? '' : Number(e.target.value))}
+                />
+            </AdminField>
+            <AdminCheck id="role-display" label="Display Role" checked={displayRole} onChange={setDisplayRole} />
 
-                            <fieldset className="Fieldset">
-                                <label className="Label" htmlFor="role-name">Name</label>
+            <div className="admin-form__perms">
+                <div className="admin-form__perm-head">
+                    <span className="admin-form__perm-title">Permission Settings</span>
+                    <span aria-hidden="true">Y</span>
+                    <span aria-hidden="true">N</span>
+                </div>
+                {groupedPermissions.map((group) => (
+                    <div key={group.label} role="group" aria-label={group.label}>
+                        <p className="admin-form__perm-group">{group.label}</p>
+                        {group.permissions.map((perm) => (
+                            <div className="admin-form__perm-row" key={perm}>
+                                <span>{permissionLabel(perm)}</span>
                                 <input
-                                    className="Input"
-                                    id="role-name"
-                                    value={name}
-                                    onChange={(e) => setName(e.target.value)}
-                                    maxLength={100}
-                                />
-
-                                <label className="Label" htmlFor="role-priority">Priority</label>
-                                <input
-                                    className="Input"
-                                    id="role-priority"
-                                    type="number"
-                                    value={priority}
-                                    onChange={(e) => setPriority(Number(e.target.value) || 0)}
-                                />
-
-                                <label className="Label" htmlFor="display-role">Display role?</label>
-                                <input
-                                    className="styled-checkbox"
-                                    id="display-role"
                                     type="checkbox"
-                                    checked={displayRole}
-                                    onChange={(e) => setDisplayRole(e.target.checked)}
+                                    aria-label={`Grant ${permissionLabel(perm)}`}
+                                    checked={permissions.includes(perm)}
+                                    onChange={() => togglePermission(perm)}
                                 />
-
-                                <label className="Label" htmlFor="permissions"><div>Permission Settings</div></label>
-                                <div
-                                    id="permissions"
-                                    style={{
-                                        display: 'grid',
-                                        gridTemplateColumns: '32px 32px minmax(0, 1fr)',
-                                        columnGap: '10px',
-                                        rowGap: '8px',
-                                        alignItems: 'center',
-                                    }}
-                                >
-                                    <div className='checkbox-label' style={{ textAlign: 'center'}}>Y</div>
-                                    <div className='checkbox-label' style={{ textAlign: 'center'}}>N</div>
-                                    <div className='checkbox-label'> Permission</div>
-
-                                    {allPermissions.map((permission) => (
-                                        <React.Fragment key={`perm-${permission}`}>
-                                            <input
-                                                className='styled-checkbox'
-                                                type="checkbox"
-                                                checked={permissions.includes(permission)}
-                                                onChange={() => togglePermission(permission)}
-                                                style={{ margin: 0, justifySelf: 'center' }}
-                                            />
-                                            <input
-                                                className='styled-checkbox'
-                                                type="checkbox"
-                                                checked={inversePermissions.includes(permission)}
-                                                onChange={() => toggleInversePermission(permission)}
-                                                style={{ margin: 0, justifySelf: 'center' }}
-                                            />
-                                            <div className='checkbox-label' style={{ overflowWrap: 'anywhere' }}>
-                                                {permission}
-                                            </div>
-                                        </React.Fragment>
-                                    ))}
-                                </div>
-                            </fieldset>
-
-                            <Dialog.Close asChild>
-                                <button className="Button SaveBtn" onClick={role == null ? create : edit}>Save</button>
-                            </Dialog.Close>
-                        </Dialog.Content>
+                                <input
+                                    type="checkbox"
+                                    className="is-deny"
+                                    aria-label={`Deny ${permissionLabel(perm)}`}
+                                    checked={inversePermissions.includes(perm)}
+                                    onChange={() => toggleInversePermission(perm)}
+                                />
+                            </div>
+                        ))}
                     </div>
-                </Dialog.Portal>
-            )}
-        </Dialog.Root>
+                ))}
+            </div>
+        </AdminFormDialog>
     ), setOpenExtra];
 };
 
@@ -226,30 +163,48 @@ const Roles: React.FC = () => {
     const canDelete = hasPermission(UserPermission.CAN_DELETE_ROLES);
     const canEdit = hasPermission(UserPermission.CAN_EDIT_ROLES);
 
-    const [data, setData] = React.useState<Role[]>([]);
-    const columns: (keyof Role)[] = data.length > 0 ? (Object.keys(data[0]) as (keyof Role)[]).filter((key) => key !== 'id') : [];
-    const [currentPage, setCurrentPage] = useState(1);
+    const { data, loading, loadingMore, error, truncated, refresh: refreshPage } = useFullList<Role>("roles", { params: { order_by: 'priority' } });
 
-    const fetchPage = (page: number) => {
-        const offset = (page - 1) * ITEMS_PER_PAGE;
-        OmniAPI.getAll('roles', { limit: ITEMS_PER_PAGE, offset, order_by: 'priority' }).then((res) => {
-            setData(Array.isArray(res) ? (res as Role[]) : []);
-            setCurrentPage(page);
-        });
-    };
+    const columnDefs: ColumnDef<Role>[] = useMemo(() => [
+        { key: 'name', label: 'Name', render: (r) => r.name },
+        { key: 'priority', label: 'Priority', render: (r) => String(r.priority), sortValue: (r) => Number(r.priority) },
+        { key: 'display', label: 'Shown', render: (r) => formatCell(r.display_role) },
+        {
+            key: 'permissions',
+            label: 'Permissions',
+            render: (r) => {
+                const granted = r.permissions ?? [];
+                const denied = r.inverse_permissions ?? [];
+                if (!granted.length && !denied.length) return 'None assigned';
 
-    React.useEffect(() => {
-        fetchPage(1);
-    }, []);
+                const summary = granted.includes(UserPermission.IS_SUPERUSER)
+                    ? 'Superuser'
+                    : `${granted.length} granted${denied.length ? `, ${denied.length} denied` : ''}`;
 
-    const refreshPage = () => fetchPage(currentPage);
+                return (
+                    <details className="role-permissions">
+                        <summary aria-label={`Permissions for ${r.name}: ${summary}`}>{summary}</summary>
+                        <ul>
+                            {granted.map((permission) => (
+                                <li key={permission}>{permissionLabel(permission as UserPermission)}</li>
+                            ))}
+                            {denied.map((permission) => (
+                                <li key={`denied-${permission}`}>Denied: {permissionLabel(permission as UserPermission)}</li>
+                            ))}
+                        </ul>
+                    </details>
+                );
+            },
+            text: (r) => [...(r.permissions ?? []).map((p) => permissionLabel(p as UserPermission)), ...(r.inverse_permissions ?? []).map((p) => `No ${permissionLabel(p as UserPermission)}`)].join(', '),
+        },
+    ], []);
 
-    const onDelete = (index_local: number, index_real: number) => {
+    const onDelete = (roleToDelete: Role) => {
         if (!canDelete) {
-            alert('You do not have the permissions to delete roles');
+            showAlert('You do not have the permissions to delete roles');
             return;
         }
-        DeleteItem('roles', data[index_real], refreshPage);
+        DeleteItem('roles', roleToDelete, refreshPage);
     };
 
     const [role, setRole] = useState<Role | null>(null);
@@ -258,7 +213,7 @@ const Roles: React.FC = () => {
 
     const onEdit = (activeRole: Role) => {
         if (!canEdit) {
-            alert('You do not have the permissions to edit roles');
+            showAlert('You do not have the permissions to edit roles');
             return;
         }
         setOpen(true, activeRole);
@@ -269,15 +224,20 @@ const Roles: React.FC = () => {
         <div className='tab-column-cover align-center'>
             <TableHead heading="Roles" type="roles" aemenu={ae} />
             <Table<Role>
-                columns={columns}
+                columnDefs={columnDefs}
+                loading={loading}
+                loadingMore={loadingMore}
+                error={error}
+                truncated={truncated}
                 data={data}
+                rowKey={(r) => r.id}
+                itemNoun="roles"
+                searchLabel="Search roles"
+                searchPlaceholder="Search name or permission…"
                 onDelete={onDelete}
                 onEdit={onEdit}
                 canEdit={canEdit}
                 canDelete={canDelete}
-                currentPage={currentPage}
-                onPageChange={fetchPage}
-                resourceType="roles"
             />
         </div>
     );

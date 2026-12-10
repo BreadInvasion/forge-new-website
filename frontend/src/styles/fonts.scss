@@ -1,0 +1,31 @@
+@font-face {
+    font-family: 'Funnel Display';
+    font-style: normal;
+    font-weight: 300 800;
+    font-display: swap;
+    src: url('@fontsource-variable/funnel-display/files/funnel-display-latin-wght-normal.woff2') format('woff2');
+}
+
+@font-face {
+    font-family: 'Familjen Grotesk';
+    font-style: normal;
+    font-weight: 400 700;
+    font-display: swap;
+    src: url('@fontsource-variable/familjen-grotesk/files/familjen-grotesk-latin-wght-normal.woff2') format('woff2');
+}
+
+@font-face {
+    font-family: 'Familjen Grotesk';
+    font-style: italic;
+    font-weight: 400 700;
+    font-display: swap;
+    src: url('@fontsource-variable/familjen-grotesk/files/familjen-grotesk-latin-wght-italic.woff2') format('woff2');
+}
+
+@font-face {
+    font-family: 'Noto Sans';
+    font-style: normal;
+    font-weight: 100 900;
+    font-display: swap;
+    src: url('@fontsource-variable/noto-sans/files/noto-sans-latin-wght-normal.woff2') format('woff2');
+}

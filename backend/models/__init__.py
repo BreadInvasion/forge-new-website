@@ -5,6 +5,7 @@ from .machine_group import MachineGroup
 from .machine_type import MachineType
 from .machine_usage import MachineUsage
 from .machine import Machine
+from .machine_hourly_session import MachineHourlySession
 from .org import UserOrgMembership, Org
 from .resource_slot import ResourceSlot, ResourceSlotAssociation
 from .resource_usage_quantity import ResourceUsageQuantity

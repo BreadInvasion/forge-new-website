@@ -1,0 +1,156 @@
+// =============================================================================
+// Hours page — Figma frame "Calendar" (91:658) on the "Calendar Page" canvas
+// =============================================================================
+// One full-bleed bar holding the shop's Google Calendar, framed by the chrome
+// the rest of the site uses: a red rule across the top, the red ruler down the
+// left edge, a red rule down the right, and the truss pattern behind it all.
+//
+// The nav bar and footer in the frame are the site-wide ones App already
+// renders, so nothing here draws them.
+// =============================================================================
+
+// PageRuler hides itself at exactly this width; above it the content has to
+// leave room for the strip down the left.
+$bp-ruler: 768px;
+
+// Figma puts a 1250px card in a 1440px frame, so 95px of air on each side.
+$card-max-width: 1250px;
+$card-height: 600px;
+$card-gutter: 95px;
+
+// The ruler strip is 70px wide. Between 769px and ~1440px the gutter is a
+// fraction of the viewport, which on its own would slide the card under the
+// strip, so it never closes past this.
+$ruler-clearance: 80px;
+
+.hours-page {
+    --page-top-rule-width: 4px;
+    --page-ruler-mask-y: calc(0px - var(--page-top-rule-width));
+    position: relative;
+    flex: 1 0 auto;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 25px clamp(#{$ruler-clearance}, 6.6vw, #{$card-gutter});
+    border-top: var(--page-top-rule-width) solid var(--color-red);
+    background-color: var(--color-white);
+    overflow: hidden;
+
+    // The truss pattern, drawn at the one size the rest of the site uses.
+    &::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background-image: url('../../assets/img/background.svg');
+        background-repeat: repeat;
+        background-size: 181.73px 209.63px;
+        opacity: 0.1;
+        pointer-events: none;
+    }
+
+    // The red rule down the right edge. In Figma it is a 1000px bar centred in
+    // a 650px frame that clips it, i.e. the full height of the bar.
+    &::after {
+        content: '';
+        position: absolute;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        width: 4px;
+        background-color: var(--color-red);
+        pointer-events: none;
+    }
+
+    @media (max-width: #{$bp-ruler}) {
+        padding: 16px;
+    }
+}
+
+.hours-intro {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: $card-max-width;
+    margin: 0 auto var(--space-5);
+    padding: clamp(1rem, 3vw, 2rem);
+    border: var(--border-card);
+    border-radius: var(--radius-lg);
+    background-color: var(--color-white);
+    color: var(--color-navy);
+
+    h1 {
+        margin: 0 0 var(--space-2);
+        font-size: clamp(1.75rem, 4vw, 2.5rem);
+        line-height: 1.2;
+    }
+
+    p {
+        max-width: 65ch;
+        margin: 0;
+        line-height: 1.5;
+    }
+
+    h2 {
+        margin: var(--space-5) 0 var(--space-2);
+        font-size: var(--text-lg);
+    }
+}
+
+.hours-intro__schedule {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-2);
+    margin: 0;
+
+    > div {
+        padding: var(--space-3) var(--space-4);
+        border-radius: var(--radius-md);
+        background-color: var(--color-bg-light);
+    }
+
+    dt { font-weight: 700; }
+    dd { margin: var(--space-1) 0 0; }
+    a { color: var(--color-navy-mid); }
+
+    @media (max-width: 560px) {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.hours-calendar-link {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: $card-max-width;
+    margin: 0 auto var(--space-3);
+
+    a { color: var(--color-navy-mid); }
+}
+
+.hours-calendar {
+    position: relative;
+    // Above the pattern drawn on the parent's ::before.
+    z-index: 1;
+    width: 100%;
+    max-width: $card-max-width;
+    height: $card-height;
+    margin: 0 auto;
+    background-color: var(--color-bg-light);
+    border: var(--border-card);
+    border-radius: var(--radius-lg);
+    // Keeps the embed's square corners inside the rounded card.
+    overflow: hidden;
+
+    @media (max-width: #{$bp-ruler}) {
+        // A phone has nowhere near 600px to spare below the nav bar.
+        height: min(#{$card-height}, 70vh);
+        min-height: 420px;
+    }
+}
+
+.hours-calendar__frame {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border: 0;
+}

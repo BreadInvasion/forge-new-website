@@ -8,6 +8,10 @@
     background-color: um.$gray-background;
 }
 
+.tab-container:has(> .mf-flex-container) {
+    overflow-y: auto;
+}
+
 .mf-grid {
     height: 100%;
     width: 100%;
@@ -139,8 +143,29 @@
     font-weight: 500;
 }
 
-.mf-graduation-dialog-actions {
-    display: flex;
-    gap: 25px;
-    justify-content: flex-end;
+.mf-graduation-dialog .AlertDialogTitle:focus {
+    outline: none;
+}
+
+.mf-graduation-dialog-actions .Button {
+    flex: 1 1 155px;
+    min-height: 44px;
+    color: var(--color-navy);
+    background: var(--color-white);
+    box-shadow: inset 0 0 0 1px var(--color-navy-mid);
+
+    &:hover:not(:disabled) {
+        color: var(--color-white);
+        background: var(--color-navy-mid);
+    }
+
+    &:disabled {
+        opacity: 0.6;
+        cursor: wait;
+    }
+}
+
+.mf-graduation-error {
+    margin: 0 0 var(--space-4);
+    color: var(--color-red);
 }

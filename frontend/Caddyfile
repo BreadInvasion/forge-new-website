@@ -1,0 +1,30 @@
+# Serves the built frontend and proxies /api to FastAPI.
+# SITE_DOMAIN=:80 -> plain HTTP behind another proxy (current VM setup, nginx does HTTPS)
+# SITE_DOMAIN=beta.rpiforge.dev -> Caddy gets the HTTPS certificate itself
+{$SITE_DOMAIN:beta.rpiforge.dev} {
+	encode zstd gzip
+
+	# Beta: keep it out of search engines (remove these when it becomes the main site)
+	header X-Robots-Tag "noindex, nofollow"
+	handle /robots.txt {
+		respond `User-agent: *
+Disallow: /` 200
+	}
+
+	# /api/foo -> backend:8000/foo (same as the Vite dev proxy)
+	handle_path /api/* {
+		reverse_proxy backend:8000
+	}
+
+	# React app; unknown paths fall back to index.html for client-side routing
+	handle {
+		root * /srv
+		@builtAssets {
+			path /assets/*
+			file
+		}
+		header @builtAssets Cache-Control "public, max-age=31536000, immutable"
+		try_files {path} /index.html
+		file_server
+	}
+}

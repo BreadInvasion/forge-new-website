@@ -1,0 +1,78 @@
+import React, { useEffect, useRef } from 'react';
+import { Link } from 'react-router-dom';
+import rulerMask from 'src/assets/img/ruler-mask-tile.svg?url';
+import useAuth from '../Auth/useAuth';
+import PageRuler from '../shared/PageRuler';
+import StepNav from './components/StepNav';
+import FileTypes from './sections/FileTypes';
+import Materials from './sections/Materials';
+import Machines from './sections/Machines';
+import FindUs from './sections/FindUs';
+import Register from './sections/Register';
+
+import './styles/GettingStarted.scss';
+
+export default function GettingStarted() {
+    const pageRef = useRef<HTMLDivElement>(null);
+    const { isAuthenticated } = useAuth();
+    const machineForm = '/myforge/create';
+
+    useEffect(() => {
+        const page = pageRef.current;
+        if (!page) return;
+        const bands = page.querySelectorAll<HTMLElement>('.gs-steps, .gs-section');
+        const hero = page.querySelector<HTMLElement>('.gs-hero');
+        const divider = page.querySelector<HTMLElement>('.gs-steps__divider');
+        if (!hero || !divider) return;
+
+        const alignDecorations = () => {
+            const bandOffsets = Array.from(bands, (band) => band.offsetTop);
+            const dividerY = divider.getBoundingClientRect().top + window.scrollY;
+
+            // Offset each band's pattern so it continues across section boundaries.
+            bands.forEach((band, index) => {
+                band.style.setProperty('--pattern-y', `-${bandOffsets[index]}px`);
+            });
+
+            // Start a ruler repeat at the divider so it extends the longest tick.
+            page.style.setProperty('--page-ruler-anchor-y', `${dividerY}px`);
+        };
+
+        const observer = new ResizeObserver(alignDecorations);
+        observer.observe(document.documentElement);
+        observer.observe(page);
+        observer.observe(hero);
+        bands.forEach((band) => observer.observe(band));
+        return () => observer.disconnect();
+    }, []);
+
+    return (
+        <div className="gs-page" ref={pageRef}>
+            <header className="gs-hero">
+                <PageRuler src={rulerMask} color="var(--color-white)" />
+                <div className="gs-hero__inner">
+                    <h1 className="gs-hero__title">Getting Started at The Forge</h1>
+                    <p className="gs-hero__subtitle">
+                        Everything you need to know before your first visit — what machines we
+                        have, where to find us, what files to bring, and what materials cost.
+                    </p>
+                    <Link
+                        className="gs-button gs-button--hero"
+                        to={isAuthenticated ? machineForm : '/login'}
+                        state={isAuthenticated ? undefined : { from: { pathname: machineForm } }}
+                    >
+                        Use a Machine
+                    </Link>
+                </div>
+            </header>
+
+            <StepNav />
+
+            <FileTypes />
+            <Materials />
+            <Machines />
+            <FindUs />
+            <Register />
+        </div>
+    );
+}

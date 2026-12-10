@@ -1,6 +1,7 @@
 """Black-box security shortcuts to generate JWT tokens and password hashing and verifcation."""
 
 import time
+from uuid import UUID
 
 import jwt
 from passlib.context import CryptContext
@@ -22,9 +23,10 @@ class JWTTokenPayload(BaseModel):
     sub: str | int
     issued_at: int
     expires_at: int
+    user_id: UUID | None = None
 
 
-def create_jwt_token(subject: str | int, exp_secs: int) -> tuple[str, int, int]:
+def create_jwt_token(subject: str | int, exp_secs: int, user_id: UUID | None = None) -> tuple[str, int, int]:
     """Creates jwt access token for user.
 
     Args:
@@ -40,6 +42,8 @@ def create_jwt_token(subject: str | int, exp_secs: int) -> tuple[str, int, int]:
         "expires_at": expires_at,
         "sub": subject,
     }
+    if user_id is not None:
+        to_encode["user_id"] = str(user_id)
     encoded_jwt = jwt.encode(
         to_encode,
         key=config.settings.SECRET_KEY,
@@ -48,9 +52,9 @@ def create_jwt_token(subject: str | int, exp_secs: int) -> tuple[str, int, int]:
     return encoded_jwt, expires_at, issued_at
 
 
-def create_token_response(subject: str) -> AccessTokenResponse:
+def create_token_response(subject: str, user_id: UUID) -> AccessTokenResponse:
     token, expires_at, issued_at = create_jwt_token(
-        subject=subject, exp_secs=ACCESS_TOKEN_EXPIRE_SECS
+        subject=subject, exp_secs=ACCESS_TOKEN_EXPIRE_SECS, user_id=user_id
     )
     return AccessTokenResponse(
         token_type="bearer",

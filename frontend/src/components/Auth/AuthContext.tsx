@@ -2,13 +2,12 @@ import React, {
     createContext,
     useState,
     useEffect,
+    useRef,
     ReactNode,
     useCallback,
 } from "react";
-import { useResetRecoilState } from "recoil";
+import type { AxiosError } from "axios";
 import * as AlertDialog from "@radix-ui/react-alert-dialog";
-import { userState } from "src/GlobalAtoms";
-import { AuthAPI } from "src/apis/AuthAPI";
 import { User } from "src/interfaces";
 import { UserPermission } from 'src/enums';
 
@@ -25,8 +24,16 @@ interface AuthContextType {
     hasPermission: (permission: UserPermission) => boolean;
 }
 
-const LOGOUT_TIME_LIMIT = 5;    // minutes user can stay logged in
-const LOGOUT_TIME_WARNING = 2;  // minutes before loguot when warning will show
+const SESSION_WINDOW_MS = 5 * 60_000;
+const REFRESH_INTERVAL_MS = 60_000;
+const LOGOUT_TIME_WARNING = 2;
+
+export function storeSessionToken(token: string) {
+    const now = Date.now();
+    localStorage.setItem('authToken', token);
+    localStorage.setItem('token_expiration', String(Math.floor((now + SESSION_WINDOW_MS) / 1000)));
+    localStorage.setItem('token_refresh_after', String(now + REFRESH_INTERVAL_MS));
+}
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
@@ -44,18 +51,20 @@ const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
         : ({} as User);
     const [user, setUser] = useState<User>(initialUserData);
 
-    const setDefaultUser = useResetRecoilState(userState);
 
     // Needed in order to not show the alert in the protected route
     const [suppressAlertInProtectedRoute, setSuppressAlertInProtectedRoute] = useState(false);
 
-    const [warningShown, setWarningShown] = useState(false);
+    useEffect(() => {
+        if (isAuthenticated) setSuppressAlertInProtectedRoute(false);
+    }, [isAuthenticated]);
 
     const [showWarningDialog, setShowWarningDialog] = useState(false);
 
-    const [logoutTimerId, setLogoutTimerId] = useState<number | null>(null);
-
-    const [lastActivity, setLastActivity] = useState<number>(Date.now());
+    const [refreshWarning, setRefreshWarning] = useState('');
+    const [stayingLoggedIn, setStayingLoggedIn] = useState(false);
+    const retryAfter = useRef(0);
+    const lastActivity = useRef<number | null>(null);
 
 
 
@@ -63,49 +72,56 @@ const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
     //       LOGOUT HELPER
     // -------------------------
     const logout = useCallback(() => {
-        if (logoutTimerId) {
-            clearTimeout(logoutTimerId);
-            setLogoutTimerId(null);
-        }
-
         setShowWarningDialog(false);
-        setWarningShown(false);
+        setRefreshWarning('');
+        retryAfter.current = 0;
+        lastActivity.current = null;
 
         setSuppressAlertInProtectedRoute(true);
         setUser({} as User);
-        setDefaultUser();
         localStorage.removeItem("authToken");
         localStorage.removeItem("token_expiration");
+        localStorage.removeItem("token_refresh_after");
         localStorage.removeItem("user");
         setAuth(false);
-    }, [setDefaultUser]);
+    }, []);
 
 
 
     // -------------------------
     //       REFRESH HELPER
     // -------------------------
-    const refreshToken = useCallback(async () => {
-        try {
-            const response = await AuthAPI.refresh();
-
-            if (response.status === 200) {
-                const result = await response.data;
-
-                const token = result.access_token;
-                const expiration = Math.floor(Date.now() / 1000) + LOGOUT_TIME_LIMIT * 60; 
-
-                setAuth(true);
-                localStorage.setItem('authToken', token);
-                localStorage.setItem('token_expiration', expiration.toString() || '0');
-            } else {
-                console.error('Failed to refresh token:', response.status);
-                logout();
-            }
-        } catch (error) {
-            console.error('Error:', error);
-            logout();
+    const pendingRefresh = useRef<{ token: string; request: Promise<boolean> } | null>(null);
+    const refreshToken = useCallback(() => {
+        const currentToken = localStorage.getItem("authToken");
+        if (!currentToken) return;
+        if (pendingRefresh.current?.token === currentToken) {
+            return pendingRefresh.current.request;
         }
+
+        const request = (async () => {
+            try {
+                const { AuthAPI } = await import('src/apis/AuthAPI');
+                if (localStorage.getItem("authToken") !== currentToken) return false;
+                const response = await AuthAPI.refresh();
+                if (localStorage.getItem("authToken") !== currentToken) return false;
+                storeSessionToken(response.data.access_token);
+                retryAfter.current = 0;
+                setAuth(true);
+                return true;
+            } catch (error) {
+                if (localStorage.getItem("authToken") !== currentToken) return false;
+                const status = (error as AxiosError | undefined)?.response?.status;
+                if (status === 401 || status === 403 || status === 404) logout();
+                else retryAfter.current = Date.now() + 5_000;
+                return false;
+            } finally {
+                if (pendingRefresh.current?.token === currentToken) pendingRefresh.current = null;
+            }
+        })();
+
+        pendingRefresh.current = { token: currentToken, request };
+        return request;
     }, [logout]);
 
 
@@ -113,34 +129,35 @@ const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
     // -------------------------
     //   HANDLE USER ACTIVITY
     // -------------------------
-    const handleUserActivity = useCallback(async () => {
-        if (!isAuthenticated) return;
-        if (showWarningDialog) return;
+    const handleUserActivity = useCallback(() => {
+        if (!isAuthenticated || showWarningDialog || document.hidden) return;
 
-        setLastActivity(Date.now());
+        const now = Date.now();
+        lastActivity.current = now;
 
         const tokenExp = localStorage.getItem("token_expiration");
         if (!tokenExp) return;
 
-        const timeLeft = Number(tokenExp) * 1000 - Date.now();
+        const timeLeft = Number(tokenExp) * 1000 - now;
+        const refreshAfter = localStorage.getItem("token_refresh_after");
 
-        // if token is over a minute old, refresh
-        if (timeLeft < (LOGOUT_TIME_LIMIT - 1) * 60 * 1000) {
-            await refreshToken();
+        // Older sessions may lack a refresh timestamp.
+        const shouldRefresh = refreshAfter === null
+            ? timeLeft < SESSION_WINDOW_MS - REFRESH_INTERVAL_MS
+            : now >= Number(refreshAfter);
+        if (timeLeft > 0 && shouldRefresh && now >= retryAfter.current) {
+            void refreshToken();
         }
 
-    }, [showWarningDialog, refreshToken]);
+    }, [isAuthenticated, showWarningDialog, refreshToken]);
 
-    // Attach activity listeners (mousemove, click, keydown)
     useEffect(() => {
-        window.addEventListener("mousemove", handleUserActivity);
-        window.addEventListener("click", handleUserActivity);
-        window.addEventListener("keydown", handleUserActivity);
+        const activityEvents = ["mousemove", "pointerdown", "click", "keydown", "scroll"];
+        const options = { capture: true, passive: true };
+        activityEvents.forEach((event) => window.addEventListener(event, handleUserActivity, options));
 
         return () => {
-            window.removeEventListener("mousemove", handleUserActivity);
-            window.removeEventListener("click", handleUserActivity);
-            window.removeEventListener("keydown", handleUserActivity);
+            activityEvents.forEach((event) => window.removeEventListener(event, handleUserActivity, options));
         };
     }, [handleUserActivity]);
 
@@ -181,27 +198,24 @@ const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
                 return;
             }
 
-            // don't warn if there was recent activity
-            if (lastActivity + LOGOUT_TIME_LIMIT * 60 * 1000 < Date.now()) {
-                refreshToken();
+            // A different tab can renew the shared session while the warning is open.
+            if (timeLeft >= LOGOUT_TIME_WARNING * 60_000) {
+                setShowWarningDialog(false);
                 return;
             }
+            if (showWarningDialog || pendingRefresh.current?.token === localStorage.getItem('authToken')) return;
 
-            // If less than LOGOUT_TIME_WARNING minutes remain, show the Radix AlertDialog (once)
-            if (timeLeft < LOGOUT_TIME_WARNING * 60 * 1000 && !warningShown) {
-                setWarningShown(true);
-                setShowWarningDialog(true);
-
-                // Start a LOGOUT_TIME_WARNING-minute timer to auto-logout if no response
-                const timerId = window.setTimeout(() => {
-                    logout();
-                }, LOGOUT_TIME_LIMIT * 60 * 1000);
-                setLogoutTimerId(timerId);
+            const now = Date.now();
+            const recentlyActive = lastActivity.current !== null && now - lastActivity.current < REFRESH_INTERVAL_MS;
+            if (!document.hidden && recentlyActive && retryAfter.current === 0) {
+                void refreshToken();
+                return;
             }
+            setShowWarningDialog(true);
         }, 15_000); // check every 15s
 
         return () => clearInterval(intervalId);
-    }, [isAuthenticated, warningShown, logout]);
+    }, [isAuthenticated, showWarningDialog, logout, refreshToken]);
 
 
 
@@ -209,16 +223,15 @@ const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
     //   MODAL "STAY LOGGED IN"
     // -------------------------
     const stayLoggedIn = useCallback(async () => {
-        setShowWarningDialog(false);
-        setWarningShown(false);
-
-        if (logoutTimerId) {
-            clearTimeout(logoutTimerId);
-            setLogoutTimerId(null);
+        setStayingLoggedIn(true);
+        setRefreshWarning('');
+        if (await refreshToken()) {
+            setShowWarningDialog(false);
+        } else if (localStorage.getItem('authToken')) {
+            setRefreshWarning('Could not renew your session. Check your connection and try again.');
         }
-
-        await refreshToken();
-    }, [logoutTimerId, refreshToken]);
+        setStayingLoggedIn(false);
+    }, [refreshToken]);
 
 
     // ---------------
@@ -226,7 +239,7 @@ const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
     // ---------------
     const confirmLogout = useCallback(() => {
         logout();
-    }, [logoutTimerId, logout]);
+    }, [logout]);
 
     
     // -------------------------
@@ -267,33 +280,35 @@ const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
                         <AlertDialog.Title className="AlertDialogTitle">
                             Your session will expire soon
                         </AlertDialog.Title>
-                        <AlertDialog.Description className="AlertDialogDescription">
-                            {`You have less than ${LOGOUT_TIME_WARNING} minutes remaining. Would you like to stay
-                            logged in?`}
-                        </AlertDialog.Description>
-                        <div style={{ display: "flex", gap: 25, justifyContent: "flex-end" }}>
-                            {/* 
-                                "Cancel" = STAY LOGGED IN
-                                Radix will call "onOpenChange(false)" automatically. 
-                            */}
-                            <AlertDialog.Cancel asChild>
-                                <button className="Button" onClick={(e) => {
-                                    stayLoggedIn();
-                                    e.preventDefault();
-                                }}>
-                                    Stay Logged In
-                                </button>
-                            </AlertDialog.Cancel>
+                        <div className="AlertDialogBody">
+                            <AlertDialog.Description className="AlertDialogDescription">
+                                {`You have less than ${LOGOUT_TIME_WARNING} minutes remaining. `
+                                    + `Would you like to stay logged in?`}
+                            </AlertDialog.Description>
+                            {refreshWarning && <p role="alert">{refreshWarning}</p>}
+                            <div className="AlertDialogActions">
+                                {/*
+                                    "Cancel" = STAY LOGGED IN
+                                    Radix will call "onOpenChange(false)" automatically.
+                                */}
+                                <AlertDialog.Cancel asChild>
+                                    <button className="Button" disabled={stayingLoggedIn} onClick={(e) => {
+                                        stayLoggedIn();
+                                        e.preventDefault();
+                                    }}>
+                                        {stayingLoggedIn ? 'Renewing…' : 'Stay Logged In'}
+                                    </button>
+                                </AlertDialog.Cancel>
 
-
-                            <AlertDialog.Action asChild>
-                                <button className="Button red" onClick={(e) => {
-                                    confirmLogout();
-                                    e.preventDefault();
-                                }}>
-                                    Log Out
-                                </button>
-                            </AlertDialog.Action>
+                                <AlertDialog.Action asChild>
+                                    <button className="Button red" onClick={(e) => {
+                                        confirmLogout();
+                                        e.preventDefault();
+                                    }}>
+                                        Log Out
+                                    </button>
+                                </AlertDialog.Action>
+                            </div>
                         </div>
                     </AlertDialog.Content>
                 </AlertDialog.Portal>

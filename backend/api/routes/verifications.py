@@ -5,23 +5,21 @@ import secrets
 from datetime import datetime, timedelta, timezone
 from typing import Annotated
 
-from azure.communication.email import EmailClient
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select, func
 
 from core.config import settings
+from core.emails import render_email, send_message
 from models.auth_token import AuthToken
 from models.user import User
-from models.role import Role
 from core.security import get_password_hash
-from schemas.enums import TokenType, Permissions
+from schemas.enums import TokenType
 from schemas.requests import VerificationTokenRequest, ResetPasswordRequest, ResetPasswordTokenRequest
 from schemas.responses import VerificationTokenResponse
 
 from ..deps import DBSession, PermittedUserChecker
+from ..utils import get_base_role
 
-
-MACHINE_USAGE_MINIMUM = [Permissions.CAN_USE_MACHINES, Permissions.CAN_SEE_MACHINES, Permissions.CAN_SEE_RESOURCE_SLOTS, Permissions.CAN_SEE_RESOURCES, Permissions.CAN_SEE_SEMESTERS]
 
 router = APIRouter()
 
@@ -46,63 +44,86 @@ async def create_token(
     session.add(auth_token)
     await session.commit()
 
-    print("token: ", token)
-
-    await send_email(f"{current_user.RCSID}@rpi.edu", token, tokenType)
+    # The raw token is deliberately never stored (only token_hash is) so that it
+    # cannot be recovered from the database. Printing it defeated that: it covers
+    # password resets as well, so anyone able to read the logs could take over an
+    # account within the token's validity window.
+    await send_email(
+        f"{current_user.RCSID}@rpi.edu",
+        token,
+        tokenType,
+        first_name=current_user.first_name,
+    )
 
     return VerificationTokenResponse(token_type=tokenType, success=True)
 
 
-async def send_email(email, token, token_type):
-    client = EmailClient.from_connection_string(
-        settings.AZURE_COMMUNICATION_CONNECTION_STRING
+# Per-token-type copy. The wording matters as much as the markup here: a bare
+# link with no sender, no context and no "ignore this if it wasn't you" line is
+# what makes a legitimate transactional email read as phishing.
+_EMAIL_CONTENT = {
+    TokenType.EMAIL_VERIFICATION: {
+        "subject": "Verify your Forge account",
+        "path": "verify-email",
+        "heading": "Verify your account",
+        "lede": (
+            "you're nearly set up at The Forge, RPI's student-run makerspace. "
+            "Confirm this is your email address and your account will be ready "
+            "to use."
+        ),
+        "action": "Verify my account",
+        "expiry": "1 hour",
+        "ignore": (
+            "If you didn't create a Forge account, you can ignore this email "
+            "and nothing will happen."
+        ),
+        "error_detail": "Failed to send email verification email.",
+    },
+    TokenType.PASSWORD_RESET: {
+        "subject": "Reset your Forge password",
+        "path": "reset",
+        "heading": "Reset your password",
+        "lede": (
+            "we got a request to reset the password on your Forge account. "
+            "You can choose a new one using the link below."
+        ),
+        "action": "Reset my password",
+        "expiry": "15 minutes",
+        "ignore": (
+            "If you didn't ask to reset your password, you can ignore this "
+            "email - your current password will keep working."
+        ),
+        "error_detail": "Failed to send password reset email.",
+    },
+}
+
+
+async def send_email(email, token, token_type, first_name=None):
+    copy = _EMAIL_CONTENT.get(token_type)
+    if copy is None:
+        # Previously an unrecognised type fell through and returned None while
+        # the caller still reported success, so no email was sent and nobody
+        # found out.
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"No email template for token type {token_type}.",
+        )
+
+    url = f"{settings.BACKEND_CORS_ORIGINS[0]}{copy['path']}/{token}"
+    plain_text, html = render_email(
+        heading=copy["heading"],
+        lede=copy["lede"],
+        first_name=first_name,
+        action=copy["action"],
+        url=url,
+        # Two lines in plain text, one paragraph in the HTML - which is what
+        # the shared renderer does with a sequence here.
+        fine_print=(f"This link expires in {copy['expiry']}.", copy["ignore"]),
     )
 
-    if (token_type == TokenType.EMAIL_VERIFICATION):
-        url = f"{settings.BACKEND_CORS_ORIGINS[0]}verify-email/{token}"
-        
-        message = {
-            "senderAddress": "DoNotReply@notifications.rpiforge.dev",
-            "recipients": {
-            "to": [{"address": f"{email}"}]
-            },
-            "content": {
-                "subject": f"Verify Your Forge Account",
-                "plainText": f"Please go to {url} to verify your account.\nThis URL will expire in 1 hour.",
-            },
-        }
-        
-        poller = client.begin_send(message)
-        result = poller.result()
-        if (result['status'] != 'Succeeded' or result['error'] is not None):
-            raise HTTPException(
-                status_code=status.HTTP_502_BAD_GATEWAY,
-                detail="Failed to send email verification email."
-            )
-        return VerificationTokenResponse(token_type=token_type, success=True)
-    
-    if (token_type == TokenType.PASSWORD_RESET):
-        url = f"{settings.BACKEND_CORS_ORIGINS[0]}reset/{token}"
-        
-        message = {
-            "senderAddress": "DoNotReply@notifications.rpiforge.dev",
-            "recipients": {
-            "to": [{"address": f"{email}"}]
-            },
-            "content": {
-                "subject": f"Reset your Forge Account Password",
-                "plainText": f"Please go to {url} to reset your password.\nThis URL will expire in 15 minutes.",
-            },
-        }
-        
-        poller = client.begin_send(message)
-        result = poller.result()
-        if (result['status'] != 'Succeeded' or result['error'] is not None):
-            raise HTTPException(
-                status_code=status.HTTP_502_BAD_GATEWAY,
-                detail="Failed to send password reset email."
-            )
-        return VerificationTokenResponse(token_type=token_type, success=True)
+    await send_message(email, copy["subject"], plain_text, html, copy["error_detail"])
+
+    return VerificationTokenResponse(token_type=token_type, success=True)
 
 
 async def check_token(
@@ -154,15 +175,11 @@ async def verify_email_token(
 
     current_user.is_email_verified = True
 
-    # along with verification we also let them use machines
-    role = await session.scalar(
-        select(Role).where(
-            Role.permissions.op("@>")(MACHINE_USAGE_MINIMUM),
-            func.cardinality(Role.permissions) == len(MACHINE_USAGE_MINIMUM),
-        )
-    )
-
-    if (role):
+    # Along with verification we also let them use machines. Every verified
+    # member has the base role; appending it when they already have one
+    # would violate the association table's primary key.
+    role = await get_base_role(session)
+    if role is not None and role not in current_user.roles:
         current_user.roles.append(role)
         session.add(current_user)
 
@@ -186,7 +203,7 @@ async def reset_password(
         return response
 
     user = await session.get(User, auth_token.user_id)
-    if user is None or user.RCSID != request.rcsid:
+    if user is None or user.RCSID.lower() != request.rcsid.lower():
         return VerificationTokenResponse(token_type=TokenType.PASSWORD_RESET, success=False)
 
     user.hashed_password = get_password_hash(request.new_password)
@@ -240,7 +257,7 @@ async def create_password_token(
 
     current_user = await session.scalar(
         select(User).where(
-            User.RCSID == request.rcsid
+            func.lower(User.RCSID) == request.rcsid.lower()
         )
     )
 
